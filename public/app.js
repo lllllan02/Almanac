@@ -1,0 +1,307 @@
+import { mdToHtml, inline, esc } from '/md.js';
+import { depthClass } from '/entry.js';
+
+const TAG_LABEL = {
+  done: '完成', bug: '问题', decision: '决定', meeting: '沟通', learn: '学习',
+  todo: '待办', help: '互助', risk: '风险', idea: '想法', misc: '其他', research: '调研',
+};
+const KNOWN = Object.keys(TAG_LABEL);
+
+// 归属：work 工作 / study 学习 / meta 本项目 / other 未分类（不进汇报）
+const SCOPES = [
+  { key: 'all', label: '全部' },
+  { key: 'work', label: '工作' },
+  { key: 'study', label: '学习' },
+  { key: 'meta', label: '本项目' },
+  { key: 'other', label: '未分类' },
+];
+const SCOPE_TAGS = ['work', 'study', 'meta'];
+const DOM_NAME = { work: '工作', study: '学习', meta: '本项目', other: '未分类' };
+
+const $ = (s) => document.querySelector(s);
+const state = { tree: null, rev: '', selected: new Set(), query: '', scope: 'all', view: { name: 'timeline' } };
+
+const tagClass = (t) => (KNOWN.includes(t) ? `t-${t}` : 't-other');
+const tagChip = (t) => `<span class="tag ${tagClass(t)}">${TAG_LABEL[t] || t}</span>`;
+
+const fmtDate = (d) => {
+  const [, m, day] = d.split('-');
+  return `${Number(m)}月${Number(day)}日`;
+};
+
+function linkToFile(p) {
+  return `#/file/${encodeURI(p)}`;
+}
+
+// ---------- 数据 ----------
+async function load() {
+  const r = await fetch('/api/tree');
+  const data = await r.json();
+  state.tree = data;
+  state.rev = data.rev;
+  return data;
+}
+
+async function fileView(p) {
+  const r = await fetch(`/api/file?path=${encodeURIComponent(p)}`);
+  if (!r.ok) return { error: (await r.json()).error || '打不开' };
+  return r.json();
+}
+
+// ---------- 侧栏 ----------
+function renderNav() {
+  const { days, issues, learning, reports } = state.tree;
+  const cur = state.view;
+  const item = (label, href, meta = '', active = false) =>
+    `<a class="nav-item${active ? ' active' : ''}" href="${href}"><span class="nav-label">${esc(label)}</span><span class="nav-meta">${esc(meta)}</span></a>`;
+
+  let html = item('时间线', '#/', `${days.length} 天`, cur.name === 'timeline');
+  html += `<div class="nav-group">日志</div>`;
+  html += days.map((d) => item(`${fmtDate(d.date)} ${d.weekday}`, `#/day/${d.date}`, `${d.entries.length}`, cur.name === 'day' && cur.date === d.date)).join('')
+    || '<div class="empty">还没有记录</div>';
+
+  if (issues.length) {
+    html += `<div class="nav-group">问题</div>`;
+    html += issues.map((x) => item(x.title, linkToFile(x.path), x.status, cur.name === 'file' && cur.path === x.path)).join('');
+  }
+  if (learning.length) {
+    html += `<div class="nav-group">学习</div>`;
+    html += learning.map((x) => item(x.title, linkToFile(x.path), x.group, cur.name === 'file' && cur.path === x.path)).join('');
+  }
+  if (reports.length) {
+    html += `<div class="nav-group">汇报</div>`;
+    html += reports.map((x) => item(x.title, linkToFile(x.path), '', cur.name === 'file' && cur.path === x.path)).join('');
+  }
+  $('#nav').innerHTML = html;
+}
+
+function renderTagBar() {
+  const counts = state.tree.tagCounts;
+  const tags = [...new Set([...Object.keys(counts), ...state.selected])]
+    .filter((t) => !SCOPE_TAGS.includes(t))
+    .sort((a, b) => (counts[b] || 0) - (counts[a] || 0));
+  const chip = (t) => {
+    const on = state.selected.has(t);
+    return `<button class="chip ${tagClass(t)}${on ? ' on' : ''}" data-tag="${esc(t)}">${TAG_LABEL[t] || t}<b>${counts[t] || 0}</b></button>`;
+  };
+  const extra = [
+    counts.todo ? `<button class="chip t-todo${state.selected.has('__open') ? ' on' : ''}" data-tag="__open">未完成待办<b>${state.tree.openTodos.length}</b></button>` : '',
+    state.selected.size ? `<button class="chip clear" data-clear="1">清除筛选</button>` : '',
+  ].join('');
+  $('#tags').innerHTML = tags.map(chip).join('') + extra;
+}
+
+// ---------- 时间线 ----------
+function entryHtml(e) {
+  const cls = depthClass(e.depth);
+  const box = e.checkbox !== null
+    ? `<input type="checkbox" disabled${e.checkbox ? ' checked' : ''}>`
+    : '';
+  const text = inline(e.text.replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu, ' ').trim());
+  const links = e.links.map((l) => `<a class="ref" href="#/file/${encodeURI(l.endsWith('.md') ? l : l + '.md')}">↗ ${esc(l)}</a>`).join('');
+  // 子项没有时间，不占时间列，正文才不会被推到右边
+  const time = e.time ? `<span class="time">${esc(e.time)}</span>` : '<span class="time empty"></span>';
+  return `<li class="${cls}"><span class="dom-dot dom-${e.domain}" title="${DOM_NAME[e.domain] || '未分类'}"></span>${time}
+    <div class="entry-body">${box}<span class="entry-text">${text}</span>
+    <span class="entry-tags">${e.tags.map(tagChip).join('')}</span>${links ? `<div class="refs">${links}</div>` : ''}</div></li>`;
+}
+
+function renderScopeBar() {
+  const counts = state.tree.domainCounts || {};
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  $('#scopes').innerHTML = SCOPES.map((s) => {
+    const n = s.key === 'all' ? total : (counts[s.key] || 0);
+    return `<button class="chip scope${state.scope === s.key ? ' on' : ''}" data-scope="${s.key}">${s.label}<b>${n}</b></button>`;
+  }).join('');
+}
+
+function matches(e, date) {
+  if (state.scope !== 'all' && e.domain !== state.scope) return false;
+  if (state.selected.has('__open')) {
+    if (!(e.tags.includes('todo') && e.checkbox !== true)) return false;
+  }
+  const sel = [...state.selected].filter((t) => t !== '__open');
+  if (sel.length && !sel.some((t) => e.tags.includes(t))) return false;
+  if (state.query) {
+    const hay = `${date} ${e.text} ${e.tags.join(' ')}`.toLowerCase();
+    if (!hay.includes(state.query.toLowerCase())) return false;
+  }
+  return true;
+}
+
+function renderTimeline() {
+  const { days } = state.tree;
+  const blocks = [];
+  let total = 0;
+  for (const d of days) {
+    const rows = d.entries.filter((e) => matches(e, d.date));
+    if (!rows.length) continue;
+    total += rows.length;
+    blocks.push(`<div class="day-block">
+      <div class="day-head"><a href="#/day/${d.date}">${d.date} ${d.weekday}</a><span>${rows.length} 条</span></div>
+      <ul class="entries">${rows.map(entryHtml).join('')}</ul></div>`);
+  }
+  const filtering = state.selected.size || state.query;
+  $('#content').innerHTML = `
+    <div class="page-head">
+      <h1>时间线</h1>
+      <p class="sub">${filtering ? `筛出 ${total} 条` : `${days.length} 天 · ${days.reduce((n, d) => n + d.entries.length, 0)} 条记录`}</p>
+    </div>
+    ${blocks.join('') || '<div class="empty">没有匹配的条目</div>'}`;
+}
+
+// ---------- 某一天 ----------
+async function renderDay(date) {
+  const day = state.tree.days.find((d) => d.date === date);
+  const idx = state.tree.days.findIndex((d) => d.date === date);
+  const prev = state.tree.days[idx + 1];
+  const next = state.tree.days[idx - 1];
+  const nav = `<div class="daynav">
+    ${next ? `<a href="#/day/${next.date}">← ${fmtDate(next.date)}</a>` : '<span></span>'}
+    <a href="#/" class="to-timeline">时间线</a>
+    ${prev ? `<a href="#/day/${prev.date}">${fmtDate(prev.date)} →</a>` : '<span></span>'}</div>`;
+
+  if (!day) {
+    $('#content').innerHTML = nav + `<div class="empty">没有 ${esc(date)} 的记录</div>`;
+    return;
+  }
+  const data = await fileView(day.path);
+  const rows = day.entries.filter((e) => matches(e, day.date));
+  const filtering = state.selected.size || state.query;
+
+  $('#content').innerHTML = nav + `
+    <div class="page-head">
+      <h1>${day.date} <span class="weekday">${esc(day.weekday)}</span></h1>
+      <p class="sub">${day.entries.length} 条记录${filtering ? ` · 筛出 ${rows.length} 条` : ''}</p>
+    </div>
+    ${rows.length ? `<ul class="entries big">${rows.map((e) => entryHtml(e)).join('')}</ul>` : '<div class="empty">没有匹配的条目</div>'}
+    <details class="raw"><summary>原文</summary><article class="md">${mdToHtml(data.markdown || '')}</article></details>`;
+}
+
+// ---------- 任意 md 文件 ----------
+async function renderFile(p) {
+  const data = await fileView(p);
+  if (data.error) {
+    $('#content').innerHTML = `<div class="page-head"><h1>${esc(p)}</h1></div><div class="empty">${esc(data.error)}</div>`;
+    return;
+  }
+  const name = p.split('/').pop();
+  $('#content').innerHTML = `
+    <div class="page-head">
+      <h1>${esc(name.replace(/\.md$/, ''))}</h1>
+      <p class="sub path">${esc(p)}</p>
+    </div>
+    <article class="md">${mdToHtml(data.markdown)}</article>`;
+}
+
+// ---------- 路由 ----------
+async function render() {
+  const hash = decodeURI(location.hash || '#/');
+  if (hash.startsWith('#/day/')) {
+    state.view = { name: 'day', date: hash.slice(6) };
+  } else if (hash.startsWith('#/file/')) {
+    state.view = { name: 'file', path: hash.slice(7) };
+  } else {
+    state.view = { name: 'timeline' };
+  }
+  renderNav();
+  renderScopeBar();
+  renderTagBar();
+  document.body.classList.toggle('has-filter', Boolean(state.selected.size || state.query));
+
+  if (state.view.name === 'day') await renderDay(state.view.date);
+  else if (state.view.name === 'file') await renderFile(state.view.path);
+  else renderTimeline();
+}
+
+// ---------- 事件 ----------
+$('#nav').addEventListener('click', (e) => {
+  const a = e.target.closest('a');
+  if (a) { e.preventDefault(); location.hash = a.getAttribute('href'); }
+});
+
+$('#scopes').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  state.scope = b.dataset.scope;
+  render();
+});
+
+$('#tags').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.clear) state.selected.clear();
+  else {
+    const t = b.dataset.tag;
+    state.selected.has(t) ? state.selected.delete(t) : state.selected.add(t);
+  }
+  render();
+});
+
+$('#content').addEventListener('click', (e) => {
+  const a = e.target.closest('a');
+  if (a && a.getAttribute('href')?.startsWith('#')) {
+    e.preventDefault();
+    location.hash = a.getAttribute('href');
+  }
+  const tag = e.target.closest('.tag');
+  if (tag && tag.dataset.tag) {
+    state.selected = new Set([tag.dataset.tag]);
+    state.query = '';
+    $('#search').value = '';
+    render();
+  }
+});
+
+$('#search').addEventListener('input', (e) => {
+  state.query = e.target.value.trim();
+  scheduleRender();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === '/' && document.activeElement !== $('#search')) {
+    e.preventDefault();
+    $('#search').focus();
+  }
+  if (e.key === 'Escape' && document.activeElement === $('#search')) {
+    $('#search').value = '';
+    state.query = '';
+    $('#search').blur();
+    render();
+  }
+});
+
+$('#refresh').addEventListener('click', async () => {
+  await load();
+  await render();
+});
+
+let timer;
+function scheduleRender() {
+  clearTimeout(timer);
+  timer = setTimeout(render, 120);
+}
+
+window.addEventListener('hashchange', render);
+
+// 文件变化后自动刷新（写日志时页面不用手动刷）
+async function poll() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch('/api/rev');
+    const { rev } = await r.json();
+    if (rev && rev !== state.rev) {
+      const y = window.scrollY;
+      await load();
+      await render();
+      window.scrollTo(0, y);
+    }
+  } catch { /* 服务没起来，忽略 */ }
+}
+setInterval(poll, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+
+(async function start() {
+  await load();
+  await render();
+})();

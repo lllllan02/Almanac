@@ -1,0 +1,14 @@
+{
+  "name": "log-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "本地工作日志查看器（默认读本仓库，可用 --dir / LOG_ROOT 指向其他日志目录）",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
