@@ -9,6 +9,7 @@ import { parseDay, safePath, extractTags, scanTree, ROOT } from './lib/scan.mjs'
 import { mdToHtml, inline, wikiTarget } from './public/md.js';
 import { depthClass } from './public/entry.js';
 import { splitFrontMatter, docTitle, stripLeadingTitle } from './public/meta.js';
+import { summarize, recentEntries, activitySeries, learningOverview, heatmapWeeks, heatLevel } from './public/dash.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DAY = path.join(ROOT, 'daily/2026/2026-11-23.md');
@@ -325,6 +326,121 @@ test('--dir 指向其他日志目录也能用', async (t) => {
   // 只能看到 --dir 内的文件
   const outside = await fetch(`http://127.0.0.1:${port}/api/file?path=daily/2026/2026-11-23.md`);
   assert.equal(outside.status, 404);
+});
+
+test('dash：汇总天数、条目、待办、问题', () => {
+  const tree = {
+    days: [
+      {
+        date: '2026-02-02', weekday: '周一', path: 'daily/2026/2026-02-02.md',
+        entries: [
+          { time: '09:00', text: 'b1', tags: ['work', 'done'], domain: 'work', checkbox: null, depth: 0 },
+          { time: '10:00', text: 'b2', tags: ['study', 'todo'], domain: 'study', checkbox: false, depth: 0 },
+          { time: '', text: 'b2.1', tags: ['study'], domain: 'study', checkbox: null, depth: 1 },
+        ],
+      },
+      {
+        date: '2026-02-01', weekday: '周日', path: 'daily/2026/2026-02-01.md',
+        entries: [
+          { time: '08:00', text: 'a1', tags: ['work'], domain: 'work', checkbox: null, depth: 0 },
+          { time: '09:00', text: 'a2', tags: ['meta', 'todo'], domain: 'meta', checkbox: true, depth: 0 },
+        ],
+      },
+    ],
+    openTodos: [{ text: 'b2' }],
+    issues: [{ status: '进行中' }, { status: '已解决' }, { status: '进行中' }],
+  };
+  const s = summarize(tree);
+  assert.equal(s.days, 2);
+  assert.equal(s.entries, 5);
+  assert.equal(s.openTodos, 1);
+  assert.equal(s.issues, 3);
+  assert.equal(s.openIssues, 2);
+  assert.deepEqual(s.domains, { work: 2, study: 2, meta: 1, other: 0 });
+  assert.equal(s.untagged, 0);
+  assert.equal(s.latest, '2026-02-02');
+});
+
+test('dash：最近记录按日期倒序、当天从后往前取，最多 limit 条', () => {
+  const days = [
+    { date: '2026-02-02', weekday: '周一', path: 'daily/2026/2026-02-02.md', entries: [
+      { text: 'b1' }, { text: 'b2' }, { text: 'b3' },
+    ] },
+    { date: '2026-02-01', weekday: '周日', path: 'daily/2026/2026-02-01.md', entries: [
+      { text: 'a1' }, { text: 'a2' },
+    ] },
+  ];
+  assert.deepEqual(recentEntries(days, 3).map((e) => e.text), ['b3', 'b2', 'b1']);
+  assert.deepEqual(recentEntries(days, 4).map((e) => e.text), ['b3', 'b2', 'b1', 'a2']);
+  assert.deepEqual(recentEntries(days, 10).map((e) => e.text), ['b3', 'b2', 'b1', 'a2', 'a1']);
+  assert.equal(recentEntries(days, 3)[0].date, '2026-02-02');
+  assert.equal(recentEntries(days, 3)[0].path, 'daily/2026/2026-02-02.md');
+});
+
+test('dash：活跃度按时间正序，取最近 limit 个记录日，并统计归属', () => {
+  const days = [
+    { date: '2026-02-03', weekday: '周二', entries: [{ domain: 'work' }] },
+    { date: '2026-02-02', weekday: '周一', entries: [{ domain: 'work' }, { domain: 'work' }] },
+    { date: '2026-02-01', weekday: '周日', entries: [{ domain: 'study' }] },
+  ];
+  const s = activitySeries(days, 2);
+  assert.deepEqual(s.map((x) => x.date), ['2026-02-02', '2026-02-03']);
+  assert.deepEqual(s.map((x) => x.count), [2, 1]);
+  assert.deepEqual(s[0].byDomain, { work: 2, study: 0, meta: 0, other: 0 });
+  assert.deepEqual(activitySeries(days, 99).map((x) => x.date), ['2026-02-01', '2026-02-02', '2026-02-03']);
+});
+
+test('dash：学习概览取最近一份周计划、全部路线和笔记', () => {
+  const learning = [
+    { path: 'learning/weekly/2026-W48.md', title: 'W48', kind: 'plan', group: '周计划' },
+    { path: 'learning/weekly/2026-W47.md', title: 'W47', kind: 'plan', group: '周计划' },
+    { path: 'learning/plan.md', title: '主线', kind: 'plan', group: '主线' },
+    { path: 'learning/roadmaps/cmdb.md', title: 'CMDB', kind: 'plan', group: '路线' },
+    { path: 'learning/notes/cmdb-a.md', title: '笔记', kind: 'note', group: 'cmdb' },
+  ];
+  const o = learningOverview(learning);
+  assert.equal(o.weekly.title, 'W48');
+  assert.deepEqual(o.roadmaps.map((x) => x.title), ['CMDB']);
+  assert.deepEqual(o.notes.map((x) => x.title), ['笔记']);
+  assert.equal(learningOverview([]).weekly, null);
+});
+
+test('dash：热力图按周排列，含未来空格和月份标记', () => {
+  const days = [
+    { date: '2026-09-07', entries: [{}, {}, {}] },
+    { date: '2026-11-23', entries: Array.from({ length: 64 }, () => ({})) },
+  ];
+  const today = new Date(2026, 10, 23); // 本地时间 11-23 周一
+  const h = heatmapWeeks(days, 12, today);
+  assert.equal(h.weeks.length, 12);
+  assert.equal(h.weeks.flat().length, 84, '12 周 × 7 天');
+  assert.equal(h.weeks[0][0].date, '2026-09-07', '第一列从周一开始');
+  assert.equal(h.weeks[0][0].count, 3);
+  assert.equal(h.weeks[0][0].weekday, '周一');
+  assert.equal(h.weeks.at(-1)[0].date, '2026-11-23');
+  assert.equal(h.weeks.at(-1)[0].count, 64);
+  assert.equal(h.weeks.at(-1)[1].future, true, '今天之后是未来格子');
+  assert.equal(h.weeks.at(-1)[1].count, 0);
+  assert.ok(h.months.length >= 3, '12 周至少跨 3 个月');
+  assert.equal(h.months[0].col, 0);
+  assert.equal(h.months[0].label, '9月');
+
+  // 分档：0 / 少量 / 中 / 多 / 很多
+  assert.deepEqual([0, 1, 4, 5, 14, 15, 29, 30, 100].map(heatLevel), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
+});
+
+test('scanTree 给学习文档标记 TODO 进度（复选框已勾数 / 总数）', async () => {
+  const t = await scanTree();
+  for (const rel of ['learning/roadmaps/cmdb.md', 'learning/weekly/2026-W48.md']) {
+    const item = t.learning.find((x) => x.path === rel);
+    assert.ok(item, `找不到 ${rel}`);
+    const md = await readFile(path.join(ROOT, rel), 'utf8');
+    const total = (md.match(/^\s*[-*]\s+\[[ xX]\]/gm) || []).length;
+    const done = (md.match(/^\s*[-*]\s+\[[xX]\]/gm) || []).length;
+    assert.deepEqual(item.progress, { done, total }, `${rel} 的进度`);
+    assert.ok(item.progress.total > 0, `${rel} 应该有 TODO`);
+    assert.ok(item.updated, `${rel} 应该有 updated`);
+  }
 });
 
 test('HTTP 接口', async (t) => {

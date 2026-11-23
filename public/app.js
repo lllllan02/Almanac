@@ -1,6 +1,7 @@
 import { mdToHtml, inline, esc } from '/md.js';
 import { depthClass } from '/entry.js';
 import { splitFrontMatter, docTitle, stripLeadingTitle, META_FIELDS, TYPE_LABEL } from '/meta.js';
+import { summarize, recentEntries, learningOverview, heatmapWeeks, heatLevel } from '/dash.js';
 
 const TAG_LABEL = {
   done: '完成', bug: '问题', decision: '决定', meeting: '沟通', learn: '学习',
@@ -56,7 +57,8 @@ function renderNav() {
   const item = (label, href, meta = '', active = false) =>
     `<a class="nav-item${active ? ' active' : ''}" href="${href}"><span class="nav-label">${esc(label)}</span><span class="nav-meta">${esc(meta)}</span></a>`;
 
-  let html = item('时间线', '#/', `${days.length} 天`, cur.name === 'timeline');
+  let html = item('概览', '#/', '', cur.name === 'overview');
+  html += item('时间线', '#/timeline', `${days.length} 天`, cur.name === 'timeline');
   html += `<div class="nav-group">日志</div>`;
   html += days.map((d) => item(`${fmtDate(d.date)} ${d.weekday}`, `#/day/${d.date}`, `${d.entries.length}`, cur.name === 'day' && cur.date === d.date)).join('')
     || '<div class="empty">还没有记录</div>';
@@ -178,7 +180,7 @@ async function renderDay(date) {
   const next = state.tree.days[idx - 1];
   const nav = `<div class="daynav">
     ${next ? `<a href="#/day/${next.date}">← ${fmtDate(next.date)}</a>` : '<span></span>'}
-    <a href="#/" class="to-timeline">时间线</a>
+    <a href="#/timeline" class="to-timeline">时间线</a>
     ${prev ? `<a href="#/day/${prev.date}">${fmtDate(prev.date)} →</a>` : '<span></span>'}</div>`;
 
   if (!day) {
@@ -221,6 +223,166 @@ async function renderFile(p) {
     <article class="md">${mdToHtml(stripLeadingTitle(body, title))}</article>`;
 }
 
+// ---------- 概览 ----------
+const DOM_KEYS = ['work', 'study', 'meta', 'other'];
+const stripTags = (text) => text.replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu, ' ').trim();
+const shortDate = (d) => d.slice(5).replace('-', '/');
+const todayKey = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const ISSUE_CLASS = { 进行中: 's-open', 已解决: 's-done', 搁置: 's-hold' };
+const issueStatus = (s) => `<span class="status-pill ${ISSUE_CLASS[s] || 's-open'}">${esc(s || '进行中')}</span>`;
+
+function stat(label, value, sub = '') {
+  return `<div class="stat"><span class="stat-k">${label}</span>
+    <span class="stat-v">${value}</span>${sub ? `<span class="stat-sub">${sub}</span>` : ''}</div>`;
+}
+
+function heatmapCard(days, stats) {
+  const h = heatmapWeeks(days, 26);
+  const cells = h.weeks.flatMap((col) => col.map((c) => c.future
+    ? '<i class="hm-cell future"></i>'
+    : `<i class="hm-cell lv-${heatLevel(c.count)}" title="${c.date} ${esc(c.weekday)} · ${c.count} 条"></i>`)).join('');
+  const months = h.months.map((m) => `<span style="grid-column:${m.col + 1} / span 4">${m.label}</span>`).join('');
+  const dayLabels = ['一', '', '三', '', '五', '', '日'].map((d) => `<span>${d}</span>`).join('');
+  const seg = DOM_KEYS.filter((k) => stats.domains[k])
+    .map((k) => `<i class="seg dom-${k}" style="flex:${stats.domains[k]}" title="${DOM_NAME[k]} ${stats.domains[k]} 条"></i>`).join('');
+  const legend = DOM_KEYS.filter((k) => stats.domains[k])
+    .map((k) => `<span class="lg"><i class="sw dom-${k}"></i>${DOM_NAME[k]}<b>${stats.domains[k]}</b></span>`).join('');
+  return `<section class="card">
+    <div class="card-head"><h2>记录情况</h2><span class="card-sub">近 26 周</span></div>
+    <div class="heatmap">
+      <div class="hm-months">${months}</div>
+      <div class="hm-body">
+        <div class="hm-days">${dayLabels}</div>
+        <div class="hm-grid">${cells}</div>
+      </div>
+      <div class="hm-legend"><span>少</span>${[0, 1, 2, 3, 4].map((n) => `<i class="hm-cell lv-${n}"></i>`).join('')}<span>多</span></div>
+    </div>
+    ${stats.entries ? `<div class="split">${seg}</div><div class="split-legend">${legend}</div>` : ''}
+  </section>`;
+}
+
+function recentCard(days, limit = 6) {
+  const rows = recentEntries(days, limit);
+  const groups = [];
+  for (const e of rows) {
+    let g = groups[groups.length - 1];
+    if (!g || g.date !== e.date) {
+      g = { date: e.date, weekday: e.weekday, total: days.find((d) => d.date === e.date)?.entries.length || 0, items: [] };
+      groups.push(g);
+    }
+    g.items.push(e);
+  }
+  const html = groups.map((g) => `<div class="recent-group">
+      <div class="recent-day"><a href="#/day/${g.date}">${shortDate(g.date)} ${esc(g.weekday)}</a><span>共 ${g.total} 条</span></div>
+      <ul class="recent">${g.items.map((e) => `<li>
+        <span class="time${e.time ? '' : ' empty'}">${esc(e.time)}</span>
+        <span class="dom-dot dom-${e.domain}" title="${DOM_NAME[e.domain] || '未分类'}"></span>
+        <span class="recent-text">${inline(stripTags(e.text))}</span>
+      </li>`).join('')}</ul>
+    </div>`).join('');
+  return `<section class="card">
+    <div class="card-head"><h2>最近记录</h2><a href="#/timeline">时间线 →</a></div>
+    ${rows.length ? html : '<div class="empty">还没有记录</div>'}
+  </section>`;
+}
+
+function todosCard(todos) {
+  const shown = todos.slice(0, 6);
+  const list = shown.map((t) => `<li>
+      <span class="todo-box"></span>
+      <span class="todo-text">${inline(stripTags(t.text))}</span>
+      <a class="todo-date" href="#/day/${t.date}">${shortDate(t.date)}</a>
+    </li>`).join('');
+  const more = todos.length > shown.length
+    ? `<div class="card-more">还有 ${todos.length - shown.length} 条，见 <a href="#/timeline">时间线</a></div>` : '';
+  return `<section class="card">
+    <div class="card-head"><h2>未完成待办</h2><span class="card-sub">${todos.length} 条</span></div>
+    ${todos.length ? `<ul class="todo-list">${list}</ul>${more}` : '<div class="empty">没有未完成的待办</div>'}
+  </section>`;
+}
+
+function learnRow(x) {
+  const { done = 0, total = 0 } = x.progress || {};
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return `<a class="learn-row" href="${linkToFile(x.path)}">
+      <span class="learn-line"><span class="learn-title">${esc(x.title)}</span>
+        ${total ? `<span class="meter-num">${done}/${total}</span>` : '<span class="learn-open">查看</span>'}</span>
+      ${total ? `<span class="meter"><i style="width:${pct}%"></i></span>` : ''}
+    </a>`;
+}
+
+function learningCard(learn) {
+  const weekly = learn.weekly
+    ? `<div class="learn-block">
+        <div class="learn-k">本周计划 ${learn.weekly.status ? issueStatus(learn.weekly.status) : ''}</div>
+        ${learnRow(learn.weekly)}
+      </div>` : '';
+  const roadmaps = learn.roadmaps.length
+    ? `<div class="learn-block"><div class="learn-k">学习路线</div>${learn.roadmaps.map(learnRow).join('')}</div>` : '';
+  const notes = learn.notes.length
+    ? `<div class="learn-foot">笔记 ${learn.notes.length} 篇 · 最新 <a href="${linkToFile(learn.notes[0].path)}">${esc(learn.notes[0].title)}</a></div>` : '';
+  const body = weekly + roadmaps + notes;
+  return `<section class="card">
+    <div class="card-head"><h2>学习</h2><a href="${linkToFile('learning/plan.md')}">学习计划 →</a></div>
+    ${body || '<div class="empty">还没有学习计划</div>'}
+  </section>`;
+}
+
+function issuesCard(issues) {
+  const open = issues.filter((x) => x.status === '进行中');
+  const done = issues.length - open.length;
+  const rows = issues.slice()
+    .sort((a, b) => (a.status === '进行中' ? 0 : 1) - (b.status === '进行中' ? 0 : 1))
+    .slice(0, 5)
+    .map((x) => `<a class="issue-row" href="${linkToFile(x.path)}">
+      ${issueStatus(x.status)}
+      <span class="issue-title">${esc(x.title)}</span>
+      <span class="issue-date">${esc(x.date)}</span>
+    </a>`).join('');
+  const sub = issues.length ? `${open.length} 个进行中${done ? ` · ${done} 个已归档` : ''}` : '';
+  return `<section class="card">
+    <div class="card-head"><h2>问题</h2><span class="card-sub">${sub}</span></div>
+    ${issues.length ? rows : '<div class="empty">还没有单独记录的问题</div>'}
+  </section>`;
+}
+
+function renderOverview() {
+  const { days, issues, openTodos, learning } = state.tree;
+  const s = summarize(state.tree);
+  const learn = learningOverview(learning);
+  const today = days.find((d) => d.date === todayKey());
+  const todayLine = today ? `今天 ${today.entries.length} 条` : '今天还没有记录';
+
+  setHead(`<h1>概览</h1><p class="sub">${s.days
+    ? `${todayLine} · 共 ${s.days} 天 ${s.entries} 条`
+    : '还没有记录，跟 Claude 说说今天做了什么'}</p>`);
+
+  $('#content').innerHTML = `<div class="dash">
+    <div class="stats">
+      ${stat('记录天数', `${s.days}<small>天</small>`, s.latest ? `最近 ${shortDate(s.latest)}` : '')}
+      ${stat('条目', s.entries, s.entries ? `工作 ${s.domains.work} · 学习 ${s.domains.study} · 本项目 ${s.domains.meta}` : '')}
+      ${stat('未完成待办', s.openTodos, s.openTodos ? '来自流水' : '')}
+      ${stat('进行中问题', s.openIssues, s.issues ? `共 ${s.issues} 个` : '')}
+    </div>
+    ${s.untagged ? `<div class="dash-warn">${s.untagged} 条记录没写归属标签（#work / #study / #meta），不会进汇报。<a href="#/timeline">去看看</a></div>` : ''}
+    <div class="dash-cols">
+      <div class="dash-col">
+        ${heatmapCard(days, s)}
+        ${recentCard(days)}
+      </div>
+      <div class="dash-col">
+        ${todosCard(openTodos)}
+        ${learningCard(learn)}
+        ${issues.length ? issuesCard(issues) : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
 function hostOf(u) {
   try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; }
 }
@@ -253,19 +415,23 @@ async function render() {
     state.view = { name: 'day', date: hash.slice(6) };
   } else if (hash.startsWith('#/file/')) {
     state.view = { name: 'file', path: hash.slice(7) };
-  } else {
+  } else if (hash.startsWith('#/timeline')) {
     state.view = { name: 'timeline' };
+  } else {
+    state.view = { name: 'overview' };
   }
   renderNav();
   renderScopeBar();
   renderTagBar();
   document.body.classList.toggle('has-filter', isFiltering());
+  document.body.classList.toggle('overview', state.view.name === 'overview');
   // 搜索和筛选只在看流水条目时显示：时间线、某天的流水页签；标题栏始终显示
   $('#topbar').classList.toggle('flow', showsFlow());
 
   if (state.view.name === 'day') await renderDay(state.view.date);
   else if (state.view.name === 'file') await renderFile(state.view.path);
-  else renderTimeline();
+  else if (state.view.name === 'timeline') renderTimeline();
+  else renderOverview();
 }
 
 // ---------- 事件 ----------
