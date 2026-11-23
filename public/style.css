@@ -86,23 +86,35 @@ main { flex: 1; min-width: 0; padding: 0 32px 80px; }
   padding: 16px 0 10px;
   border-bottom: 1px solid var(--line-soft);
 }
+/* 第一行：标题在左，搜索框在右（只在看流水时出现） */
+.bar-head { display: flex; align-items: flex-start; gap: 16px; }
+.bar-head .page-head { flex: 1; min-width: 0; margin: 0; }
 #search {
-  width: 100%;
-  padding: 9px 12px;
+  display: none;
+  flex: 0 0 240px;
+  margin-top: 2px;
+  padding: 6px 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 7px;
   background: var(--panel);
   color: var(--fg);
-  font-size: 14px;
+  font-size: 13px;
   font-family: inherit;
   outline: none;
 }
 #search:focus { border-color: var(--accent); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.scopes { margin-top: 10px; gap: 4px; }
-.scopes .chip { border-radius: 7px; padding: 3px 9px; }
-.chip.scope.on { background: var(--accent); border-color: var(--accent); }
+/* 第二行：归属（分段按钮）| 类型标签，一行排开，放不下再折行 */
+.filters { display: none; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; }
+#topbar.flow #search { display: block; }
+#topbar.flow .filters { display: flex; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.scopes { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--panel); }
+.scopes .chip { border: 0; border-radius: 0; padding: 2px 9px; background: none; }
+.scopes .chip + .chip { border-left: 1px solid var(--line); }
+.chip.scope.on { background: var(--accent); }
 .chip.scope.on, .chip.scope.on b { color: var(--panel); opacity: 1; }
+#tags { padding-left: 10px; border-left: 1px solid var(--line); }
+#tags .chip { padding: 1px 8px; }
 #tags:empty { display: none; }
 
 .chip {
@@ -122,8 +134,7 @@ main { flex: 1; min-width: 0; padding: 0 32px 80px; }
 .chip.on, .chip.on b { color: var(--panel); opacity: 1; }
 .chip.clear { border-style: dashed; }
 
-#content { padding-top: 26px; max-width: 860px; }
-.page-head { margin-bottom: 22px; }
+#content { padding-top: 22px; max-width: 860px; }
 .page-head h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; letter-spacing: .01em; }
 .page-head h1 .weekday { font-size: 14px; color: var(--muted); font-weight: 400; margin-left: 6px; }
 .page-head .sub { margin: 0; color: var(--muted); font-size: 13px; }
@@ -146,7 +157,7 @@ main { flex: 1; min-width: 0; padding: 0 32px 80px; }
   font-size: 12px; color: var(--muted);
   border-bottom: 1px solid var(--line);
   padding-bottom: 6px; margin-bottom: 4px;
-  position: sticky; top: 96px; background: var(--bg); z-index: 1;
+  position: sticky; top: var(--topbar-h, 96px); background: var(--bg); z-index: 1;
 }
 .day-head a { font-family: var(--mono); letter-spacing: .02em; }
 .entries { list-style: none; margin: 0; padding: 0; }
@@ -298,7 +309,8 @@ details.raw[open] summary { margin-bottom: 12px; }
   #app { flex-direction: column; }
   #sidebar { position: static; width: auto; flex: none; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   main { padding: 0 16px 60px; }
-  .day-head { top: 88px; }
+  .bar-head { flex-wrap: wrap; }
+  #search { flex: 1 1 100%; }
 }
 
 /* 某一天：整理 / 流水 切换 */
@@ -308,3 +320,6 @@ details.raw[open] summary { margin-bottom: 12px; }
 .daytabs button.on { color: inherit; border-bottom-color: currentColor; font-weight: 600; }
 .daytabs button:disabled { opacity: .4; cursor: default; }
 .md.summary h3:first-child { margin-top: .4em; }
+
+/* 锚点跳转时给吸顶栏让位 */
+.md :is(h1, h2, h3, h4) { scroll-margin-top: calc(var(--topbar-h, 96px) + 12px); }

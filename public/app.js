@@ -145,13 +145,29 @@ function renderTimeline() {
       <div class="day-head"><a href="#/day/${d.date}">${d.date} ${d.weekday}</a><span>${rows.length} 条</span></div>
       <ul class="entries">${rows.map(entryHtml).join('')}</ul></div>`);
   }
-  const filtering = state.selected.size || state.query;
-  $('#content').innerHTML = `
-    <div class="page-head">
-      <h1>时间线</h1>
-      <p class="sub">${filtering ? `筛出 ${total} 条` : `${days.length} 天 · ${days.reduce((n, d) => n + d.entries.length, 0)} 条记录`}</p>
-    </div>
-    ${blocks.join('') || '<div class="empty">没有匹配的条目</div>'}`;
+  const filtering = isFiltering();
+  setHead(`<h1>时间线</h1>
+    <p class="sub">${filtering ? `筛出 ${total} 条` : `${days.length} 天 · ${days.reduce((n, d) => n + d.entries.length, 0)} 条记录`}</p>`);
+  $('#content').innerHTML = blocks.join('') || '<div class="empty">没有匹配的条目</div>';
+}
+
+// 页面标题放在吸顶的 #topbar 里，滚动时和筛选栏一起常驻
+function setHead(html) {
+  $('#pagehead').innerHTML = html;
+}
+
+const isFiltering = () => Boolean(state.selected.size || state.query);
+
+// 筛选只作用于流水，筛选时直接看流水
+function dayTabOf(day) {
+  return day?.summary && !isFiltering() ? state.dayTab : 'flow';
+}
+
+function showsFlow() {
+  const v = state.view;
+  if (v.name === 'timeline') return true;
+  if (v.name === 'day') return dayTabOf(state.tree.days.find((d) => d.date === v.date)) === 'flow';
+  return false;
 }
 
 // ---------- 某一天 ----------
@@ -166,23 +182,22 @@ async function renderDay(date) {
     ${prev ? `<a href="#/day/${prev.date}">${fmtDate(prev.date)} →</a>` : '<span></span>'}</div>`;
 
   if (!day) {
+    setHead(`<h1>${esc(date)}</h1>`);
     $('#content').innerHTML = nav + `<div class="empty">没有 ${esc(date)} 的记录</div>`;
     return;
   }
   const data = await fileView(day.path);
   const rows = day.entries.filter((e) => matches(e, day.date));
-  const filtering = state.selected.size || state.query;
+  const filtering = isFiltering();
   // 整理：用户要求时才写的工作/其他整理；流水：按时间的原始记录。筛选只作用于流水，筛选时直接看流水
-  const tab = day.summary && !filtering ? state.dayTab : 'flow';
+  const tab = dayTabOf(day);
   const tabs = `<div class="daytabs">
     <button data-daytab="summary" class="${tab === 'summary' ? 'on' : ''}"${day.summary ? '' : ' disabled title="当天还没有整理"'}>整理</button>
     <button data-daytab="flow" class="${tab === 'flow' ? 'on' : ''}">流水 <b>${rows.length}</b></button></div>`;
 
+  setHead(`<h1>${day.date} <span class="weekday">${esc(day.weekday)}</span></h1>
+    <p class="sub">${day.entries.length} 条记录${filtering ? ` · 筛出 ${rows.length} 条` : ''}</p>`);
   $('#content').innerHTML = nav + `
-    <div class="page-head">
-      <h1>${day.date} <span class="weekday">${esc(day.weekday)}</span></h1>
-      <p class="sub">${day.entries.length} 条记录${filtering ? ` · 筛出 ${rows.length} 条` : ''}</p>
-    </div>
     ${tabs}
     ${tab === 'summary'
     ? `<article class="md summary">${mdToHtml(day.summary)}</article>`
@@ -194,17 +209,15 @@ async function renderDay(date) {
 async function renderFile(p) {
   const data = await fileView(p);
   if (data.error) {
-    $('#content').innerHTML = `<div class="page-head"><h1>${esc(p)}</h1></div><div class="empty">${esc(data.error)}</div>`;
+    setHead(`<h1>${esc(p)}</h1>`);
+    $('#content').innerHTML = `<div class="empty">${esc(data.error)}</div>`;
     return;
   }
   // 页头只显示文档标题和元数据，不显示文件名
   const { meta, body } = splitFrontMatter(data.markdown);
   const title = docTitle(meta, body, p.split('/').pop());
+  setHead(`<h1>${esc(title)}</h1>${metaHtml(meta)}`);
   $('#content').innerHTML = `
-    <div class="page-head">
-      <h1>${esc(title)}</h1>
-      ${metaHtml(meta)}
-    </div>
     <article class="md">${mdToHtml(stripLeadingTitle(body, title))}</article>`;
 }
 
@@ -246,7 +259,9 @@ async function render() {
   renderNav();
   renderScopeBar();
   renderTagBar();
-  document.body.classList.toggle('has-filter', Boolean(state.selected.size || state.query));
+  document.body.classList.toggle('has-filter', isFiltering());
+  // 搜索和筛选只在看流水条目时显示：时间线、某天的流水页签；标题栏始终显示
+  $('#topbar').classList.toggle('flow', showsFlow());
 
   if (state.view.name === 'day') await renderDay(state.view.date);
   else if (state.view.name === 'file') await renderFile(state.view.path);
@@ -304,7 +319,7 @@ $('#search').addEventListener('input', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === '/' && document.activeElement !== $('#search')) {
+  if (e.key === '/' && $('#topbar').classList.contains('flow') && document.activeElement !== $('#search')) {
     e.preventDefault();
     $('#search').focus();
   }
@@ -350,3 +365,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) poll
   await load();
   await render();
 })();
+
+// 吸顶栏高度随标题/筛选行变化，同步给 CSS，供时间线日期头、锚点跳转让位
+new ResizeObserver(([e]) => {
+  document.documentElement.style.setProperty('--topbar-h', `${Math.ceil(e.borderBoxSize[0].blockSize)}px`);
+}).observe($('#topbar'));
