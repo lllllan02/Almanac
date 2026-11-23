@@ -20,7 +20,7 @@ const SCOPE_TAGS = ['work', 'study', 'meta'];
 const DOM_NAME = { work: '工作', study: '学习', meta: '本项目', other: '未分类' };
 
 const $ = (s) => document.querySelector(s);
-const state = { tree: null, rev: '', selected: new Set(), query: '', scope: 'all', view: { name: 'timeline' } };
+const state = { tree: null, rev: '', selected: new Set(), query: '', scope: 'all', view: { name: 'timeline' }, dayTab: 'summary' };
 
 const tagClass = (t) => (KNOWN.includes(t) ? `t-${t}` : 't-other');
 const tagChip = (t) => `<span class="tag ${tagClass(t)}">${TAG_LABEL[t] || t}</span>`;
@@ -172,13 +172,21 @@ async function renderDay(date) {
   const data = await fileView(day.path);
   const rows = day.entries.filter((e) => matches(e, day.date));
   const filtering = state.selected.size || state.query;
+  // 整理：用户要求时才写的工作/其他整理；流水：按时间的原始记录。筛选只作用于流水，筛选时直接看流水
+  const tab = day.summary && !filtering ? state.dayTab : 'flow';
+  const tabs = `<div class="daytabs">
+    <button data-daytab="summary" class="${tab === 'summary' ? 'on' : ''}"${day.summary ? '' : ' disabled title="当天还没有整理"'}>整理</button>
+    <button data-daytab="flow" class="${tab === 'flow' ? 'on' : ''}">流水 <b>${rows.length}</b></button></div>`;
 
   $('#content').innerHTML = nav + `
     <div class="page-head">
       <h1>${day.date} <span class="weekday">${esc(day.weekday)}</span></h1>
       <p class="sub">${day.entries.length} 条记录${filtering ? ` · 筛出 ${rows.length} 条` : ''}</p>
     </div>
-    ${rows.length ? `<ul class="entries big">${rows.map((e) => entryHtml(e)).join('')}</ul>` : '<div class="empty">没有匹配的条目</div>'}
+    ${tabs}
+    ${tab === 'summary'
+    ? `<article class="md summary">${mdToHtml(day.summary)}</article>`
+    : rows.length ? `<ul class="entries big">${rows.map((e) => entryHtml(e)).join('')}</ul>` : '<div class="empty">没有匹配的条目</div>'}
     <details class="raw"><summary>原文</summary><article class="md">${mdToHtml(data.markdown || '')}</article></details>`;
 }
 
@@ -274,6 +282,12 @@ $('#content').addEventListener('click', (e) => {
   if (a && a.getAttribute('href')?.startsWith('#')) {
     e.preventDefault();
     location.hash = a.getAttribute('href');
+  }
+  const tabBtn = e.target.closest('[data-daytab]');
+  if (tabBtn && !tabBtn.disabled) {
+    state.dayTab = tabBtn.dataset.daytab;
+    render();
+    return;
   }
   const tag = e.target.closest('.tag');
   if (tag && tag.dataset.tag) {

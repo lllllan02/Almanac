@@ -300,3 +300,11 @@ details.raw[open] summary { margin-bottom: 12px; }
   main { padding: 0 16px 60px; }
   .day-head { top: 88px; }
 }
+
+/* 某一天：整理 / 流水 切换 */
+.daytabs { display: flex; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
+.daytabs button { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 12px; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
+.daytabs button b { font-weight: 400; font-size: 12px; opacity: .7; margin-left: 2px; }
+.daytabs button.on { color: inherit; border-bottom-color: currentColor; font-weight: 600; }
+.daytabs button:disabled { opacity: .4; cursor: default; }
+.md.summary h3:first-child { margin-top: .4em; }

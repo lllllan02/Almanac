@@ -33,6 +33,29 @@ test('parseDay 解析标题、时间、标签', async () => {
   assert.match(e1120.entries[0].text, /搭建工作日志仓库/);
 });
 
+test('parseDay 整理节留作 summary，空节不要，不混进流水条目', () => {
+  const md = (work) => [
+    '# 2026-01-01 周四',
+    '',
+    '## 工作整理',
+    '<!-- 说明 -->',
+    ...work,
+    '',
+    '## 其他整理',
+    '<!-- 说明 -->',
+    '',
+    '## 流水',
+    '<!-- 说明 -->',
+    '- 09:00 #work #decision 用内部 CMDB',
+    '- 10:00 #meta #done 改查看器',
+  ].join('\n');
+  const d = parseDay(md(['> 整理到 10:00', '', '### 配置审计平台', '- 决定：用内部 CMDB #work（09:00）']), 'daily/2026/2026-01-01.md');
+  assert.equal(d.entries.length, 2, '整理里的列表项不算条目');
+  assert.equal(d.summary, '## 工作整理\n\n> 整理到 10:00\n\n### 配置审计平台\n- 决定：用内部 CMDB #work（09:00）');
+  assert.equal(d.counts.work, 1, '整理里的标签不计数');
+  assert.equal(parseDay(md([])).summary, '', '没整理过就是空串');
+});
+
 test('parseDay 子项归属父条目、4 空格算一级', () => {
   const md = [
     '# 2026-01-01 周四',
