@@ -1,5 +1,6 @@
 import { mdToHtml, inline, esc } from '/md.js';
 import { depthClass } from '/entry.js';
+import { splitFrontMatter, docTitle, stripLeadingTitle, META_FIELDS, TYPE_LABEL } from '/meta.js';
 
 const TAG_LABEL = {
   done: '完成', bug: '问题', decision: '决定', meeting: '沟通', learn: '学习',
@@ -64,9 +65,12 @@ function renderNav() {
     html += `<div class="nav-group">问题</div>`;
     html += issues.map((x) => item(x.title, linkToFile(x.path), x.status, cur.name === 'file' && cur.path === x.path)).join('');
   }
-  if (learning.length) {
-    html += `<div class="nav-group">学习</div>`;
-    html += learning.map((x) => item(x.title, linkToFile(x.path), x.group, cur.name === 'file' && cur.path === x.path)).join('');
+  // 学习分两类：计划（主线 / 周计划 / 路线）和笔记（按主题）
+  for (const [kind, label] of [['plan', '学习计划'], ['note', '学习笔记']]) {
+    const list = learning.filter((x) => x.kind === kind);
+    if (!list.length) continue;
+    html += `<div class="nav-group">${label}</div>`;
+    html += list.map((x) => item(x.title, linkToFile(x.path), x.group, cur.name === 'file' && cur.path === x.path)).join('');
   }
   if (reports.length) {
     html += `<div class="nav-group">汇报</div>`;
@@ -185,13 +189,40 @@ async function renderFile(p) {
     $('#content').innerHTML = `<div class="page-head"><h1>${esc(p)}</h1></div><div class="empty">${esc(data.error)}</div>`;
     return;
   }
-  const name = p.split('/').pop();
+  // 页头只显示文档标题和元数据，不显示文件名
+  const { meta, body } = splitFrontMatter(data.markdown);
+  const title = docTitle(meta, body, p.split('/').pop());
   $('#content').innerHTML = `
     <div class="page-head">
-      <h1>${esc(name.replace(/\.md$/, ''))}</h1>
-      <p class="sub path">${esc(p)}</p>
+      <h1>${esc(title)}</h1>
+      ${metaHtml(meta)}
     </div>
-    <article class="md">${mdToHtml(data.markdown)}</article>`;
+    <article class="md">${mdToHtml(stripLeadingTitle(body, title))}</article>`;
+}
+
+function hostOf(u) {
+  try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; }
+}
+
+function metaHtml(meta) {
+  const show = (v, how) => {
+    const list = Array.isArray(v) ? v : [v];
+    if (how === 'type') return esc(TYPE_LABEL[v] || v);
+    if (how === 'time') return `<time>${esc(v)}</time>`;
+    // 外部链接显示站点名
+    if (how === 'url') return list.map((x) => inline(`[${hostOf(x)}](${x})`)).join(' ');
+    return list.map(esc).join(' · ');
+  };
+  const present = META_FIELDS
+    .filter(([k]) => meta[k] !== undefined && meta[k] !== '' && !(Array.isArray(meta[k]) && !meta[k].length));
+  const itemHtml = ([k, label, how]) =>
+    `<span class="meta-item"><span class="meta-k">${label}</span>${show(meta[k], how)}</span>`;
+  const key = present.filter((f) => f[3]).map(itemHtml).join('');
+  const rest = present.filter((f) => !f[3]).map(itemHtml).join('');
+  if (!key && !rest) return '';
+  // 非关键信息默认收起，点"更多"展开
+  const more = rest ? `<details class="meta-more"><summary>更多</summary><span class="meta-rest">${rest}</span></details>` : '';
+  return `<div class="sub meta">${key}${more}</div>`;
 }
 
 // ---------- 路由 ----------

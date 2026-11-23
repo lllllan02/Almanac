@@ -127,7 +127,17 @@ main { flex: 1; min-width: 0; padding: 0 32px 80px; }
 .page-head h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; letter-spacing: .01em; }
 .page-head h1 .weekday { font-size: 14px; color: var(--muted); font-weight: 400; margin-left: 6px; }
 .page-head .sub { margin: 0; color: var(--muted); font-size: 13px; }
-.page-head .sub.path { font-family: var(--mono); font-size: 12px; }
+.page-head .sub.meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+.page-head .meta-item { white-space: nowrap; }
+.page-head .meta-k { color: var(--muted); opacity: .7; margin-right: 5px; font-size: 12px; }
+.page-head .meta-more { display: inline; }
+.page-head .meta-more > summary { display: inline; cursor: pointer; list-style: none; font-size: 12px; color: var(--muted); opacity: .8; user-select: none; }
+.page-head .meta-more > summary::-webkit-details-marker { display: none; }
+.page-head .meta-more > summary::after { content: ' ▸'; }
+.page-head .meta-more[open] > summary::after { content: ' ◂'; }
+.page-head .meta-more > summary:hover { color: var(--fg, inherit); opacity: 1; }
+.page-head .meta-rest { display: inline; }
+.page-head .meta-rest .meta-item { margin-left: 14px; }
 
 /* ---------- 时间线 ---------- */
 .day-block { margin-bottom: 30px; }

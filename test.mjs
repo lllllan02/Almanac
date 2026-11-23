@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { parseDay, safePath, extractTags, scanTree, ROOT } from './lib/scan.mjs';
 import { mdToHtml, inline, wikiTarget } from './public/md.js';
 import { depthClass } from './public/entry.js';
+import { splitFrontMatter, docTitle, stripLeadingTitle } from './public/meta.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DAY = path.join(ROOT, 'daily/2026/2026-11-23.md');
@@ -218,6 +219,25 @@ test('inline 转义 HTML 防注入', () => {
   assert.equal(wikiTarget('issues/a.md'), 'issues/a.md');
 });
 
+test('splitFrontMatter 解析元数据', () => {
+  const { meta, body } = splitFrontMatter(
+    '---\ntitle: "CMDB：路线"\ntype: roadmap\n# 注释\ncreated: 2026-11-23 14:28:34\ntags: [cmdb, 配置审计]\nempty:\nsource: https://a.b/c?x=1#y\n---\n\n正文\n');
+  assert.deepEqual(meta, {
+    title: 'CMDB：路线', type: 'roadmap', created: '2026-11-23 14:28:34', tags: ['cmdb', '配置审计'], empty: '', source: 'https://a.b/c?x=1#y',
+  });
+  assert.equal(body, '\n正文\n');
+  // 没有元数据、或者 --- 不在开头，原样返回
+  assert.deepEqual(splitFrontMatter('# 标题\n---\na: 1\n---\n'), { meta: {}, body: '# 标题\n---\na: 1\n---\n' });
+});
+
+test('docTitle 优先元数据，其次一级标题，最后文件名', () => {
+  assert.equal(docTitle({ title: '元数据标题' }, '# 正文标题\n', 'a.md'), '元数据标题');
+  assert.equal(docTitle({}, '前言\n# 正文标题\n', 'a.md'), '正文标题');
+  assert.equal(docTitle({}, '没有标题', 'cmdb-x.md'), 'cmdb-x');
+  assert.equal(stripLeadingTitle('\n# 标题\n正文', '标题'), '正文');
+  assert.equal(stripLeadingTitle('# 别的\n正文', '标题'), '# 别的\n正文');
+});
+
 test('scanTree 返回按日期倒序的流水/学习/问题', async () => {
   const t = await scanTree();
   assert.ok(t.days.length >= 2);
@@ -236,6 +256,19 @@ test('--dir 指向其他日志目录也能用', async (t) => {
     path.join(tmp, 'daily/2026/2026-01-02.md'),
     '# 2026-01-02 周五\n\n## 流水\n- 10:00 #done 别的仓库的一条记录\n',
   );
+  const learnFiles = {
+    'learning/plan.md': '---\ntitle: 学习计划\ntype: plan\n---\n',
+    'learning/weekly/2026-W01.md': '# W01\n',
+    'learning/weekly/2026-W02.md': '# W02\n',
+    'learning/roadmaps/cmdb.md': '---\ntitle: CMDB 路线\ntype: roadmap\ncreated: 2026-01-02 10:00:00\n---\n\n正文\n',
+    'learning/notes/cmdb-why-cmdb-fails.md': '---\ntitle: 读书笔记\ntype: note\n---\n',
+    'learning/notes/k8s-pods.md': '# 旧格式：只有一级标题\n',
+    'learning/notes/随手记.md': '',
+  };
+  for (const [rel, body] of Object.entries(learnFiles)) {
+    await fsp.mkdir(path.join(tmp, path.dirname(rel)), { recursive: true });
+    await fsp.writeFile(path.join(tmp, rel), body);
+  }
   t.after(() => fsp.rm(tmp, { recursive: true, force: true }));
 
   const port = 8900 + Math.floor(Math.random() * 90);
@@ -254,6 +287,17 @@ test('--dir 指向其他日志目录也能用', async (t) => {
   assert.equal(tree.days.length, 1);
   assert.equal(tree.days[0].date, '2026-01-02');
   assert.deepEqual(tree.days[0].entries[0].tags, ['done']);
+
+  // 学习分两类：计划（主线 → 周计划新的在前 → 路线）和笔记；标题取元数据 title，没有就退回一级标题；笔记 group 取文件名前缀
+  assert.deepEqual(tree.learning.map((x) => [x.kind, x.group, x.title]), [
+    ['plan', '主线', '学习计划'],
+    ['plan', '周计划', 'W02'],
+    ['plan', '周计划', 'W01'],
+    ['plan', '路线', 'CMDB 路线'],
+    ['note', 'cmdb', '读书笔记'],
+    ['note', 'k8s', '旧格式：只有一级标题'],
+    ['note', '其他', '随手记'],
+  ]);
 
   // 只能看到 --dir 内的文件
   const outside = await fetch(`http://127.0.0.1:${port}/api/file?path=daily/2026/2026-11-23.md`);
