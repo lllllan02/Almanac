@@ -1,7 +1,8 @@
-import { mdToHtml, inline, esc } from '/md.js';
+import { mdToHtml, inline, esc, copyChip } from '/md.js';
 import { depthClass } from '/entry.js';
 import { splitFrontMatter, docTitle, stripLeadingTitle, META_FIELDS, TYPE_LABEL } from '/meta.js';
 import { summarize, recentEntries, learningOverview, heatmapWeeks, heatLevel } from '/dash.js';
+import { parseSubtasks, pct, isOverdue, isActiveTask, TASK_STATUSES, daysBetween, taskStart } from '/task.js';
 
 const TAG_LABEL = {
   done: '完成', bug: '问题', decision: '决定', meeting: '沟通', learn: '学习',
@@ -52,16 +53,31 @@ async function fileView(p) {
 
 // ---------- 侧栏 ----------
 function renderNav() {
-  const { days, issues, learning, reports } = state.tree;
+  const { days, issues, learning, reports, tasks = [] } = state.tree;
   const cur = state.view;
   const item = (label, href, meta = '', active = false) =>
     `<a class="nav-item${active ? ' active' : ''}" href="${href}"><span class="nav-label">${esc(label)}</span><span class="nav-meta">${esc(meta)}</span></a>`;
 
   let html = item('概览', '#/', '', cur.name === 'overview');
   html += item('时间线', '#/timeline', `${days.length} 天`, cur.name === 'timeline');
+  if (tasks.length) {
+    const active = tasks.filter((t) => t.status === '进行中').length;
+    html += item('任务', '#/tasks', `${active} 进行中`, cur.name === 'tasks');
+  }
   html += `<div class="nav-group">日志</div>`;
   html += days.map((d) => item(`${fmtDate(d.date)} ${d.weekday}`, `#/day/${d.date}`, `${d.entries.length}`, cur.name === 'day' && cur.date === d.date)).join('')
     || '<div class="empty">还没有记录</div>';
+
+  // 没完成的任务挂在侧栏，显示子任务进度；已完成的去任务页看
+  const openTasks = tasks.filter((t) => t.status !== '已完成');
+  if (openTasks.length) {
+    html += `<div class="nav-group">工作任务</div>`;
+    html += openTasks.map((t) => `<a class="nav-item${cur.name === 'file' && cur.path === t.path ? ' active' : ''}" href="${linkToFile(t.path)}">${
+      t.id ? copyChip(t.id, 'task-id nav-id') : ''
+    }<span class="nav-label">${esc(t.title)}</span><span class="nav-meta">${
+      t.progress.total ? `${t.progress.done}/${t.progress.total}` : t.status
+    }</span></a>`).join('');
+  }
 
   if (issues.length) {
     html += `<div class="nav-group">问题</div>`;
@@ -91,7 +107,6 @@ function renderTagBar() {
     return `<button class="chip ${tagClass(t)}${on ? ' on' : ''}" data-tag="${esc(t)}">${TAG_LABEL[t] || t}<b>${counts[t] || 0}</b></button>`;
   };
   const extra = [
-    counts.todo ? `<button class="chip t-todo${state.selected.has('__open') ? ' on' : ''}" data-tag="__open">未完成待办<b>${state.tree.openTodos.length}</b></button>` : '',
     state.selected.size ? `<button class="chip clear" data-clear="1">清除筛选</button>` : '',
   ].join('');
   $('#tags').innerHTML = tags.map(chip).join('') + extra;
@@ -123,10 +138,7 @@ function renderScopeBar() {
 
 function matches(e, date) {
   if (state.scope !== 'all' && e.domain !== state.scope) return false;
-  if (state.selected.has('__open')) {
-    if (!(e.tags.includes('todo') && e.checkbox !== true)) return false;
-  }
-  const sel = [...state.selected].filter((t) => t !== '__open');
+  const sel = [...state.selected];
   if (sel.length && !sel.some((t) => e.tags.includes(t))) return false;
   if (state.query) {
     const hay = `${date} ${e.text} ${e.tags.join(' ')}`.toLowerCase();
@@ -218,9 +230,216 @@ async function renderFile(p) {
   // 页头只显示文档标题和元数据，不显示文件名
   const { meta, body } = splitFrontMatter(data.markdown);
   const title = docTitle(meta, body, p.split('/').pop());
+  if (meta.type === 'task' || p.startsWith('tasks/')) return renderTask(p, meta, body, title);
   setHead(`<h1>${esc(title)}</h1>${metaHtml(meta)}`);
   $('#content').innerHTML = `
     <article class="md">${mdToHtml(stripLeadingTitle(body, title))}</article>`;
+}
+
+// ---------- 工作任务 ----------
+const meterHtml = (p) => `<span class="meter"><i style="width:${pct(p)}%"></i></span>`;
+
+function subtaskTree(nodes) {
+  if (!nodes.length) return '';
+  return `<ul class="subtasks">${nodes.map((n) => {
+    const parent = n.children.length > 0;
+    // 父项的勾选由子项推出：子项全完成才算完成
+    const done = parent ? n.complete : n.checkbox;
+    const notes = n.notes.map((x) => `<div class="st-note">${inline(x)}</div>`).join('');
+    const doneAt = n.doneAt ? `<span class="st-date">${shortDate(n.doneAt)}</span>` : '';
+    return `<li class="st${done ? ' done' : ''}${parent ? ' parent' : ''}">
+      <div class="st-line"><span class="st-box"></span><span class="st-text">${inline(n.text)}</span>${doneAt}
+        ${parent ? `<span class="st-prog">${meterHtml(n)}<span class="meter-num">${n.done}/${n.total}</span></span>` : ''}</div>
+      ${notes}${subtaskTree(n.children)}</li>`;
+  }).join('')}</ul>`;
+}
+
+// 截止日期的人话：还剩 N 天 / 今天截止 / 已过 N 天
+function dueLeft(due, today = todayKey()) {
+  const d = daysBetween(today, due);
+  if (d === null) return '';
+  return d > 0 ? `还剩 ${d} 天` : d === 0 ? '今天截止' : `已过 ${-d} 天`;
+}
+
+function dueBadge(due, today = todayKey()) {
+  if (!due) return '';
+  const d = daysBetween(today, due);
+  const overdue = d !== null && d < 0;
+  return `<span class="task-due${overdue ? ' overdue' : ''}">截止 ${shortDate(due)} · ${esc(dueLeft(due, today))}</span>`;
+}
+
+// 进度条只表示时间：创建 → 截止，标出今天和各个截止点。compact 只出条形，给仪表盘列表用
+function taskAxisHtml(info, today, compact = false) {
+  const nodes = info?.nodes || [];
+  const start = taskStart(info?.created, nodes);
+  const due = info?.due || '';
+  // 轴的终点：截止日期、今天、最晚的截止节点里最靠后的那个，保证多个截止都落在轴上
+  const end = [start ? today : '', due, ...(info?.deadlines || []).map((n) => n.date)]
+    .filter(Boolean).sort().pop() || '';
+  const span = start && end ? daysBetween(start, end) : null;
+  const elapsed = Math.max(0, Math.min(daysBetween(start, today) ?? 0, span ?? 0));
+  const leftPct = span ? (elapsed / span) * 100 : 100;
+  const marks = (info?.deadlines || [])
+    .filter((n) => start && span && n.date >= start && n.date <= end)
+    .map((n) => {
+      const pos = (daysBetween(start, n.date) / span) * 100;
+      return `<i class="tp-mark${n.date < today ? ' past' : ''}" style="left:${pos}%" title="${esc(n.date)} 截止：${esc(n.text)}"></i>`;
+    }).join('');
+  const track = `<span class="tp-track"><i class="tp-fill" style="width:${leftPct}%"></i>${marks}<b class="tp-today" style="left:${leftPct}%"></b></span>`;
+
+  if (compact) return start ? `<div class="tp-axis compact">${track}</div>` : '';
+  if (!start) return '<div class="tp-axis"><span class="tp-axis-note">没有创建时间，也没有截止日期</span></div>';
+  if (!span) {
+    return `<div class="tp-axis"><span class="tp-axis-date">${shortDate(start)}</span>${track}
+      <span class="tp-axis-date">今天</span><span class="tp-axis-note">${due ? esc(dueLeft(due, today)) : '未设截止'}</span></div>`;
+  }
+  return `<div class="tp-axis">
+    <span class="tp-axis-date">${shortDate(start)}</span>${track}
+    <span class="tp-axis-date">${shortDate(end)}</span>
+    <span class="tp-axis-note">已用 ${Math.max(0, daysBetween(start, today))} 天 · 共 ${span} 天</span>
+  </div>`;
+}
+
+// 进度卡的主数字：离截止还有几天；没有截止日期就显示 —
+function remainHtml(info, today) {
+  const due = info?.due || '';
+  if (!due) return '<span class="tp-num tp-none">—<small> 未设截止</small></span>';
+  const d = daysBetween(today, due);
+  if (d === null) return '<span class="tp-num tp-none">—</span>';
+  if (d >= 0) return `<span class="tp-num">${d}<small> 天剩余</small></span>`;
+  return `<span class="tp-num overdue">${-d}<small> 天已超期</small></span>`;
+}
+
+const NODE_CLASS = { 创建: 'create', 开始: 'start', 截止: 'deadline', 完成: 'done', 延期: 'delay', 搁置: 'hold', 恢复: 'resume', 决定: 'decision' };
+
+// 节点时间线：## 节点 的内容 + 子任务完成时间，按时间正序
+function taskTimelineHtml(items, today) {
+  if (!items?.length) return '<div class="empty">还没有时间节点。在任务文件里写 <code>## 节点</code>，一行一条 <code>- 2026-12-31 截止：初版交付</code></div>';
+  return `<ul class="tl">${items.map((n) => {
+    const cls = n.type ? ` ${NODE_CLASS[n.type] || 'other'}` : '';
+    let state = '';
+    if (n.type === '截止') {
+      const d = daysBetween(today, n.date);
+      if (d !== null) state = `<em class="tl-state${d < 0 ? ' past' : ''}">${esc(dueLeft(n.date, today))}</em>`;
+    }
+    return `<li class="tl-item${cls}">
+      <span class="tl-date">${shortDate(n.date)}${n.time ? ` ${esc(n.time)}` : ''}</span>
+      <span class="tl-dot"></span>
+      <span class="tl-body">${n.type ? `<span class="tl-type">${esc(n.type)}</span>` : ''}<span class="tl-text">${inline(n.text)}</span>${state}${
+        n.source === 'subtask' ? '<span class="tl-src">子任务</span>' : ''
+      }</span></li>`;
+  }).join('')}</ul>`;
+}
+
+// 正文按二级标题切开，"子任务" 一节换成带进度的树，其余照常渲染
+function splitSections(body) {
+  const out = [{ head: '', lines: [] }];
+  let fence = false;
+  for (const line of String(body || '').split('\n')) {
+    if (/^\s*```/.test(line)) fence = !fence;
+    if (!fence && /^##\s/.test(line)) out.push({ head: line.replace(/^##\s+/, '').trim(), lines: [] });
+    else out[out.length - 1].lines.push(line);
+  }
+  return out;
+}
+
+// 任务事件：每日流水里链接到这个任务的条目（新的在前），点日期回到当天流水
+function taskEventsHtml(events) {
+  if (!events.length) return '<div class="empty">流水里还没有关于这个任务的事件</div>';
+  const groups = [];
+  for (const e of events) {
+    let g = groups[groups.length - 1];
+    if (!g || g.date !== e.date) groups.push(g = { date: e.date, weekday: e.weekday, items: [] });
+    g.items.push(e);
+  }
+  return groups.map((g) => `<div class="day-block">
+    <div class="day-head"><a href="#/day/${g.date}">${g.date} ${esc(g.weekday)}</a><span>${g.items.length} 条</span></div>
+    <ul class="entries">${g.items.map((e) => entryHtml({ ...e, depth: 0, links: [], checkbox: null })).join('')}</ul></div>`).join('');
+}
+
+// 卡片/列表里的"最近一条事件"：去掉标签；链接只留文字（卡片本身是链接，里面不能再套链接）
+const eventText = (e) => inline(stripTags(e.text).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'));
+
+function renderTask(p, meta, body, title) {
+  const info = (state.tree.tasks || []).find((t) => t.path === p);
+  const sub = parseSubtasks(body);
+  const status = info?.status || meta.status || '';
+  const today = todayKey();
+  const overdue = info && isOverdue(info, today);
+  setHead(`<h1>${esc(title)}</h1>${metaHtml({ ...meta, status })}`);
+
+  const events = info?.events || [];
+  const timelineHeads = ['节点', '时间节点', '里程碑'];
+  const sections = splitSections(stripLeadingTitle(body, title)).map((sec) => {
+    if (sec.head === '子任务') {
+      return `<h2>子任务</h2>${sub.nodes.length ? subtaskTree(sub.nodes) : '<div class="empty">还没有拆子任务</div>'}`;
+    }
+    if (timelineHeads.includes(sec.head)) {
+      return `<h2>${esc(sec.head)}</h2>${taskTimelineHtml(info?.timeline || [], today)}`;
+    }
+    return mdToHtml(`${sec.head ? `## ${sec.head}\n` : ''}${sec.lines.join('\n')}`);
+  }).join('');
+
+  $('#content').innerHTML = `
+    <div class="task-progress">
+      <div class="tp-line">${remainHtml(info, today)}
+        <span class="tp-sub">子任务 ${sub.done}/${sub.total} · ${pct(sub)}%${overdue ? ` · <span class="overdue">已过截止日期 ${esc(info.due)}</span>` : ''}</span></div>
+      ${taskAxisHtml(info, today)}
+    </div>
+    <article class="md task-doc">${sections}</article>
+    <section class="task-related"><h2>事件 <span class="card-sub">来自流水 · ${events.length} 条</span></h2>${taskEventsHtml(events)}</section>`;
+}
+
+function taskRow(t, today) {
+  const subs = t.subtasks.slice(0, 6).map((s) => `<span class="ts${s.complete ? ' done' : ''}" title="${esc(s.text)} ${s.done}/${s.total}">${inline(s.text)}${s.total > 1 ? ` <b>${s.done}/${s.total}</b>` : ''}</span>`).join('');
+  return `<a class="task-row" href="${linkToFile(t.path)}">
+    <span class="task-line">${issueStatus(t.status)}${t.id ? copyChip(t.id) : ''}<span class="task-title">${esc(t.title)}</span>
+      ${t.project ? `<span class="task-project">${esc(t.project)}</span>` : ''}
+      ${dueBadge(t.due, today)}
+      <span class="meter-num">子任务 ${t.progress.total ? `${t.progress.done}/${t.progress.total} · ${pct(t.progress)}%` : '未拆分'}</span></span>
+    ${taskAxisHtml(t, today, true)}
+    ${subs ? `<span class="task-subs">${subs}${t.subtasks.length > 6 ? `<span class="ts more">+${t.subtasks.length - 6}</span>` : ''}</span>` : ''}
+    ${t.events?.length ? `<span class="task-last"><b>${shortDate(t.events[0].date)}</b>${eventText(t.events[0])}</span>` : ''}
+  </a>`;
+}
+
+function renderTasks() {
+  const tasks = state.tree.tasks || [];
+  const today = todayKey();
+  const active = tasks.filter((t) => t.status === '进行中').length;
+  setHead(`<h1>工作任务</h1><p class="sub">${tasks.length ? `${active} 个进行中 · 共 ${tasks.length} 个` : '还没有任务'}</p>`);
+  const groups = TASK_STATUSES.map((s) => [s, tasks.filter((t) => t.status === s)]).filter(([, l]) => l.length);
+  const other = tasks.filter((t) => !TASK_STATUSES.includes(t.status));
+  if (other.length) groups.push(['其他', other]);
+  $('#content').innerHTML = groups.map(([s, list]) => `<section class="task-group">
+      <div class="task-group-head">${esc(s)}<span>${list.length}</span></div>
+      ${list.map((t) => taskRow(t, today)).join('')}
+    </section>`).join('') || '<div class="empty">还没有任务。跟 Claude 说"新建一个任务：xxx，拆成 a、b、c"就行</div>';
+}
+
+// 概览上的"当前任务"：紧凑列表（不占一张大卡），进度条只表示时间，子任务进度用数字
+function tasksBoard(tasks) {
+  const today = todayKey();
+  const open = tasks.filter((t) => t.status === '进行中' || t.status === '未开始');
+  const hold = tasks.filter((t) => t.status === '搁置').length;
+  const done = tasks.filter((t) => t.status === '已完成').length;
+  const sum = open.reduce((a, t) => ({ done: a.done + t.progress.done, total: a.total + t.progress.total }), { done: 0, total: 0 });
+  const sub = [
+    open.length ? `子任务 ${sum.done}/${sum.total}` : '',
+    hold ? `搁置 ${hold}` : '',
+    done ? `已完成 ${done}` : '',
+  ].filter(Boolean).join(' · ');
+  const rows = open.map((t) => `<a class="tb-row" href="${linkToFile(t.path)}">
+      <span class="tb-head">${issueStatus(t.status)}${t.id ? copyChip(t.id) : ''}<span class="tb-title">${esc(t.title)}</span>
+        ${t.project ? `<span class="task-project">${esc(t.project)}</span>` : ''}
+        <span class="meter-num">子任务 ${t.progress.total ? `${t.progress.done}/${t.progress.total} · ${pct(t.progress)}%` : '未拆分'}</span>
+        ${dueBadge(t.due, today)}</span>
+      ${taskAxisHtml(t, today, true)}
+    </a>`).join('');
+  return `<section class="card tasks-board">
+    <div class="card-head"><h2>当前任务 <span class="card-sub">${sub}</span></h2><a href="#/tasks">全部任务 →</a></div>
+    ${rows ? `<div class="tb-list">${rows}</div>` : `<div class="empty">${tasks.length ? '没有进行中的任务' : '还没有任务。跟 Claude 说"新建任务：xxx，拆成 a、b、c"就行'}</div>`}
+  </section>`;
 }
 
 // ---------- 概览 ----------
@@ -232,7 +451,7 @@ const todayKey = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-const ISSUE_CLASS = { 进行中: 's-open', 已解决: 's-done', 搁置: 's-hold' };
+const ISSUE_CLASS = { 进行中: 's-open', 已解决: 's-done', 已完成: 's-done', 搁置: 's-hold', 未开始: 's-new' };
 const issueStatus = (s) => `<span class="status-pill ${ISSUE_CLASS[s] || 's-open'}">${esc(s || '进行中')}</span>`;
 
 function stat(label, value, sub = '') {
@@ -251,17 +470,19 @@ function heatmapCard(days, stats) {
     .map((k) => `<i class="seg dom-${k}" style="flex:${stats.domains[k]}" title="${DOM_NAME[k]} ${stats.domains[k]} 条"></i>`).join('');
   const legend = DOM_KEYS.filter((k) => stats.domains[k])
     .map((k) => `<span class="lg"><i class="sw dom-${k}"></i>${DOM_NAME[k]}<b>${stats.domains[k]}</b></span>`).join('');
-  return `<section class="card">
+  return `<section class="card heat-card">
     <div class="card-head"><h2>记录情况</h2><span class="card-sub">近 26 周</span></div>
-    <div class="heatmap">
-      <div class="hm-months">${months}</div>
-      <div class="hm-body">
-        <div class="hm-days">${dayLabels}</div>
-        <div class="hm-grid">${cells}</div>
+    <div class="heat-wrap">
+      <div class="heatmap">
+        <div class="hm-months">${months}</div>
+        <div class="hm-body">
+          <div class="hm-days">${dayLabels}</div>
+          <div class="hm-grid">${cells}</div>
+        </div>
+        <div class="hm-legend"><span>少</span>${[0, 1, 2, 3, 4].map((n) => `<i class="hm-cell lv-${n}"></i>`).join('')}<span>多</span></div>
       </div>
-      <div class="hm-legend"><span>少</span>${[0, 1, 2, 3, 4].map((n) => `<i class="hm-cell lv-${n}"></i>`).join('')}<span>多</span></div>
+      ${stats.entries ? `<div class="heat-side"><div class="learn-k">归属分布 · 共 ${stats.entries} 条</div><div class="split">${seg}</div><div class="split-legend">${legend}</div></div>` : ''}
     </div>
-    ${stats.entries ? `<div class="split">${seg}</div><div class="split-legend">${legend}</div>` : ''}
   </section>`;
 }
 
@@ -290,18 +511,29 @@ function recentCard(days, limit = 6) {
   </section>`;
 }
 
-function todosCard(todos) {
-  const shown = todos.slice(0, 6);
-  const list = shown.map((t) => `<li>
-      <span class="todo-box"></span>
-      <span class="todo-text">${inline(stripTags(t.text))}</span>
-      <a class="todo-date" href="#/day/${t.date}">${shortDate(t.date)}</a>
-    </li>`).join('');
-  const more = todos.length > shown.length
-    ? `<div class="card-more">还有 ${todos.length - shown.length} 条，见 <a href="#/timeline">时间线</a></div>` : '';
+// 待做：进行中/未开始任务里还没勾的子任务，按任务分组；流水里不记待办
+function nextCard(tasks) {
+  const groups = tasks.filter(isActiveTask)
+    .map((t) => ({ task: t, items: t.next || [] }))
+    .filter((g) => g.items.length);
+  const total = groups.reduce((n, g) => n + g.items.length, 0);
+  const list = groups.map((g) => {
+    const shown = g.items.slice(0, 3);
+    const more = g.items.length - shown.length;
+    return `<div class="todo-group">
+      <a class="todo-group-head" href="${linkToFile(g.task.path)}">
+        ${g.task.id ? copyChip(g.task.id) : ''}<span class="todo-group-title">${esc(g.task.title)}</span><b>${g.items.length}</b>
+      </a>
+      <ul class="todo-list">${shown.map((x) => `<li><a href="${linkToFile(g.task.path)}">
+          <span class="todo-box"></span>
+          <span class="todo-text">${x.parent ? `<span class="todo-parent">${inline(x.parent)} ›</span> ` : ''}${inline(x.text)}</span>
+        </a></li>`).join('')}</ul>
+      ${more ? `<div class="todo-more">还有 ${more} 项，见<a href="${linkToFile(g.task.path)}">任务</a></div>` : ''}
+    </div>`;
+  }).join('');
   return `<section class="card">
-    <div class="card-head"><h2>未完成待办</h2><span class="card-sub">${todos.length} 条</span></div>
-    ${todos.length ? `<ul class="todo-list">${list}</ul>${more}` : '<div class="empty">没有未完成的待办</div>'}
+    <div class="card-head"><h2>待做</h2><span class="card-sub">${total ? `${total} 项 · ${groups.length} 个任务` : ''}</span></div>
+    ${total ? list : '<div class="empty">任务里没有待做的子任务</div>'}
   </section>`;
 }
 
@@ -337,7 +569,7 @@ function issuesCard(issues) {
   const done = issues.length - open.length;
   const rows = issues.slice()
     .sort((a, b) => (a.status === '进行中' ? 0 : 1) - (b.status === '进行中' ? 0 : 1))
-    .slice(0, 5)
+    .slice(0, 4)
     .map((x) => `<a class="issue-row" href="${linkToFile(x.path)}">
       ${issueStatus(x.status)}
       <span class="issue-title">${esc(x.title)}</span>
@@ -351,35 +583,34 @@ function issuesCard(issues) {
 }
 
 function renderOverview() {
-  const { days, issues, openTodos, learning } = state.tree;
+  const { days, issues, learning, tasks = [] } = state.tree;
   const s = summarize(state.tree);
   const learn = learningOverview(learning);
   const today = days.find((d) => d.date === todayKey());
   const todayLine = today ? `今天 ${today.entries.length} 条` : '今天还没有记录';
 
   setHead(`<h1>概览</h1><p class="sub">${s.days
-    ? `${todayLine} · 共 ${s.days} 天 ${s.entries} 条`
+    ? todayLine
     : '还没有记录，跟 Claude 说说今天做了什么'}</p>`);
 
   $('#content').innerHTML = `<div class="dash">
     <div class="stats">
-      ${stat('记录天数', `${s.days}<small>天</small>`, s.latest ? `最近 ${shortDate(s.latest)}` : '')}
-      ${stat('条目', s.entries, s.entries ? `工作 ${s.domains.work} · 学习 ${s.domains.study} · 本项目 ${s.domains.meta}` : '')}
-      ${stat('未完成待办', s.openTodos, s.openTodos ? '来自流水' : '')}
+      ${stat('记录', `${s.days}<small>天</small> <span class="stat-sep">·</span> ${s.entries}<small>条</small>`, s.latest ? `最近 ${shortDate(s.latest)}` : '')}
+      ${stat('进行中任务', s.activeTasks, s.tasks ? `共 ${s.tasks} 个 · 子任务 ${s.subDone}/${s.subTotal}` : '')}
+      ${stat('待做子任务', s.openSubtasks, s.openSubtasks ? '来自进行中的任务' : '')}
       ${stat('进行中问题', s.openIssues, s.issues ? `共 ${s.issues} 个` : '')}
     </div>
     ${s.untagged ? `<div class="dash-warn">${s.untagged} 条记录没写归属标签（#work / #study / #meta），不会进汇报。<a href="#/timeline">去看看</a></div>` : ''}
-    <div class="dash-cols">
-      <div class="dash-col">
-        ${heatmapCard(days, s)}
-        ${recentCard(days)}
-      </div>
-      <div class="dash-col">
-        ${todosCard(openTodos)}
-        ${learningCard(learn)}
-        ${issues.length ? issuesCard(issues) : ''}
-      </div>
+    ${tasksBoard(tasks)}
+    <div class="dash-pair">
+      ${nextCard(tasks)}
+      ${recentCard(days, 5)}
     </div>
+    <div class="dash-pair${issues.length ? '' : ' single'}">
+      ${learningCard(learn)}
+      ${issues.length ? issuesCard(issues) : ''}
+    </div>
+    ${heatmapCard(days, s)}
   </div>`;
 }
 
@@ -392,6 +623,8 @@ function metaHtml(meta) {
     const list = Array.isArray(v) ? v : [v];
     if (how === 'type') return esc(TYPE_LABEL[v] || v);
     if (how === 'time') return `<time>${esc(v)}</time>`;
+    // 任务编号等：显示成可点击复制的标签
+    if (how === 'copy') return copyChip(v);
     // 外部链接显示站点名
     if (how === 'url') return list.map((x) => inline(`[${hostOf(x)}](${x})`)).join(' ');
     return list.map(esc).join(' · ');
@@ -415,6 +648,8 @@ async function render() {
     state.view = { name: 'day', date: hash.slice(6) };
   } else if (hash.startsWith('#/file/')) {
     state.view = { name: 'file', path: hash.slice(7) };
+  } else if (hash.startsWith('#/tasks')) {
+    state.view = { name: 'tasks' };
   } else if (hash.startsWith('#/timeline')) {
     state.view = { name: 'timeline' };
   } else {
@@ -431,10 +666,52 @@ async function render() {
   if (state.view.name === 'day') await renderDay(state.view.date);
   else if (state.view.name === 'file') await renderFile(state.view.path);
   else if (state.view.name === 'timeline') renderTimeline();
+  else if (state.view.name === 'tasks') renderTasks();
   else renderOverview();
 }
 
 // ---------- 事件 ----------
+// 可复制的小标签（任务编号）：写剪贴板 + 底部提示；放在链接里时只复制、不跳转
+async function copyText(text) {
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+    document.body.append(ta);
+    ta.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+  }
+  flashCopy(ok ? `已复制 ${text}` : `复制失败，请手动选择 ${text}`);
+}
+
+let toastEl;
+function flashCopy(msg) {
+  if (!toastEl) {
+    toastEl = document.createElement('div');
+    toastEl.className = 'toast';
+    document.body.append(toastEl);
+  }
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(flashCopy.timer);
+  flashCopy.timer = setTimeout(() => toastEl.classList.remove('show'), 1500);
+}
+
+// 复制标签用捕获阶段统一处理：先于各容器的链接跳转逻辑拦下，只复制不跳转；
+// 这样侧栏、内容区、标题下的编号都能用一套逻辑
+document.addEventListener('click', (e) => {
+  const chip = e.target.closest?.('[data-copy]');
+  if (!chip) return;
+  e.preventDefault();
+  e.stopPropagation();
+  copyText(chip.dataset.copy);
+}, true);
+
 $('#nav').addEventListener('click', (e) => {
   const a = e.target.closest('a');
   if (a) { e.preventDefault(); location.hash = a.getAttribute('href'); }
@@ -485,6 +762,13 @@ $('#search').addEventListener('input', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  // 键盘也能复制（标签是 role=button）
+  const chip = e.target.closest?.('[data-copy]');
+  if (chip && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    copyText(chip.dataset.copy);
+    return;
+  }
   if (e.key === '/' && $('#topbar').classList.contains('flow') && document.activeElement !== $('#search')) {
     e.preventDefault();
     $('#search').focus();

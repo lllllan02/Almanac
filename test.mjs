@@ -10,6 +10,7 @@ import { mdToHtml, inline, wikiTarget } from './public/md.js';
 import { depthClass } from './public/entry.js';
 import { splitFrontMatter, docTitle, stripLeadingTitle } from './public/meta.js';
 import { summarize, recentEntries, activitySeries, learningOverview, heatmapWeeks, heatLevel } from './public/dash.js';
+import { parseSubtasks, openLeaves, taskStatus, sortTasks, isOverdue, sectionOf, parseNodes, deadlinesOf, taskTimeline, daysBetween, taskStart } from './public/task.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DAY = path.join(ROOT, 'daily/2026/2026-11-23.md');
@@ -243,6 +244,25 @@ test('inline 转义 HTML 防注入', () => {
   assert.equal(wikiTarget('issues/a.md'), 'issues/a.md');
 });
 
+test('inline 任务编号：渲染成可复制标签，链接文字里也生效，不误伤 URL 和长串', () => {
+  const chip = inline('T-001');
+  assert.match(chip, /class="copy-chip task-id"/);
+  assert.match(chip, /data-copy="T-001"/);
+  assert.match(chip, /role="button"/);
+  assert.match(chip, />T-001</);
+  // 链接文字、正文里夹着编号都能复制，且不破坏链接
+  assert.match(inline('[T-002 配置审计](tasks/audit-export.md)'), /href="#\/file\/tasks\/audit-export\.md"[\s\S]*data-copy="T-002"/);
+  assert.match(inline('见 T-003 那步'), /data-copy="T-003"/);
+  // URL、文件名、单词粘连、位数不够的不动
+  assert.doesNotMatch(inline('https://example.com/T-001'), /data-copy/);
+  assert.doesNotMatch(inline('XT-001'), /data-copy/);
+  assert.doesNotMatch(inline('T-00'), /data-copy/);
+  // 行内代码里保持原样
+  assert.match(inline('`T-001`'), /<code>T-001<\/code>/);
+  // 标题属性里的值也转义
+  assert.match(inline('T-001<script>'), /data-copy="T-001"/);
+});
+
 test('splitFrontMatter 解析元数据', () => {
   const { meta, body } = splitFrontMatter(
     '---\ntitle: "CMDB：路线"\ntype: roadmap\n# 注释\ncreated: 2026-11-23 14:28:34\ntags: [cmdb, 配置审计]\nempty:\nsource: https://a.b/c?x=1#y\n---\n\n正文\n');
@@ -268,7 +288,7 @@ test('scanTree 返回按日期倒序的流水/学习/问题', async () => {
   assert.ok(t.days[0].date >= t.days[1].date);
   assert.ok(t.learning.some((x) => x.path === 'learning/plan.md'));
   assert.ok(t.tagCounts.done >= 2);
-  assert.ok(Array.isArray(t.openTodos));
+  assert.equal(t.openTodos, undefined, '流水里不再记待办，概览不取');
 });
 
 test('--dir 指向其他日志目录也能用', async (t) => {
@@ -347,13 +367,17 @@ test('dash：汇总天数、条目、待办、问题', () => {
         ],
       },
     ],
-    openTodos: [{ text: 'b2' }],
+    tasks: [
+      { status: '进行中', progress: { done: 1, total: 3 }, next: [{ text: 'x' }, { text: 'y' }] },
+      { status: '搁置', progress: { done: 0, total: 1 }, next: [{ text: 'z' }] },
+    ],
     issues: [{ status: '进行中' }, { status: '已解决' }, { status: '进行中' }],
   };
   const s = summarize(tree);
   assert.equal(s.days, 2);
   assert.equal(s.entries, 5);
-  assert.equal(s.openTodos, 1);
+  assert.equal(s.openSubtasks, 2, '搁置的任务不算待做');
+  assert.deepEqual([s.tasks, s.activeTasks, s.subDone, s.subTotal], [2, 1, 1, 4]);
   assert.equal(s.issues, 3);
   assert.equal(s.openIssues, 2);
   assert.deepEqual(s.domains, { work: 2, study: 2, meta: 1, other: 0 });
@@ -441,6 +465,200 @@ test('scanTree 给学习文档标记 TODO 进度（复选框已勾数 / 总数�
     assert.ok(item.progress.total > 0, `${rel} 应该有 TODO`);
     assert.ok(item.updated, `${rel} 应该有 updated`);
   }
+});
+
+test('task：子任务树按缩进嵌套，进度只数叶子，父项完成由子项推出', () => {
+  const body = [
+    '> 目标：导出',
+    '- [ ] 子任务节之外的复选框不算',
+    '',
+    '## 子任务',
+    '<!-- 说明 -->',
+    '- [x] 调研',
+    '- [ ] 接口',
+    '    - [x] 列表',
+    '    - [ ] 导出',
+    '        - 备注：不带复选框的是说明',
+    '        - [x] CSV',
+    '        - [ ] Excel',
+    '- [x] 父项勾了但子项没做完，以子项为准',
+    '    - [ ] 子项',
+    '```',
+    '- [ ] 代码块里的不算',
+    '```',
+    '',
+    '## 进展',
+    '- [ ] 别的小节也不算',
+  ].join('\n');
+  const t = parseSubtasks(body);
+  assert.deepEqual(t.nodes.map((n) => [n.text, n.done, n.total, n.complete]), [
+    ['调研', 1, 1, true],
+    ['接口', 2, 3, false],
+    ['父项勾了但子项没做完，以子项为准', 0, 1, false],
+  ]);
+  assert.equal(t.done, 3);
+  assert.equal(t.total, 5);
+  const exportNode = t.nodes[1].children[1];
+  assert.deepEqual(exportNode.notes, ['备注：不带复选框的是说明']);
+  assert.deepEqual([exportNode.done, exportNode.total], [1, 2]);
+  assert.equal(sectionOf(body, '进展').trim(), '- [ ] 别的小节也不算');
+  assert.deepEqual(parseSubtasks('没有子任务节'), { nodes: [], done: 0, total: 0 });
+  // 待做 = 没勾的叶子，带上一级名字；父项勾了但子项没做完，子项仍算待做
+  assert.deepEqual(openLeaves(t.nodes), [
+    { text: 'Excel', parent: '导出' },
+    { text: '子项', parent: '父项勾了但子项没做完，以子项为准' },
+  ]);
+});
+
+test('task：节点解析类型、日期，按时间排序，支持不写类型和备用标题', () => {
+  const body = [
+    '## 节点',
+    '- 2026-12-03 截止：与坤鹏对齐',
+    '- 2026-11-19 创建：接到任务',
+    '- 2026-11-27 14:30 决定：改成两期交付',
+    '- 2026-11-26 截止：原型图评审（原定 11-26）',
+    '- 2026-11-25 对齐会',
+    '',
+    '## 子任务',
+    '- [ ] 不算节点',
+  ].join('\n');
+  const nodes = parseNodes(body);
+  assert.deepEqual(nodes.map((n) => [n.date, n.type, n.text]), [
+    ['2026-11-19', '创建', '接到任务'],
+    ['2026-11-25', '', '对齐会'],
+    ['2026-11-26', '截止', '原型图评审（原定 11-26）'],
+    ['2026-11-27', '决定', '改成两期交付'],
+    ['2026-12-03', '截止', '与坤鹏对齐'],
+  ]);
+  assert.equal(nodes[3].time, '14:30');
+  assert.deepEqual(deadlinesOf(nodes).map((n) => n.date), ['2026-11-26', '2026-12-03']);
+  // 备用小节名；没有节点小节就是空
+  assert.equal(parseNodes('## 时间节点\n- 2026-11-01 开始：动工\n').length, 1);
+  assert.deepEqual(parseNodes('## 子任务\n- [ ] a\n'), []);
+});
+
+test('task：子任务行尾 @日期 解析成完成时间，说明行不动', () => {
+  const body = [
+    '## 子任务',
+    '- [x] 调研 @2026-11-20',
+    '- [ ] 接口',
+    '    - [x] 列表 @2026-11-24 14:30',
+    '    - [ ] 导出',
+    '        - 备注：@2026-11-01 这种不算',
+  ].join('\n');
+  const t = parseSubtasks(body);
+  const [a, b] = t.nodes;
+  assert.deepEqual([a.text, a.doneAt], ['调研', '2026-11-20']);
+  assert.deepEqual([b.children[0].text, b.children[0].doneAt], ['列表', '2026-11-24 14:30']);
+  assert.equal(b.children[0].doneAt, '2026-11-24 14:30');
+  assert.equal(b.children[1].doneAt, '');
+  assert.equal(b.children[1].notes[0], '备注：@2026-11-01 这种不算');
+  assert.deepEqual([t.done, t.total], [2, 3]);
+});
+
+test('task：时间线合并节点和子任务完成时间，按时间正序', () => {
+  const body = [
+    '## 节点',
+    '- 2026-12-03 截止：交付',
+    '- 2026-11-19 创建：接到任务',
+    '',
+    '## 子任务',
+    '- [x] 调研 @2026-11-20',
+    '- [ ] 接口',
+    '    - [x] 列表接口 @2026-11-22',
+  ].join('\n');
+  const tl = taskTimeline(parseNodes(body), parseSubtasks(body).nodes);
+  assert.deepEqual(tl.map((x) => [x.date, x.type, x.source, x.text]), [
+    ['2026-11-19', '创建', 'node', '接到任务'],
+    ['2026-11-20', '完成', 'subtask', '调研'],
+    ['2026-11-22', '完成', 'subtask', '列表接口'],
+    ['2026-12-03', '截止', 'node', '交付'],
+  ]);
+});
+
+test('task：日期差按 UTC 算，开始时间取创建元数据和创建节点里最早的', () => {
+  assert.equal(daysBetween('2026-11-24', '2026-12-31'), 37);
+  assert.equal(daysBetween('2026-12-31', '2026-11-24'), -37);
+  assert.equal(daysBetween('2026-11-24', '2026-11-24'), 0);
+  assert.equal(daysBetween('bad', '2026-12-31'), null);
+  assert.equal(daysBetween('2026-11-24 09:41:27', '2026-11-25'), 1);
+  assert.equal(taskStart('2026-11-24 09:41:27', [{ date: '2026-11-19', type: '创建' }]), '2026-11-19');
+  assert.equal(taskStart('2026-11-24 09:41:27', []), '2026-11-24');
+  assert.equal(taskStart('', []), '');
+});
+
+test('task：状态以元数据为准，没写按进度推；排序和过期判断', () => {
+  assert.equal(taskStatus({ status: '搁置' }, { done: 1, total: 2 }), '搁置');
+  assert.equal(taskStatus({}, { done: 0, total: 2 }), '未开始');
+  assert.equal(taskStatus({}, { done: 1, total: 2 }), '进行中');
+  assert.equal(taskStatus({ status: '乱写' }, { done: 2, total: 2 }), '已完成');
+  const list = sortTasks([
+    { title: 'done', status: '已完成' },
+    { title: 'b', status: '进行中', updated: '2026-11-02' },
+    { title: 'a', status: '进行中', due: '2026-12-01' },
+    { title: 'new', status: '未开始' },
+    { title: 'c', status: '进行中', updated: '2026-11-05' },
+  ]);
+  assert.deepEqual(list.map((x) => x.title), ['a', 'c', 'b', 'new', 'done']);
+  assert.equal(isOverdue({ due: '2026-11-01', status: '进行中' }, '2026-11-24'), true);
+  assert.equal(isOverdue({ due: '2026-11-01', status: '已完成' }, '2026-11-24'), false);
+  assert.equal(isOverdue({ due: '', status: '进行中' }, '2026-11-24'), false);
+});
+
+test('scanTree 读 tasks/：进度、状态，事件来自流水里链接到任务的条目', async (t) => {
+  const os = await import('node:os');
+  const fsp = await import('node:fs/promises');
+  const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'logtask-'));
+  t.after(() => fsp.rm(tmp, { recursive: true, force: true }));
+  const files = {
+    'daily/2026/2026-01-02.md': '# 2026-01-02 周五\n\n## 流水\n- 10:00 #work #done 建了 [导出功能](tasks/audit-export.md)\n- 11:00 #work #done 无关\n',
+    'daily/2026/2026-01-05.md': '# 2026-01-05 周一\n\n## 流水\n- 09:00 #work #done 列表接口\n    - #work #done 见 [导出](tasks/audit-export)\n- 10:00 #work 别的任务 [x](tasks/audit-export-v2.md)\n',
+    'tasks/audit-export.md': '---\ntitle: 配置审计导出\nid: T-001\ntype: task\nproject: 配置审计平台\ndue: 2026-01-20\ncreated: 2025-12-20 09:00:00\n---\n\n## 节点\n- 2026-01-10 截止：接口开发\n- 2025-12-20 创建：接到任务\n\n## 子任务\n- [x] 调研 @2026-01-03\n- [ ] 接口\n    - [x] 列表\n    - [ ] 导出\n',
+    'tasks/audit-export-v2.md': '---\ntitle: 导出 v2\ntype: task\nstatus: 搁置\n---\n',
+  };
+  for (const [rel, body] of Object.entries(files)) {
+    await fsp.mkdir(path.join(tmp, path.dirname(rel)), { recursive: true });
+    await fsp.writeFile(path.join(tmp, rel), body);
+  }
+  const port = 9000 + Math.floor(Math.random() * 90);
+  const child = spawn(process.execPath, [path.join(HERE, 'server.mjs'), '--dir', tmp], {
+    env: { ...process.env, PORT: String(port), LOG_ROOT: '' },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  t.after(() => child.kill());
+  await new Promise((resolve, reject) => {
+    child.stdout.on('data', (b) => { if (String(b).includes('http')) resolve(); });
+    child.on('exit', (c) => reject(new Error(`server 退出 ${c}`)));
+    setTimeout(() => reject(new Error('启动超时')), 5000);
+  });
+  const tree = await (await fetch(`http://127.0.0.1:${port}/api/tree`)).json();
+  assert.deepEqual(tree.tasks.map((x) => [x.path, x.status]), [
+    ['tasks/audit-export.md', '进行中'],
+    ['tasks/audit-export-v2.md', '搁置'],
+  ]);
+  const task = tree.tasks[0];
+  assert.equal(task.id, 'T-001');
+  assert.equal(tree.tasks[1].id, '', '没写 id 的老任务返回空串，不编造');
+  assert.equal(task.title, '配置审计导出');
+  assert.equal(task.project, '配置审计平台');
+  assert.equal(task.due, '2026-01-20');
+  assert.deepEqual(task.progress, { done: 2, total: 3 });
+  assert.deepEqual(task.subtasks.map((s) => [s.text, s.done, s.total]), [['调研', 1, 1], ['接口', 1, 2]]);
+  assert.equal(task.subtasks[0].doneAt, '2026-01-03');
+  assert.deepEqual(task.nodes.map((n) => [n.date, n.type]), [['2026-01-10', '截止'], ['2025-12-20', '创建']].sort());
+  assert.deepEqual(task.deadlines.map((n) => n.date), ['2026-01-10']);
+  assert.deepEqual(task.timeline.map((n) => [n.date, n.type, n.source]), [
+    ['2025-12-20', '创建', 'node'],
+    ['2026-01-03', '完成', 'subtask'],
+    ['2026-01-10', '截止', 'node'],
+  ]);
+  // 事件新的在前；带不带 .md 都算，子项也算；audit-export-v2 不能误算成 audit-export
+  assert.deepEqual(task.events.map((e) => [e.date, e.time]), [['2026-01-05', ''], ['2026-01-02', '10:00']]);
+  assert.ok(task.events[1].tags.includes('done'));
+  assert.equal(tree.tasks[1].events.length, 1);
+  assert.equal(tree.tasks[1].events[0].time, '10:00');
+  const s = summarize(tree);
+  assert.deepEqual([s.tasks, s.activeTasks, s.subDone, s.subTotal], [2, 1, 2, 3]);
 });
 
 test('HTTP 接口', async (t) => {

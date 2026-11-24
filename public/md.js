@@ -3,6 +3,13 @@ export function esc(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 
+// 可复制的小标签（任务编号 T-001 等）：点击后由 app.js 的统一事件处理写剪贴板。
+// 外面套着链接也没问题——外层点击处理会先拦下，只复制不跳转。
+export function copyChip(value, cls = 'task-id') {
+  const v = String(value);
+  return `<span class="copy-chip ${cls}" data-copy="${esc(v)}" role="button" tabindex="0" title="点击复制 ${esc(v)}">${esc(v)}<span class="copy-ico" aria-hidden="true"></span></span>`;
+}
+
 // [[learning/plan]] -> learning/plan.md ；已经带 .md 的原样返回
 export function wikiTarget(t) {
   const clean = t.trim().replace(/^\/+/, '');
@@ -16,6 +23,10 @@ export function inline(s) {
     return `\u0000${codes.length - 1}\u0000`;
   });
   s = esc(s);
+
+  // 任务编号 T-001：显示成可点击复制的小标签。放在链接抽取之前，链接文字里的编号也能复制；
+  // 前面不能是单词字符、斜杠、点或横线，避免把 URL、文件名里的同形串也当成编号
+  s = s.replace(/(?<![\w/.-])(T-\d{3,})(?![\w-])/g, (_, id) => copyChip(id));
 
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 

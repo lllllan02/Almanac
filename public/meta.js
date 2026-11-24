@@ -48,15 +48,18 @@ export function stripLeadingTitle(body, title) {
 }
 
 export const TYPE_LABEL = {
-  plan: '学习主线', weekly: '周计划', roadmap: '学习路线', note: '学习笔记', issue: '问题', report: '汇报',
+  plan: '学习主线', weekly: '周计划', roadmap: '学习路线', note: '学习笔记', issue: '问题', report: '汇报', task: '工作任务',
 };
 
 // 页头展示哪些字段：[字段, 名称, 展示方式, 是否关键]
 // 关键字段直接显示在标题下方；其余收进"更多"，默认折叠
-// 展示方式：type=类型中文名，url=外部链接（显示站点名），time=日期时间
+// 展示方式：type=类型中文名，url=外部链接（显示站点名），time=日期时间，copy=可复制的小标签
 export const META_FIELDS = [
+  ['id', '编号', 'copy', true],
   ['type', '类型', 'type', true],
   ['status', '状态', '', true],
+  ['project', '项目', '', true],
+  ['due', '截止', 'time', true],
   ['updated', '更新', 'time', true],
   ['source', '来源', 'url', true],
   ['author', '作者', '', false],

@@ -7,7 +7,7 @@ const emptyDomains = () => ({ work: 0, study: 0, meta: 0, other: 0 });
 
 const domainOf = (e) => (DOMAINS.includes(e.domain) ? e.domain : 'other');
 
-// 顶部指标：记录天数、条目、未完成待办、问题（进行中）
+// 顶部指标：记录天数、条目、任务和待做子任务、问题（进行中）
 export function summarize(tree) {
   const days = tree.days || [];
   const domains = emptyDomains();
@@ -19,10 +19,16 @@ export function summarize(tree) {
     }
   }
   const issues = tree.issues || [];
+  const tasks = tree.tasks || [];
   return {
+    tasks: tasks.length,
+    activeTasks: tasks.filter((t) => t.status === '进行中').length,
+    subDone: tasks.reduce((n, t) => n + (t.progress?.done || 0), 0),
+    subTotal: tasks.reduce((n, t) => n + (t.progress?.total || 0), 0),
     days: days.length,
     entries,
-    openTodos: (tree.openTodos || []).length,
+    // 待做 = 进行中/未开始任务里还没勾的子任务；流水里不记待办
+    openSubtasks: tasks.filter((t) => t.status === '进行中' || t.status === '未开始').reduce((n, t) => n + (t.next?.length || 0), 0),
     issues: issues.length,
     openIssues: issues.filter((x) => x.status === '进行中').length,
     domains,
