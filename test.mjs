@@ -11,6 +11,7 @@ import { depthClass } from './public/entry.js';
 import { splitFrontMatter, docTitle, stripLeadingTitle } from './public/meta.js';
 import { summarize, recentEntries, activitySeries, learningOverview, heatmapWeeks, heatLevel } from './public/dash.js';
 import { parseSubtasks, openLeaves, taskStatus, sortTasks, isOverdue, sectionOf, parseNodes, deadlinesOf, taskTimeline, daysBetween, taskStart } from './public/task.js';
+import { monthOf, monthLabel, groupByMonth, groupByStatus, groupByTopic } from './public/nav.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DAY = path.join(ROOT, 'daily/2026/2026-11-23.md');
@@ -689,4 +690,46 @@ test('HTTP 接口', async (t) => {
   assert.equal(home.status, 200);
   assert.match(await home.text(), /id="app"/);
   assert.equal((await fetch(`${base}/..%2fserver.mjs`)).status, 403);
+});
+
+test('侧栏：日志按月份收拢，月份标签好读', () => {
+  assert.equal(monthOf('2026-11-25'), '2026-11');
+  assert.equal(monthLabel('2026-11'), '2026年11月');
+  assert.equal(monthLabel('2026-01'), '2026年1月');
+
+  const days = [
+    { date: '2026-12-02' }, { date: '2026-12-01' },
+    { date: '2026-11-30' }, { date: '2026-11-25' },
+    { date: '2025-12-31' },
+  ];
+  const months = groupByMonth(days);
+  assert.deepEqual(months.map((m) => m.key), ['2026-12', '2026-11', '2025-12']);
+  assert.deepEqual(months.map((m) => m.days.length), [2, 2, 1]);
+  assert.deepEqual(groupByMonth([]), []);
+});
+
+test('问题页：进行中排最前，其次搁置、已解决，未知状态归到其他', () => {
+  const items = [
+    { n: 1, status: '已解决' }, { n: 2, status: '进行中' }, { n: 3, status: '搁置' },
+    { n: 4, status: '进行中' }, { n: 5, status: '待确认' },
+  ];
+  const groups = groupByStatus(items);
+  assert.deepEqual(groups.map((g) => g.status), ['进行中', '搁置', '已解决', '其他']);
+  assert.deepEqual(groups.map((g) => g.items.length), [2, 1, 1, 1]);
+  // 组内保持原有顺序（按日期新到旧）
+  assert.deepEqual(groups[0].items.map((x) => x.n), [2, 4]);
+  // 空组不出现
+  assert.deepEqual(groupByStatus([{ status: '进行中' }]).map((g) => g.status), ['进行中']);
+  assert.deepEqual(groupByStatus([]), []);
+});
+
+test('学习页：笔记按主题分组，没主题的归到其他', () => {
+  const notes = [
+    { title: 'a', group: 'cmdb' }, { title: 'b', group: 'docker' },
+    { title: 'c', group: 'cmdb' }, { title: 'd', group: '' },
+  ];
+  const groups = groupByTopic(notes);
+  assert.deepEqual(groups.map((g) => g.topic), ['cmdb', 'docker', '其他']);
+  assert.deepEqual(groups.map((g) => g.items.length), [2, 1, 1]);
+  assert.deepEqual(groupByTopic([]), []);
 });

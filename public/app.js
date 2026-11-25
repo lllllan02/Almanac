@@ -3,6 +3,7 @@ import { depthClass } from '/entry.js';
 import { splitFrontMatter, docTitle, stripLeadingTitle, META_FIELDS, TYPE_LABEL } from '/meta.js';
 import { summarize, recentEntries, learningOverview, heatmapWeeks, heatLevel } from '/dash.js';
 import { parseSubtasks, pct, isOverdue, isActiveTask, TASK_STATUSES, daysBetween, taskStart } from '/task.js';
+import { groupByMonth, monthLabel, groupByStatus, groupByTopic } from '/nav.js';
 
 const TAG_LABEL = {
   done: '完成', bug: '问题', decision: '决定', meeting: '沟通', learn: '学习',
@@ -52,49 +53,38 @@ async function fileView(p) {
 }
 
 // ---------- 侧栏 ----------
+// 侧栏只放面板入口，条目越多侧栏也不变长；具体列表到各自的页面看
+function panelOf(view) {
+  if (view.name === 'day') return 'days';
+  if (view.name !== 'file') return view.name;
+  const p = view.path;
+  if (p.startsWith('tasks/')) return 'tasks';
+  if (p.startsWith('issues/')) return 'issues';
+  if (p.startsWith('learning/')) return 'learning';
+  if (p.startsWith('reports/')) return 'reports';
+  if (p.startsWith('daily/')) return 'days';
+  return '';
+}
+
 function renderNav() {
   const { days, issues, learning, reports, tasks = [] } = state.tree;
-  const cur = state.view;
-  const item = (label, href, meta = '', active = false) =>
-    `<a class="nav-item${active ? ' active' : ''}" href="${href}"><span class="nav-label">${esc(label)}</span><span class="nav-meta">${esc(meta)}</span></a>`;
+  const active = panelOf(state.view);
+  const entries = days.reduce((n, d) => n + d.entries.length, 0);
+  const openTasks = tasks.filter((t) => t.status === '进行中').length;
+  const openIssues = issues.filter((x) => x.status === '进行中').length;
+  const notes = learning.filter((x) => x.kind === 'note').length;
+  const item = (key, label, href, meta) =>
+    `<a class="nav-item${active === key ? ' active' : ''}" href="${href}"><span class="nav-label">${esc(label)}</span><span class="nav-meta">${esc(meta)}</span></a>`;
 
-  let html = item('概览', '#/', '', cur.name === 'overview');
-  html += item('时间线', '#/timeline', `${days.length} 天`, cur.name === 'timeline');
-  if (tasks.length) {
-    const active = tasks.filter((t) => t.status === '进行中').length;
-    html += item('任务', '#/tasks', `${active} 进行中`, cur.name === 'tasks');
-  }
-  html += `<div class="nav-group">日志</div>`;
-  html += days.map((d) => item(`${fmtDate(d.date)} ${d.weekday}`, `#/day/${d.date}`, `${d.entries.length}`, cur.name === 'day' && cur.date === d.date)).join('')
-    || '<div class="empty">还没有记录</div>';
-
-  // 没完成的任务挂在侧栏，显示子任务进度；已完成的去任务页看
-  const openTasks = tasks.filter((t) => t.status !== '已完成');
-  if (openTasks.length) {
-    html += `<div class="nav-group">工作任务</div>`;
-    html += openTasks.map((t) => `<a class="nav-item${cur.name === 'file' && cur.path === t.path ? ' active' : ''}" href="${linkToFile(t.path)}">${
-      t.id ? copyChip(t.id, 'task-id nav-id') : ''
-    }<span class="nav-label">${esc(t.title)}</span><span class="nav-meta">${
-      t.progress.total ? `${t.progress.done}/${t.progress.total}` : t.status
-    }</span></a>`).join('');
-  }
-
-  if (issues.length) {
-    html += `<div class="nav-group">问题</div>`;
-    html += issues.map((x) => item(x.title, linkToFile(x.path), x.status, cur.name === 'file' && cur.path === x.path)).join('');
-  }
-  // 学习分两类：计划（主线 / 周计划 / 路线）和笔记（按主题）
-  for (const [kind, label] of [['plan', '学习计划'], ['note', '学习笔记']]) {
-    const list = learning.filter((x) => x.kind === kind);
-    if (!list.length) continue;
-    html += `<div class="nav-group">${label}</div>`;
-    html += list.map((x) => item(x.title, linkToFile(x.path), x.group, cur.name === 'file' && cur.path === x.path)).join('');
-  }
-  if (reports.length) {
-    html += `<div class="nav-group">汇报</div>`;
-    html += reports.map((x) => item(x.title, linkToFile(x.path), '', cur.name === 'file' && cur.path === x.path)).join('');
-  }
-  $('#nav').innerHTML = html;
+  $('#nav').innerHTML = [
+    item('overview', '概览', '#/', ''),
+    item('timeline', '时间线', '#/timeline', `${entries} 条`),
+    item('days', '日志', '#/days', `${days.length} 天`),
+    item('tasks', '任务', '#/tasks', openTasks ? `${openTasks} 进行中` : `${tasks.length} 个`),
+    item('issues', '问题', '#/issues', openIssues ? `${openIssues} 进行中` : `${issues.length} 个`),
+    item('learning', '学习', '#/learning', `${notes} 篇笔记`),
+    ...(reports.length ? [item('reports', '汇报', '#/reports', `${reports.length} 份`)] : []),
+  ].join('');
 }
 
 function renderTagBar() {
@@ -192,7 +182,7 @@ async function renderDay(date) {
   const next = state.tree.days[idx - 1];
   const nav = `<div class="daynav">
     ${next ? `<a href="#/day/${next.date}">← ${fmtDate(next.date)}</a>` : '<span></span>'}
-    <a href="#/timeline" class="to-timeline">时间线</a>
+    <a href="#/days">日志</a><a href="#/timeline" class="to-timeline">时间线</a>
     ${prev ? `<a href="#/day/${prev.date}">${fmtDate(prev.date)} →</a>` : '<span></span>'}</div>`;
 
   if (!day) {
@@ -415,6 +405,90 @@ function renderTasks() {
       <div class="task-group-head">${esc(s)}<span>${list.length}</span></div>
       ${list.map((t) => taskRow(t, today)).join('')}
     </section>`).join('') || '<div class="empty">还没有任务。跟 Claude 说"新建一个任务：xxx，拆成 a、b、c"就行</div>';
+}
+
+// ---------- 列表页：日志 / 问题 / 学习 / 汇报 ----------
+// 侧栏只到面板，具体文档在各自页面里按组列出，条目再多也只是页面变长
+function docGroup(title, count, body) {
+  return `<section class="doc-group">
+      <div class="doc-group-head">${esc(title)}<span>${count}</span></div>
+      ${body}</section>`;
+}
+
+// 日志行的一句话预览：优先取整理里的第一行正文，没有整理就取当天第一条流水
+const dayPreview = (d) => {
+  const line = (d.summary || '').split('\n').map((x) => x.trim()).find((x) => x && !x.startsWith('#'));
+  return line ? line.replace(/^[-*]\s*/, '') : (d.entries[0]?.text || '');
+};
+
+function renderDays() {
+  const { days } = state.tree;
+  const entries = days.reduce((n, d) => n + d.entries.length, 0);
+  setHead(`<h1>日志</h1><p class="sub">${days.length ? `${days.length} 天 · ${entries} 条记录` : '还没有记录'}</p>`);
+  if (!days.length) {
+    $('#content').innerHTML = '<div class="empty">还没有记录，跟 Claude 说说今天做了什么</div>';
+    return;
+  }
+  $('#content').innerHTML = groupByMonth(days).map((m) => docGroup(
+    monthLabel(m.key),
+    `${m.days.length} 天 · ${m.days.reduce((n, d) => n + d.entries.length, 0)} 条`,
+    m.days.map((d) => `<a class="doc-row" href="#/day/${d.date}">
+        <span class="doc-date">${fmtDate(d.date)} ${esc(d.weekday)}</span>
+        <span class="doc-main">${inline(dayPreview(d))}</span>
+        <span class="doc-meta">${d.entries.length} 条</span>
+      </a>`).join(''),
+  )).join('');
+}
+
+function renderIssues() {
+  const { issues } = state.tree;
+  const open = issues.filter((x) => x.status === '进行中').length;
+  setHead(`<h1>问题</h1><p class="sub">${issues.length ? `${open} 个进行中 · 共 ${issues.length} 个` : '还没有单独记录的问题'}</p>`);
+  if (!issues.length) {
+    $('#content').innerHTML = '<div class="empty">还没有单独记录的问题。排查超过一次、有根因分析的，跟 Claude 说一声就会记成问题文档</div>';
+    return;
+  }
+  $('#content').innerHTML = groupByStatus(issues).map((g) => docGroup(g.status, g.items.length,
+    g.items.map((x) => `<a class="doc-row" href="${linkToFile(x.path)}">
+        ${issueStatus(x.status)}<span class="doc-main">${esc(x.title)}</span>
+        <span class="doc-meta">${esc(x.date)}</span></a>`).join(''))).join('');
+}
+
+function renderLearning() {
+  const { learning } = state.tree;
+  const plans = learning.filter((x) => x.kind === 'plan');
+  const notes = learning.filter((x) => x.kind === 'note');
+  const known = ['主线', '周计划', '路线'];
+  const planRow = (x) => `<a class="doc-row" href="${linkToFile(x.path)}">
+      <span class="doc-main">${esc(x.title)}</span>${x.status ? issueStatus(x.status) : ''}
+      ${x.progress?.total
+        ? `<span class="doc-meter"><span class="meter"><i style="width:${Math.round((x.progress.done / x.progress.total) * 100)}%"></i></span><span class="doc-meta">${x.progress.done}/${x.progress.total}</span></span>`
+        : `<span class="doc-meta">${esc(x.group)}</span>`}
+    </a>`;
+  const planPart = (label, list) => (list.length ? docGroup(label, list.length, list.map(planRow).join('')) : '');
+  const noteHtml = groupByTopic(notes).map((g) => docGroup(g.topic, `${g.items.length} 篇`,
+    g.items.map((x) => `<a class="doc-row" href="${linkToFile(x.path)}">
+        <span class="doc-main">${esc(x.title)}</span>
+        ${x.updated ? `<span class="doc-meta">${esc(x.updated.slice(0, 10))}</span>` : ''}</a>`).join(''))).join('');
+
+  setHead(`<h1>学习</h1><p class="sub">${plans.length || notes.length ? `${plans.length} 份计划 · ${notes.length} 篇笔记` : '还没有学习记录'}</p>`);
+  $('#content').innerHTML = [
+    planPart('主线', plans.filter((x) => x.group === '主线')),
+    planPart('周计划', plans.filter((x) => x.group === '周计划')),
+    planPart('学习路线', plans.filter((x) => x.group === '路线')),
+    planPart('其他', plans.filter((x) => !known.includes(x.group))),
+    noteHtml,
+  ].join('') || '<div class="empty">还没有学习计划。先在 learning/plan.md 里写主线</div>';
+}
+
+function renderReports() {
+  const { reports } = state.tree;
+  setHead(`<h1>汇报</h1><p class="sub">${reports.length ? `${reports.length} 份` : '还没有汇报'}</p>`);
+  $('#content').innerHTML = reports.length
+    ? reports.map((x) => `<a class="doc-row" href="${linkToFile(x.path)}">
+        <span class="doc-main">${esc(x.title)}</span>
+        <span class="doc-meta">${esc((x.path.match(/\d{4}(?:-\d{2})?(?:-W\d{2})?/) || [''])[0])}</span></a>`).join('')
+    : '<div class="empty">还没有汇报。跟 Claude 说"整理一下这周的"就会生成</div>';
 }
 
 // 概览上的"当前任务"：紧凑列表（不占一张大卡），进度条只表示时间，子任务进度用数字
@@ -650,6 +724,14 @@ async function render() {
     state.view = { name: 'file', path: hash.slice(7) };
   } else if (hash.startsWith('#/tasks')) {
     state.view = { name: 'tasks' };
+  } else if (hash.startsWith('#/days')) {
+    state.view = { name: 'days' };
+  } else if (hash.startsWith('#/issues')) {
+    state.view = { name: 'issues' };
+  } else if (hash.startsWith('#/learning')) {
+    state.view = { name: 'learning' };
+  } else if (hash.startsWith('#/reports')) {
+    state.view = { name: 'reports' };
   } else if (hash.startsWith('#/timeline')) {
     state.view = { name: 'timeline' };
   } else {
@@ -667,6 +749,10 @@ async function render() {
   else if (state.view.name === 'file') await renderFile(state.view.path);
   else if (state.view.name === 'timeline') renderTimeline();
   else if (state.view.name === 'tasks') renderTasks();
+  else if (state.view.name === 'days') renderDays();
+  else if (state.view.name === 'issues') renderIssues();
+  else if (state.view.name === 'learning') renderLearning();
+  else if (state.view.name === 'reports') renderReports();
   else renderOverview();
 }
 
