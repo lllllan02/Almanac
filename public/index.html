@@ -3,31 +3,75 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>工作日志</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f6f5f'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h8' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>
+  // 先于样式生效，避免深色主题刷新时闪白
+  try { const t = localStorage.getItem('log-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<a class="skip" href="#content">跳到正文</a>
 <div id="app">
-  <aside id="sidebar">
+  <aside id="sidebar" aria-label="导航">
     <div class="brand">
-      <a href="#/" class="brand-name">工作日志</a>
-      <button id="refresh" title="刷新">↻</button>
+      <a href="#/" class="brand-name"><span class="brand-mark" aria-hidden="true"></span>工作日志</a>
+      <button id="refresh" class="icon-btn" title="刷新数据" aria-label="刷新数据"></button>
     </div>
+    <button id="open-palette" class="palette-trigger" type="button">
+      <span class="pt-ico" aria-hidden="true"></span><span class="pt-text">搜索或跳转</span><kbd>Ctrl K</kbd>
+    </button>
     <nav id="nav"></nav>
+    <div class="side-foot">
+      <button id="theme" class="side-btn" type="button"></button>
+      <button id="help" class="side-btn" type="button" title="快捷键"><span class="sb-ico" aria-hidden="true">?</span><span>快捷键</span></button>
+    </div>
   </aside>
+  <div id="scrim" hidden></div>
   <main>
     <header id="topbar">
       <div class="bar-head">
+        <button id="menu" class="icon-btn" aria-label="打开导航"></button>
         <div id="pagehead" class="page-head"></div>
-        <input id="search" type="search" placeholder="搜索条目  /" autocomplete="off">
+        <div class="search-box">
+          <input id="search" type="search" placeholder="筛选当前条目  /" autocomplete="off" aria-label="筛选条目">
+        </div>
       </div>
       <div class="filters">
         <div id="scopes" class="scopes"></div>
         <div id="tags" class="chips"></div>
       </div>
     </header>
-    <section id="content"></section>
+    <section id="content" tabindex="-1"></section>
   </main>
+  <aside id="toc" aria-label="本页目录" hidden></aside>
+</div>
+<button id="to-top" class="to-top" type="button" aria-label="回到顶部" hidden></button>
+<div id="palette" class="palette" hidden>
+  <div class="palette-box" role="dialog" aria-modal="true" aria-label="搜索或跳转">
+    <input id="palette-input" type="text" placeholder="搜索页面、日志、任务、问题、笔记，或流水内容…" autocomplete="off" spellcheck="false">
+    <ul id="palette-list" role="listbox"></ul>
+    <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></div>
+  </div>
+</div>
+<div id="helpbox" class="palette" hidden>
+  <div class="palette-box help-box" role="dialog" aria-modal="true" aria-label="快捷键">
+    <h2>快捷键</h2>
+    <dl>
+      <dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>全局搜索 / 跳转</dd>
+      <dt><kbd>/</kbd></dt><dd>聚焦当前页的条目筛选（时间线、流水）</dd>
+      <dt><kbd>g</kbd> 然后 <kbd>o</kbd></dt><dd>概览</dd>
+      <dt><kbd>g</kbd> 然后 <kbd>t</kbd></dt><dd>时间线</dd>
+      <dt><kbd>g</kbd> 然后 <kbd>d</kbd></dt><dd>日志</dd>
+      <dt><kbd>g</kbd> 然后 <kbd>k</kbd></dt><dd>任务</dd>
+      <dt><kbd>g</kbd> 然后 <kbd>i</kbd></dt><dd>问题</dd>
+      <dt><kbd>g</kbd> 然后 <kbd>l</kbd></dt><dd>学习</dd>
+      <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>某一天里，上一天 / 下一天</dd>
+      <dt><kbd>Esc</kbd></dt><dd>关闭弹层 / 清空筛选</dd>
+    </dl>
+  </div>
 </div>
 <script type="module" src="/app.js"></script>
 </body>

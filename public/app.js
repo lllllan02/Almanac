@@ -23,7 +23,31 @@ const SCOPE_TAGS = ['work', 'study', 'meta'];
 const DOM_NAME = { work: '工作', study: '学习', meta: '本项目', other: '未分类' };
 
 const $ = (s) => document.querySelector(s);
-const state = { tree: null, rev: '', selected: new Set(), query: '', scope: 'all', view: { name: 'timeline' }, dayTab: 'summary' };
+
+// 图标：lucide 风格线条，用 CSS mask 着色
+const ICON_PATHS = {
+  overview: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  timeline: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  days: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  tasks: '<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  issues: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+  learning: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  reports: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+  refresh: '<path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5M3 12a9 9 0 0 0 15 6.7l3-2.7"/><path d="M16 16h5v5"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  up: '<path d="m18 15-6-6-6 6"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  entry: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+};
+const icon = (name) => {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${ICON_PATHS[name] || ''}</svg>`;
+  return `<i class="ico" style="--i:url(&quot;data:image/svg+xml,${encodeURIComponent(svg)}&quot;)"></i>`;
+};
+const state = { tree: null, rev: '', selected: new Set(), query: '', scope: 'all', view: { name: 'timeline' }, dayTab: 'summary', taskEventsOpen: false };
 
 const tagClass = (t) => (KNOWN.includes(t) ? `t-${t}` : 't-other');
 const tagChip = (t) => `<span class="tag ${tagClass(t)}">${TAG_LABEL[t] || t}</span>`;
@@ -73,22 +97,43 @@ function renderNav() {
   const openTasks = tasks.filter((t) => t.status === '进行中').length;
   const openIssues = issues.filter((x) => x.status === '进行中').length;
   const notes = learning.filter((x) => x.kind === 'note').length;
-  const item = (key, label, href, meta) =>
-    `<a class="nav-item${active === key ? ' active' : ''}" href="${href}"><span class="nav-label">${esc(label)}</span><span class="nav-meta">${esc(meta)}</span></a>`;
+  const item = (key, label, href, meta, live = false) =>
+    `<a class="nav-item${active === key ? ' active' : ''}" href="${href}"${active === key ? ' aria-current="page"' : ''}>${icon(key)}<span class="nav-label">${esc(label)}</span><span class="nav-meta${live ? ' live' : ''}">${esc(meta)}</span></a>`;
 
   $('#nav').innerHTML = [
     item('overview', '概览', '#/', ''),
+    '<div class="nav-sep">记录</div>',
     item('timeline', '时间线', '#/timeline', `${entries} 条`),
     item('days', '日志', '#/days', `${days.length} 天`),
-    item('tasks', '任务', '#/tasks', openTasks ? `${openTasks} 进行中` : `${tasks.length} 个`),
-    item('issues', '问题', '#/issues', openIssues ? `${openIssues} 进行中` : `${issues.length} 个`),
+    '<div class="nav-sep">事项</div>',
+    item('tasks', '任务', '#/tasks', openTasks ? `${openTasks} 进行中` : `${tasks.length} 个`, openTasks > 0),
+    item('issues', '问题', '#/issues', openIssues ? `${openIssues} 进行中` : `${issues.length} 个`, openIssues > 0),
+    '<div class="nav-sep">沉淀</div>',
     item('learning', '学习', '#/learning', `${notes} 篇笔记`),
     ...(reports.length ? [item('reports', '汇报', '#/reports', `${reports.length} 份`)] : []),
   ].join('');
 }
 
+// 筛选栏的数字只统计当前页面范围内的条目：时间线是全部，某一天就只是那一天。
+// 归属数字受类型/搜索约束，类型数字受归属/搜索约束（互不把自己筛掉）
+function viewEntries() {
+  const { days } = state.tree;
+  const list = state.view.name === 'day' ? days.filter((d) => d.date === state.view.date) : days;
+  return list.flatMap((d) => d.entries.map((e) => ({ e, date: d.date })));
+}
+
+function facetCounts() {
+  const scopeCounts = {};
+  const tagCounts = {};
+  for (const { e, date } of viewEntries()) {
+    if (matches(e, date, { scope: false })) scopeCounts[e.domain] = (scopeCounts[e.domain] || 0) + 1;
+    if (matches(e, date, { tags: false })) for (const t of new Set(e.tags)) tagCounts[t] = (tagCounts[t] || 0) + 1;
+  }
+  return { scopeCounts, tagCounts };
+}
+
 function renderTagBar() {
-  const counts = state.tree.tagCounts;
+  const counts = facetCounts().tagCounts;
   const tags = [...new Set([...Object.keys(counts), ...state.selected])]
     .filter((t) => !SCOPE_TAGS.includes(t))
     .sort((a, b) => (counts[b] || 0) - (counts[a] || 0));
@@ -118,7 +163,7 @@ function entryHtml(e) {
 }
 
 function renderScopeBar() {
-  const counts = state.tree.domainCounts || {};
+  const counts = facetCounts().scopeCounts;
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   $('#scopes').innerHTML = SCOPES.map((s) => {
     const n = s.key === 'all' ? total : (counts[s.key] || 0);
@@ -126,10 +171,10 @@ function renderScopeBar() {
   }).join('');
 }
 
-function matches(e, date) {
-  if (state.scope !== 'all' && e.domain !== state.scope) return false;
+function matches(e, date, skip = {}) {
+  if (skip.scope !== false && state.scope !== 'all' && e.domain !== state.scope) return false;
   const sel = [...state.selected];
-  if (sel.length && !sel.some((t) => e.tags.includes(t))) return false;
+  if (skip.tags !== false && sel.length && !sel.some((t) => e.tags.includes(t))) return false;
   if (state.query) {
     const hay = `${date} ${e.text} ${e.tags.join(' ')}`.toLowerCase();
     if (!hay.includes(state.query.toLowerCase())) return false;
@@ -146,7 +191,7 @@ function renderTimeline() {
     if (!rows.length) continue;
     total += rows.length;
     blocks.push(`<div class="day-block">
-      <div class="day-head"><a href="#/day/${d.date}">${d.date} ${d.weekday}</a><span>${rows.length} 条</span></div>
+      <div class="day-head${d.date === todayKey() ? ' today' : ''}"><a href="#/day/${d.date}">${d.date} ${d.weekday}</a><span>${rows.length} 条</span></div>
       <ul class="entries">${rows.map(entryHtml).join('')}</ul></div>`);
   }
   const filtering = isFiltering();
@@ -159,6 +204,17 @@ function renderTimeline() {
 function setHead(html) {
   $('#pagehead').innerHTML = html;
 }
+
+const crumb = (href, label) => `<a class="crumb" href="${href}">${icon('back').replace('class="ico"', 'class="ico" style="width:13px;height:13px"')}${esc(label)}</a>`;
+const PANEL_LABEL = { tasks: ['#/tasks', '任务'], issues: ['#/issues', '问题'], learning: ['#/learning', '学习'], reports: ['#/reports', '汇报'], days: ['#/days', '日志'] };
+const fileCrumb = (p) => { const c = PANEL_LABEL[panelOf({ name: 'file', path: p })]; return c ? crumb(c[0], c[1]) : ''; };
+
+// 外层本身是链接（整行/整卡可点）时用：链接只留文字，避免 <a> 嵌套把布局拆坏
+const unlink = (t) => String(t)
+  .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, '$1')
+  .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/(^|[\s(（])https?:\/\/[^\s<>"'（）()，。、；：]+/gi, '$1');
+const safeInline = (t) => inline(unlink(t));
 
 const isFiltering = () => Boolean(state.selected.size || state.query);
 
@@ -182,7 +238,7 @@ async function renderDay(date) {
   const next = state.tree.days[idx - 1];
   const nav = `<div class="daynav">
     ${next ? `<a href="#/day/${next.date}">← ${fmtDate(next.date)}</a>` : '<span></span>'}
-    <a href="#/days">日志</a><a href="#/timeline" class="to-timeline">时间线</a>
+    <span class="mid"><a href="#/days">全部日志</a><a href="#/timeline">时间线</a></span>
     ${prev ? `<a href="#/day/${prev.date}">${fmtDate(prev.date)} →</a>` : '<span></span>'}</div>`;
 
   if (!day) {
@@ -199,7 +255,7 @@ async function renderDay(date) {
     <button data-daytab="summary" class="${tab === 'summary' ? 'on' : ''}"${day.summary ? '' : ' disabled title="当天还没有整理"'}>整理</button>
     <button data-daytab="flow" class="${tab === 'flow' ? 'on' : ''}">流水 <b>${rows.length}</b></button></div>`;
 
-  setHead(`<h1>${day.date} <span class="weekday">${esc(day.weekday)}</span></h1>
+  setHead(`${crumb('#/days', '日志')}<h1>${day.date} <span class="weekday">${esc(day.weekday)}</span></h1>
     <p class="sub">${day.entries.length} 条记录${filtering ? ` · 筛出 ${rows.length} 条` : ''}</p>`);
   $('#content').innerHTML = nav + `
     ${tabs}
@@ -221,7 +277,7 @@ async function renderFile(p) {
   const { meta, body } = splitFrontMatter(data.markdown);
   const title = docTitle(meta, body, p.split('/').pop());
   if (meta.type === 'task' || p.startsWith('tasks/')) return renderTask(p, meta, body, title);
-  setHead(`<h1>${esc(title)}</h1>${metaHtml(meta)}`);
+  setHead(`${fileCrumb(p)}<h1>${esc(title)}</h1>${metaHtml(meta)}`);
   $('#content').innerHTML = `
     <article class="md">${mdToHtml(stripLeadingTitle(body, title))}</article>`;
 }
@@ -348,7 +404,7 @@ function taskEventsHtml(events) {
 }
 
 // 卡片/列表里的"最近一条事件"：去掉标签；链接只留文字（卡片本身是链接，里面不能再套链接）
-const eventText = (e) => inline(stripTags(e.text).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'));
+const eventText = (e) => safeInline(stripTags(e.text));
 
 function renderTask(p, meta, body, title) {
   const info = (state.tree.tasks || []).find((t) => t.path === p);
@@ -356,7 +412,7 @@ function renderTask(p, meta, body, title) {
   const status = info?.status || meta.status || '';
   const today = todayKey();
   const overdue = info && isOverdue(info, today);
-  setHead(`<h1>${esc(title)}</h1>${metaHtml({ ...meta, status })}`);
+  setHead(`${fileCrumb(p)}<h1>${esc(title)}</h1>${metaHtml({ ...meta, status })}`);
 
   const events = info?.events || [];
   const timelineHeads = ['节点', '时间节点', '里程碑'];
@@ -377,11 +433,13 @@ function renderTask(p, meta, body, title) {
       ${taskAxisHtml(info, today)}
     </div>
     <article class="md task-doc">${sections}</article>
-    <section class="task-related"><h2>事件 <span class="card-sub">来自流水 · ${events.length} 条</span></h2>${taskEventsHtml(events)}</section>`;
+    <details class="task-related"${state.taskEventsOpen ? ' open' : ''}><summary><h2>流水记录 <span class="card-sub">${events.length} 条 · 原始过程，要点已提炼到节点和子任务</span></h2></summary>${taskEventsHtml(events)}</details>`;
+  // 默认收起；展开状态记在内存里，文件变动自动重绘时不会又收回去
+  $('#content .task-related').addEventListener('toggle', (ev) => { state.taskEventsOpen = ev.currentTarget.open; });
 }
 
 function taskRow(t, today) {
-  const subs = t.subtasks.slice(0, 6).map((s) => `<span class="ts${s.complete ? ' done' : ''}" title="${esc(s.text)} ${s.done}/${s.total}">${inline(s.text)}${s.total > 1 ? ` <b>${s.done}/${s.total}</b>` : ''}</span>`).join('');
+  const subs = t.subtasks.slice(0, 6).map((s) => `<span class="ts${s.complete ? ' done' : ''}" title="${esc(s.text)} ${s.done}/${s.total}">${safeInline(s.text)}${s.total > 1 ? ` <b>${s.done}/${s.total}</b>` : ''}</span>`).join('');
   return `<a class="task-row" href="${linkToFile(t.path)}">
     <span class="task-line">${issueStatus(t.status)}${t.id ? copyChip(t.id) : ''}<span class="task-title">${esc(t.title)}</span>
       ${t.project ? `<span class="task-project">${esc(t.project)}</span>` : ''}
@@ -403,7 +461,7 @@ function renderTasks() {
   if (other.length) groups.push(['其他', other]);
   $('#content').innerHTML = groups.map(([s, list]) => `<section class="task-group">
       <div class="task-group-head">${esc(s)}<span>${list.length}</span></div>
-      ${list.map((t) => taskRow(t, today)).join('')}
+      <div class="task-cards">${list.map((t) => taskRow(t, today)).join('')}</div>
     </section>`).join('') || '<div class="empty">还没有任务。跟 Claude 说"新建一个任务：xxx，拆成 a、b、c"就行</div>';
 }
 
@@ -412,13 +470,13 @@ function renderTasks() {
 function docGroup(title, count, body) {
   return `<section class="doc-group">
       <div class="doc-group-head">${esc(title)}<span>${count}</span></div>
-      ${body}</section>`;
+      <div class="doc-list">${body}</div></section>`;
 }
 
 // 日志行的一句话预览：优先取整理里的第一行正文，没有整理就取当天第一条流水
 const dayPreview = (d) => {
   const line = (d.summary || '').split('\n').map((x) => x.trim()).find((x) => x && !x.startsWith('#'));
-  return line ? line.replace(/^[-*]\s*/, '') : (d.entries[0]?.text || '');
+  return line ? line.replace(/^[-*+]\s+/, '') : (d.entries[0]?.text || '');
 };
 
 function renderDays() {
@@ -433,8 +491,9 @@ function renderDays() {
     monthLabel(m.key),
     `${m.days.length} 天 · ${m.days.reduce((n, d) => n + d.entries.length, 0)} 条`,
     m.days.map((d) => `<a class="doc-row" href="#/day/${d.date}">
-        <span class="doc-date">${fmtDate(d.date)} ${esc(d.weekday)}</span>
-        <span class="doc-main">${inline(dayPreview(d))}</span>
+        <span class="doc-date${d.date === todayKey() ? ' today' : ''}">${fmtDate(d.date)} ${esc(d.weekday)}</span>
+        <span class="doc-main">${safeInline(stripTags(dayPreview(d)))}</span>
+        <span class="doc-dots">${[...new Set(d.entries.map((e) => e.domain))].filter((k) => DOM_KEYS.includes(k)).map((k) => `<i class="dom-${k}" title="${DOM_NAME[k]}"></i>`).join('')}</span>
         <span class="doc-meta">${d.entries.length} 条</span>
       </a>`).join(''),
   )).join('');
@@ -528,16 +587,17 @@ const todayKey = () => {
 const ISSUE_CLASS = { 进行中: 's-open', 已解决: 's-done', 已完成: 's-done', 搁置: 's-hold', 未开始: 's-new' };
 const issueStatus = (s) => `<span class="status-pill ${ISSUE_CLASS[s] || 's-open'}">${esc(s || '进行中')}</span>`;
 
-function stat(label, value, sub = '') {
-  return `<div class="stat"><span class="stat-k">${label}</span>
-    <span class="stat-v">${value}</span>${sub ? `<span class="stat-sub">${sub}</span>` : ''}</div>`;
+function stat(label, value, sub = '', href = '') {
+  const tag = href ? `a href="${href}"` : 'div';
+  return `<${tag} class="stat"><span class="stat-k">${label}</span>
+    <span class="stat-v">${value}</span>${sub ? `<span class="stat-sub">${sub}</span>` : ''}</${href ? 'a' : 'div'}>`;
 }
 
 function heatmapCard(days, stats) {
   const h = heatmapWeeks(days, 26);
   const cells = h.weeks.flatMap((col) => col.map((c) => c.future
     ? '<i class="hm-cell future"></i>'
-    : `<i class="hm-cell lv-${heatLevel(c.count)}" title="${c.date} ${esc(c.weekday)} · ${c.count} 条"></i>`)).join('');
+    : `<${c.count ? 'a' : 'i'} class="hm-cell lv-${heatLevel(c.count)}${c.date === todayKey() ? ' is-today' : ''}"${c.count ? ` href="#/day/${c.date}"` : ''} title="${c.date} ${esc(c.weekday)} · ${c.count} 条"></${c.count ? 'a' : 'i'}>`)).join('');
   const months = h.months.map((m) => `<span style="grid-column:${m.col + 1} / span 4">${m.label}</span>`).join('');
   const dayLabels = ['一', '', '三', '', '五', '', '日'].map((d) => `<span>${d}</span>`).join('');
   const seg = DOM_KEYS.filter((k) => stats.domains[k])
@@ -600,7 +660,7 @@ function nextCard(tasks) {
       </a>
       <ul class="todo-list">${shown.map((x) => `<li><a href="${linkToFile(g.task.path)}">
           <span class="todo-box"></span>
-          <span class="todo-text">${x.parent ? `<span class="todo-parent">${inline(x.parent)} ›</span> ` : ''}${inline(x.text)}</span>
+          <span class="todo-text">${x.parent ? `<span class="todo-parent">${safeInline(x.parent)} ›</span> ` : ''}${safeInline(x.text)}</span>
         </a></li>`).join('')}</ul>
       ${more ? `<div class="todo-more">还有 ${more} 项，见<a href="${linkToFile(g.task.path)}">任务</a></div>` : ''}
     </div>`;
@@ -663,16 +723,20 @@ function renderOverview() {
   const today = days.find((d) => d.date === todayKey());
   const todayLine = today ? `今天 ${today.entries.length} 条` : '今天还没有记录';
 
-  setHead(`<h1>概览</h1><p class="sub">${s.days
+  const now = new Date();
+  const hour = now.getHours();
+  const hello = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好';
+  const wk = '日一二三四五六'[now.getDay()];
+  setHead(`<h1>${hello}</h1><p class="sub">${now.getMonth() + 1}月${now.getDate()}日 周${wk} · ${s.days
     ? todayLine
     : '还没有记录，跟 Claude 说说今天做了什么'}</p>`);
 
   $('#content').innerHTML = `<div class="dash">
     <div class="stats">
-      ${stat('记录', `${s.days}<small>天</small> <span class="stat-sep">·</span> ${s.entries}<small>条</small>`, s.latest ? `最近 ${shortDate(s.latest)}` : '')}
-      ${stat('进行中任务', s.activeTasks, s.tasks ? `共 ${s.tasks} 个 · 子任务 ${s.subDone}/${s.subTotal}` : '')}
-      ${stat('待做子任务', s.openSubtasks, s.openSubtasks ? '来自进行中的任务' : '')}
-      ${stat('进行中问题', s.openIssues, s.issues ? `共 ${s.issues} 个` : '')}
+      ${stat('记录', `${s.days}<small>天</small> <span class="stat-sep">·</span> ${s.entries}<small>条</small>`, s.latest ? `最近 ${shortDate(s.latest)}` : '', '#/timeline')}
+      ${stat('进行中任务', s.activeTasks, s.tasks ? `共 ${s.tasks} 个 · 子任务 ${s.subDone}/${s.subTotal}` : '', '#/tasks')}
+      ${stat('待做子任务', s.openSubtasks, s.openSubtasks ? '来自进行中的任务' : '', '#/tasks')}
+      ${stat('进行中问题', s.openIssues, s.issues ? `共 ${s.issues} 个` : '', '#/issues')}
     </div>
     ${s.untagged ? `<div class="dash-warn">${s.untagged} 条记录没写归属标签（#work / #study / #meta），不会进汇报。<a href="#/timeline">去看看</a></div>` : ''}
     ${tasksBoard(tasks)}
@@ -745,6 +809,9 @@ async function render() {
   // 搜索和筛选只在看流水条目时显示：时间线、某天的流水页签；标题栏始终显示
   $('#topbar').classList.toggle('flow', showsFlow());
 
+  const navigated = navPending;
+  navPending = false;
+  $('#content').classList.remove('enter');
   if (state.view.name === 'day') await renderDay(state.view.date);
   else if (state.view.name === 'file') await renderFile(state.view.path);
   else if (state.view.name === 'timeline') renderTimeline();
@@ -754,11 +821,95 @@ async function render() {
   else if (state.view.name === 'learning') renderLearning();
   else if (state.view.name === 'reports') renderReports();
   else renderOverview();
+  // 换页回到顶部并重播入场动画；筛选、轮询刷新保持原位
+  if (navigated) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const c = $('#content');
+    void c.offsetWidth;
+    c.classList.add('enter');
+  }
+  document.title = `${pageTitle()} · 工作日志`;
+  enhance();
+}
+
+let navPending = false;
+const pageTitle = () => ($('#pagehead h1')?.textContent || '').trim() || '工作日志';
+
+// 渲染后的增强：搜索词高亮、代码复制按钮、标题锚点与右侧目录
+function enhance() {
+  const root = $('#content');
+  if (state.query && showsFlow()) {
+    const q = state.query.toLowerCase();
+    for (const el of root.querySelectorAll('.entry-text')) {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      for (const n of nodes) {
+        const i = n.nodeValue.toLowerCase().indexOf(q);
+        if (i < 0) continue;
+        const mid = n.splitText(i);
+        mid.splitText(q.length);
+        const m = document.createElement('mark');
+        m.className = 'hit';
+        mid.replaceWith(m);
+        m.append(mid);
+      }
+    }
+  }
+  for (const pre of root.querySelectorAll('pre.code')) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'copy-code';
+    b.textContent = '复制';
+    b.addEventListener('click', () => copyText(pre.querySelector('code')?.textContent ?? pre.textContent, '已复制代码'));
+    pre.append(b);
+  }
+  buildToc();
+}
+
+let tocSpy = null;
+function buildToc() {
+  const toc = $('#toc');
+  const heads = [...document.querySelectorAll('#content .md :is(h2, h3)')].filter((h) => !h.closest('details.raw'));
+  const body = document.body;
+  if (tocSpy) { window.removeEventListener('scroll', tocSpy); tocSpy = null; }
+  if (heads.length < 3 || ['overview', 'timeline'].includes(state.view.name)) {
+    toc.hidden = true;
+    body.classList.remove('has-toc');
+    return;
+  }
+  heads.forEach((h, i) => {
+    h.id = h.id || `sec-${i}`;
+    const a = document.createElement('a');
+    a.className = 'anchor';
+    a.href = `#${h.id}`;
+    a.setAttribute('aria-hidden', 'true');
+    a.textContent = '#';
+    a.addEventListener('click', (e) => { e.preventDefault(); h.scrollIntoView({ block: 'start' }); });
+    h.prepend(a);
+  });
+  toc.innerHTML = `<h2>本页目录</h2>${heads.map((h) => `<a class="${h.tagName === 'H3' ? 'l3' : 'l2'}" href="#${h.id}" data-for="${h.id}">${esc(h.textContent.replace(/^#/, ''))}</a>`).join('')}`;
+  toc.hidden = false;
+  body.classList.add('has-toc');
+  toc.onclick = (e) => {
+    const a = e.target.closest('a[data-for]');
+    if (!a) return;
+    e.preventDefault();
+    document.getElementById(a.dataset.for)?.scrollIntoView({ block: 'start' });
+  };
+  tocSpy = () => {
+    const line = (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--topbar-h')) || 96) + 40;
+    let cur = heads[0];
+    for (const h of heads) if (h.getBoundingClientRect().top <= line) cur = h;
+    for (const a of toc.querySelectorAll('a')) a.classList.toggle('on', a.dataset.for === cur.id);
+  };
+  window.addEventListener('scroll', tocSpy, { passive: true });
+  tocSpy();
 }
 
 // ---------- 事件 ----------
 // 可复制的小标签（任务编号）：写剪贴板 + 底部提示；放在链接里时只复制、不跳转
-async function copyText(text) {
+async function copyText(text, msg) {
   let ok = false;
   try {
     await navigator.clipboard.writeText(text);
@@ -772,7 +923,7 @@ async function copyText(text) {
     try { ok = document.execCommand('copy'); } catch { ok = false; }
     ta.remove();
   }
-  flashCopy(ok ? `已复制 ${text}` : `复制失败，请手动选择 ${text}`);
+  flashCopy(ok ? (msg || `已复制 ${text}`) : '复制失败，请手动选择');
 }
 
 let toastEl;
@@ -800,7 +951,10 @@ document.addEventListener('click', (e) => {
 
 $('#nav').addEventListener('click', (e) => {
   const a = e.target.closest('a');
-  if (a) { e.preventDefault(); location.hash = a.getAttribute('href'); }
+  if (!a) return;
+  e.preventDefault();
+  if (location.hash === a.getAttribute('href') || (a.getAttribute('href') === '#/' && !location.hash)) { navPending = true; render(); }
+  else location.hash = a.getAttribute('href');
 });
 
 $('#scopes').addEventListener('click', (e) => {
@@ -868,8 +1022,11 @@ document.addEventListener('keydown', (e) => {
 });
 
 $('#refresh').addEventListener('click', async () => {
+  const b = $('#refresh');
+  b.classList.add('spin');
   await load();
   await render();
+  setTimeout(() => b.classList.remove('spin'), 700);
 });
 
 let timer;
@@ -878,7 +1035,7 @@ function scheduleRender() {
   timer = setTimeout(render, 120);
 }
 
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => { navPending = true; closeNav(); render(); });
 
 // 文件变化后自动刷新（写日志时页面不用手动刷）
 async function poll() {
@@ -897,7 +1054,196 @@ async function poll() {
 setInterval(poll, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
+// ---------- 外壳：图标、主题、抽屉、回到顶部 ----------
+$('#refresh').innerHTML = icon('refresh');
+$('#menu').innerHTML = icon('menu');
+$('.pt-ico').outerHTML = icon('search');
+$('#to-top').innerHTML = icon('up');
+
+const effectiveTheme = () => document.documentElement.dataset.theme
+  || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+function paintThemeBtn() {
+  const dark = effectiveTheme() === 'dark';
+  $('#theme').innerHTML = `${icon(dark ? 'sun' : 'moon')}<span>${dark ? '浅色' : '深色'}</span>`;
+  $('#theme').title = dark ? '切换到浅色' : '切换到深色';
+}
+$('#theme').addEventListener('click', () => {
+  const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('log-theme', next); } catch { /* 隐私模式忽略 */ }
+  paintThemeBtn();
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintThemeBtn);
+paintThemeBtn();
+
+const closeNav = () => document.body.classList.remove('nav-open');
+$('#menu').addEventListener('click', () => document.body.classList.add('nav-open'));
+$('#scrim').addEventListener('click', closeNav);
+$('#scrim').hidden = false;
+
+const toTop = $('#to-top');
+toTop.hidden = false;
+toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+function onScroll() {
+  $('#topbar').classList.toggle('stuck', window.scrollY > 8);
+  toTop.classList.toggle('show', window.scrollY > 600);
+}
+window.addEventListener('scroll', onScroll, { passive: true });
+onScroll();
+
+// ---------- 全局搜索 / 跳转（Ctrl+K） ----------
+const palette = { open: false, items: [], sel: 0 };
+
+function paletteIndex() {
+  const { days, issues, learning, reports, tasks = [] } = state.tree;
+  const pages = [
+    ['overview', '概览', '#/'], ['timeline', '时间线', '#/timeline'], ['days', '日志', '#/days'],
+    ['tasks', '任务', '#/tasks'], ['issues', '问题', '#/issues'], ['learning', '学习', '#/learning'],
+  ];
+  if (reports.length) pages.push(['reports', '汇报', '#/reports']);
+  return [
+    ...pages.map(([ic, title, href]) => ({ group: '页面', ic, title, href, hay: title })),
+    ...tasks.map((t) => ({ group: '任务', ic: 'tasks', title: `${t.id ? `${t.id} ` : ''}${t.title}`, hint: t.status, href: linkToFile(t.path), hay: `${t.id || ''} ${t.title} ${t.project || ''}` })),
+    ...issues.map((x) => ({ group: '问题', ic: 'issues', title: x.title, hint: x.status, href: linkToFile(x.path), hay: x.title })),
+    ...learning.map((x) => ({ group: '学习', ic: 'learning', title: x.title, hint: x.group || '笔记', href: linkToFile(x.path), hay: x.title })),
+    ...reports.map((x) => ({ group: '汇报', ic: 'reports', title: x.title, href: linkToFile(x.path), hay: x.title })),
+    ...days.map((d) => ({ group: '日志', ic: 'days', title: `${d.date} ${d.weekday}`, hint: `${d.entries.length} 条`, href: `#/day/${d.date}`, hay: `${d.date} ${d.weekday} ${fmtDate(d.date)}` })),
+  ];
+}
+
+function paletteSearch(q) {
+  const query = q.trim().toLowerCase();
+  const all = paletteIndex();
+  if (!query) {
+    const shortcuts = all.filter((i) => i.group === '页面');
+    const recentDays = all.filter((i) => i.group === '日志').slice(0, 4);
+    const activeTasks = all.filter((i) => i.group === '任务' && i.hint === '进行中').slice(0, 4);
+    return [...shortcuts, ...activeTasks, ...recentDays];
+  }
+  const terms = query.split(/\s+/);
+  const scored = [];
+  for (const it of all) {
+    const hay = it.hay.toLowerCase();
+    if (!terms.every((t) => hay.includes(t))) continue;
+    const title = it.title.toLowerCase();
+    const score = (title.startsWith(terms[0]) ? 0 : title.includes(terms[0]) ? 1 : 2) + (it.group === '页面' ? -1 : 0);
+    scored.push({ it, score });
+  }
+  scored.sort((a, b) => a.score - b.score);
+  const out = scored.slice(0, 14).map((x) => x.it);
+  // 流水内容：至少两个字符才搜，避免一个字母刷出一屏
+  if (query.length >= 2) {
+    let n = 0;
+    for (const d of state.tree.days) {
+      for (const e of d.entries) {
+        if (!`${e.text}`.toLowerCase().includes(query)) continue;
+        out.push({ group: '流水', ic: 'entry', title: stripTags(e.text).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1') || e.text, hint: `${shortDate(d.date)} ${e.time || ''}`.trim(), href: `#/day/${d.date}` });
+        if (++n >= 8) break;
+      }
+      if (n >= 8) break;
+    }
+  }
+  return out;
+}
+
+function paintPalette() {
+  const list = $('#palette-list');
+  if (!palette.items.length) {
+    list.innerHTML = '<li class="pl-empty">没有匹配的内容</li>';
+    return;
+  }
+  let last = '';
+  list.innerHTML = palette.items.map((it, i) => {
+    const head = it.group !== last ? `<li class="pl-group" role="presentation">${esc(it.group)}</li>` : '';
+    last = it.group;
+    return `${head}<li class="pl-item${i === palette.sel ? ' sel' : ''}" role="option" data-i="${i}">${icon(it.ic)}<span class="pl-title">${esc(it.title)}</span>${it.hint ? `<span class="pl-hint">${esc(it.hint)}</span>` : ''}</li>`;
+  }).join('');
+  list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+}
+
+function openPalette() {
+  if (!state.tree) return;
+  palette.open = true;
+  $('#helpbox').hidden = true;
+  $('#palette').hidden = false;
+  $('#palette-input').value = '';
+  palette.items = paletteSearch('');
+  palette.sel = 0;
+  paintPalette();
+  $('#palette-input').focus();
+}
+function closePalette() {
+  palette.open = false;
+  $('#palette').hidden = true;
+}
+function goPalette(i) {
+  const it = palette.items[i];
+  if (!it) return;
+  closePalette();
+  if (location.hash === it.href) { navPending = true; render(); } else location.hash = it.href;
+}
+
+$('#open-palette').addEventListener('click', () => { closeNav(); openPalette(); });
+$('#palette-input').addEventListener('input', (e) => {
+  palette.items = paletteSearch(e.target.value);
+  palette.sel = 0;
+  paintPalette();
+});
+$('#palette-input').addEventListener('keydown', (e) => {
+  const n = palette.items.length;
+  if (e.key === 'ArrowDown') { e.preventDefault(); palette.sel = n ? (palette.sel + 1) % n : 0; paintPalette(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); palette.sel = n ? (palette.sel - 1 + n) % n : 0; paintPalette(); }
+  else if (e.key === 'Enter') { e.preventDefault(); goPalette(palette.sel); }
+});
+$('#palette-list').addEventListener('click', (e) => {
+  const li = e.target.closest('.pl-item');
+  if (li) goPalette(Number(li.dataset.i));
+});
+$('#palette-list').addEventListener('mousemove', (e) => {
+  const li = e.target.closest('.pl-item');
+  if (li && Number(li.dataset.i) !== palette.sel) {
+    palette.sel = Number(li.dataset.i);
+    $('#palette-list').querySelector('.sel')?.classList.remove('sel');
+    li.classList.add('sel');
+  }
+});
+for (const id of ['palette', 'helpbox']) {
+  $(`#${id}`).addEventListener('mousedown', (e) => { if (e.target.id === id) $(`#${id}`).hidden = true, palette.open = false; });
+}
+$('#help').addEventListener('click', () => { closeNav(); $('#helpbox').hidden = false; });
+
+// ---------- 全局快捷键 ----------
+const GO = { o: '#/', t: '#/timeline', d: '#/days', k: '#/tasks', i: '#/issues', l: '#/learning', r: '#/reports' };
+let gPending = 0;
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    palette.open ? closePalette() : openPalette();
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (palette.open) { closePalette(); return; }
+    if (!$('#helpbox').hidden) { $('#helpbox').hidden = true; return; }
+    if (document.body.classList.contains('nav-open')) { closeNav(); return; }
+  }
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '?') { $('#helpbox').hidden = false; return; }
+  if (gPending && Date.now() - gPending < 1200 && GO[e.key]) {
+    gPending = 0;
+    location.hash = GO[e.key];
+    return;
+  }
+  gPending = e.key === 'g' ? Date.now() : 0;
+  if ((e.key === '[' || e.key === ']') && state.view.name === 'day') {
+    const i = state.tree.days.findIndex((d) => d.date === state.view.date);
+    const to = state.tree.days[e.key === '[' ? i + 1 : i - 1];
+    if (to) location.hash = `#/day/${to.date}`;
+  }
+});
+
 (async function start() {
+  navPending = true;
   await load();
   await render();
 })();
