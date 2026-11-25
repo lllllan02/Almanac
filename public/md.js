@@ -22,6 +22,16 @@ export function inline(s) {
     codes.push(c);
     return `\u0000${codes.length - 1}\u0000`;
   });
+
+  const links = [];
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, href) => {
+    const src = attachmentImageUrl(href);
+    const description = esc(alt.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[Number(i)]));
+    links.push(src
+      ? `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${description}" loading="lazy"></a>`
+      : description);
+    return `\u0001${links.length - 1}\u0001`;
+  });
   s = esc(s);
 
   // 任务编号 T-001：显示成可点击复制的小标签。放在链接抽取之前，链接文字里的编号也能复制；
@@ -31,7 +41,6 @@ export function inline(s) {
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 
   // 链接先抽成占位符，避免标签/裸链接规则二次处理 href 里的 # 和 URL
-  const links = [];
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => {
     links.push(renderLink(label, href));
     return `\u0001${links.length - 1}\u0001`;
@@ -50,8 +59,15 @@ export function inline(s) {
   return s;
 }
 
+function attachmentImageUrl(href) {
+  const match = href.match(/^(?:\/|(?:\.\.\/|\.\/)*)attachments\/([\w-][\w.-]*\.(?:png|jpe?g|gif|webp))$/i);
+  return match ? `/attachments/${match[1]}` : null;
+}
+
 // [显示文字](地址)：http(s)/mailto 走外链，其余当作仓库内文件，在查看器里跳转
 function renderLink(label, href) {
+  const image = attachmentImageUrl(href);
+  if (image) return `<a class="md-link" href="${image}" target="_blank" rel="noopener">${label}</a>`;
   if (/^(?:https?:|mailto:)/i.test(href)) {
     return `<a class="md-link ext" href="${href}" target="_blank" rel="noreferrer" title="${href}">${label}<span class="lk-ico" aria-hidden="true">↗</span></a>`;
   }

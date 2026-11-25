@@ -180,6 +180,15 @@ test('mdToHtml 渲染表格', () => {
   assert.match(html, /<p>表格后面的段落<\/p>/);
 });
 
+test('Markdown 内嵌图片与附件链接可打开原图', () => {
+  const url = '/attachments/flow.png';
+  const html = mdToHtml('![流程 "图"](../../attachments/flow.png)');
+  assert.ok(html.includes(`<a href="${url}" target="_blank"`));
+  assert.ok(html.includes(`<img src="${url}" alt="流程 &quot;图&quot;"`));
+  assert.ok(inline('[原图](../attachments/flow.png)').includes(`href="${url}"`));
+  assert.equal(inline('![流程图](https://example.com/flow.png)'), '流程图');
+});
+
 test('mdToHtml 表格：对齐、缺省管道、转义管道、短行补齐', () => {
   const aligned = mdToHtml('| 左 | 中 | 右 |\n|:---|:---:|---:|\n| a | b | c |\n');
   assert.match(aligned, /<th style="text-align:left">左<\/th><th style="text-align:center">中<\/th><th style="text-align:right">右<\/th>/);
@@ -685,6 +694,14 @@ test('HTTP 接口', async (t) => {
 
   assert.equal((await fetch(`${base}/api/file?path=${encodeURIComponent('../../etc/passwd')}`)).status, 403);
   assert.equal((await fetch(`${base}/api/file?path=${encodeURIComponent('nope/x.md')}`)).status, 404);
+
+  const attachment = 'attachments/2026-11-25-configuration-audit-workflow.png';
+  const image = await fetch(`${base}/${attachment}`);
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), await readFile(path.join(ROOT, attachment)));
+  assert.equal((await fetch(`${base}/attachments/README.md`)).status, 404);
+  assert.equal((await fetch(`${base}/attachments/%2e%2e%2fwork%2fflow.png`)).status, 404);
 
   const home = await fetch(`${base}/`);
   assert.equal(home.status, 200);
