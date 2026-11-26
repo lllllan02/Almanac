@@ -669,11 +669,13 @@ a.hm-cell:not(.future):hover, .hm-cell:not(.future):hover { outline: 1.5px solid
 .md hr { border: 0; border-top: 1px solid var(--line); margin: 1.8em 0; }
 .md img { max-width: 100%; border-radius: 8px; }
 .md .md-link {
-  color: var(--accent); padding: 1px 5px; border-radius: 6px; background: var(--accent-soft);
+  color: var(--accent); padding: 1px 6px; border-radius: 6px; background: var(--accent-soft);
   box-decoration-break: clone; -webkit-box-decoration-break: clone; transition: background .14s;
+  font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 2px;
 }
 .md .md-link:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
-.md .md-link .lk-ico { display: inline-block; margin-left: 4px; font-size: .85em; line-height: 1; opacity: .55; vertical-align: 1px; transition: opacity .14s, transform .14s; }
+.md .md-link .lk-ico { display: inline-block; margin-left: 4px; font-size: .85em; line-height: 1; opacity: .85; vertical-align: 1px; transition: opacity .14s, transform .14s; }
 .md .md-link:hover .lk-ico { opacity: 1; transform: translate(1px, -1px); }
 .md .md-link.wikilink { border-bottom: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 6px 6px 4px 4px; }
 .md .md-link.ext { font-weight: 500; }
@@ -768,3 +770,82 @@ a.hm-cell:not(.future):hover, .hm-cell:not(.future):hover { outline: 1.5px solid
   main { padding: 0; }
   .card, .task-row { box-shadow: none; }
 }
+
+/* ---------- 学习路线（借鉴 roadmap.sh：一条主轴 + 节点） ---------- */
+.rm-stats { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 6px; }
+.rm-big { font-size: 28px; font-weight: 650; letter-spacing: -.02em; line-height: 1; }
+.rm-big small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 2px; }
+.rm-meter { flex: 0 1 220px; height: 6px; }
+.rm-now { font-size: 12.5px; color: var(--muted); }
+.rm-intro { font-size: 13px; color: var(--muted); line-height: 1.7; margin: 0 0 22px; }
+.rm-intro p { margin: .3em 0; }
+
+.rm-track { position: relative; list-style: none; margin: 0; padding: 4px 0 0 40px; }
+.rm-track::before { content: ''; position: absolute; left: 15px; top: 10px; bottom: 14px; width: 2px; border-radius: 1px; background: var(--line-soft); }
+.rm-step { position: relative; margin-bottom: 20px; }
+.rm-idx { position: absolute; left: -40px; top: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; background: var(--panel); border: 2px solid var(--line); color: var(--muted); }
+.rm-step.done .rm-idx { background: color-mix(in srgb, var(--c-done) 16%, var(--panel)); border-color: var(--c-done); color: var(--c-done); }
+.rm-step.current .rm-idx { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); }
+.rm-step.locked .rm-idx { border-style: dashed; color: var(--faint); }
+.rm-step.unplanned .rm-idx { border-style: dashed; border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); color: var(--accent); }
+
+.rm-card { display: inline-flex; align-items: baseline; gap: 10px; max-width: 100%; padding: 7px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); }
+.rm-step.current .rm-card { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 5%, var(--panel)); }
+.rm-step.done .rm-card { border-color: color-mix(in srgb, var(--c-done) 40%, var(--line)); }
+.rm-step.locked .rm-card { border-style: dashed; background: transparent; box-shadow: none; color: var(--muted); }
+.rm-name { font-size: 15px; font-weight: 650; }
+.rm-step.locked .rm-name, .rm-step.unplanned .rm-name { font-weight: 600; color: var(--muted); }
+.rm-meta { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.rm-leaves { list-style: none; margin: 10px 0 0 6px; padding: 2px 0 2px 24px; border-left: 1px solid var(--line-soft); }
+.rm-leaf { position: relative; padding: 4px 0; font-size: 14px; line-height: 1.5; }
+.rm-leaf + .rm-leaf { margin-top: 1px; }
+.rm-leaf .rm-dot { position: absolute; left: -29px; top: .66em; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--faint); background: var(--bg); }
+.rm-leaf::before { content: ''; position: absolute; left: -24px; top: calc(.66em + 4px); width: 16px; height: 1px; background: var(--line-soft); }
+.rm-leaf.done .rm-dot { background: var(--c-done); border-color: var(--c-done); }
+.rm-leaf .rm-text { display: inline-block; padding: 3px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); }
+.rm-leaf.done .rm-text { border-color: color-mix(in srgb, var(--c-done) 42%, var(--line)); background: color-mix(in srgb, var(--c-done) 7%, var(--panel)); color: var(--muted); }
+.rm-leaf.skipped .rm-text { border-style: dashed; color: var(--faint); }
+.rm-text { min-width: 0; }
+
+.rm-note { margin: 10px 0 0 2px; max-width: 720px; padding: 2px 0 2px 14px; border-left: 2px solid var(--line-soft); font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+details.rm-note > summary { list-style: none; cursor: pointer; user-select: none; font-size: 12px; color: var(--accent); width: fit-content; padding: 1px 0; }
+details.rm-note > summary::-webkit-details-marker { display: none; }
+details.rm-note > summary::before { content: '▸ '; color: var(--faint); }
+details.rm-note[open] > summary { margin-bottom: 6px; }
+details.rm-note[open] > summary::before { content: '▾ '; }
+details.rm-note > summary:hover { text-decoration: underline; text-underline-offset: 2px; }
+.rm-note p { margin: .35em 0; }
+.rm-note strong { color: var(--fg); font-size: 12px; letter-spacing: .02em; }
+.rm-note ul.ol { list-style: decimal; margin: .4em 0; padding-left: 1.6em; }
+.rm-note ul.ol > li { margin: .7em 0; color: var(--fg); line-height: 1.6; }
+.rm-note ul:not(.ol) { list-style: none; margin: .25em 0 0; padding: 0; font-size: 12px; }
+.rm-note ul:not(.ol) > li { margin: .1em 0; }
+.rm-note ul:not(.ol) > li::before { content: '↳ 资料：'; color: var(--faint); }
+.rm-note li .md-link { font-weight: 500; }
+.rm-step.locked .rm-note { background: transparent; padding: 6px 0 0; font-size: 12.5px; opacity: .9; }
+.rm-lock { margin-top: 8px; font-size: 12px; color: var(--faint); }
+.rm-lock.open { color: var(--accent); }
+
+button.rm-text { font: inherit; font-size: 14px; color: inherit; cursor: pointer; text-align: left; }
+button.rm-text:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 4%, var(--panel)); }
+.rm-caret { display: inline-block; margin-left: 6px; font-size: .8em; color: var(--faint); transition: transform .15s; }
+.rm-leaf.open .rm-caret { transform: rotate(90deg); color: var(--accent); }
+.rm-leaf.open button.rm-text { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.rm-more { display: none; margin: 6px 0 4px; padding: 8px 12px; max-width: 640px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow); font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+.rm-leaf.open .rm-more { display: block; }
+.rm-more > .md ul { list-style: none; margin: 0; padding: 0; }
+.rm-more > .md li { margin: .15em 0; }
+.rm-more > .md ol { margin: 0; padding-left: 1.4em; }
+
+.rm-seen { margin-left: 8px; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.rm-seen.all { color: var(--c-done); }
+.rm-desc { margin-bottom: 6px; color: var(--muted); }
+.rm-desc p { margin: .2em 0; }
+.rm-res { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.rm-res li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--fg); }
+.rm-check { flex: 0 0 13px; width: 13px; height: 13px; margin-top: .18em; border: 1.5px solid var(--faint); border-radius: 3px; position: relative; top: 2px; }
+.rm-res li.done .rm-check { background: var(--c-done); border-color: var(--c-done); }
+.rm-res li.done .rm-check::after { content: ''; position: absolute; left: 3px; top: 0; width: 4px; height: 7px; border: solid #fff; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.rm-res li.done > span:last-child { color: var(--muted); }
+.rm-res li.skipped > span:last-child { color: var(--faint); text-decoration: line-through; }

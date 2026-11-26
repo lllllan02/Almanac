@@ -3,6 +3,7 @@ import { depthClass } from '/entry.js';
 import { splitFrontMatter, docTitle, stripLeadingTitle, META_FIELDS, TYPE_LABEL } from '/meta.js';
 import { summarize, recentEntries, learningOverview, heatmapWeeks, heatLevel } from '/dash.js';
 import { parseSubtasks, pct, isOverdue, isActiveTask, TASK_STATUSES, daysBetween, taskStart } from '/task.js';
+import { parseRoadmap, stepStates, roadmapProgress, STEP_LABEL } from '/roadmap.js';
 import { groupByMonth, monthLabel, groupByStatus, groupByTopic } from '/nav.js';
 
 const TAG_LABEL = {
@@ -277,9 +278,78 @@ async function renderFile(p) {
   const { meta, body } = splitFrontMatter(data.markdown);
   const title = docTitle(meta, body, p.split('/').pop());
   if (meta.type === 'task' || p.startsWith('tasks/')) return renderTask(p, meta, body, title);
+  if (meta.type === 'roadmap' || p.startsWith('learning/roadmaps/')) return renderRoadmap(p, meta, body, title);
   setHead(`${fileCrumb(p)}<h1>${esc(title)}</h1>${metaHtml(meta)}`);
   $('#content').innerHTML = `
     <article class="md">${mdToHtml(stripLeadingTitle(body, title))}</article>`;
+}
+
+// ---------- 学习路线：一条主轴 + 节点（参考 roadmap.sh 的排法） ----------
+function renderRoadmap(p, meta, body, title) {
+  const rm = parseRoadmap(body);
+  const steps = stepStates(rm.steps);
+  const { done, total } = roadmapProgress(steps);
+  const cur = steps.find((s) => s.state === 'current' || s.state === 'unplanned');
+  setHead(`${fileCrumb(p)}<h1>${esc(title)}</h1>${metaHtml(meta)}`);
+
+  const items = steps.map((s) => {
+    const open = s.state !== 'locked';
+    const side = s.total ? `${s.done}/${s.total}` : STEP_LABEL[s.state];
+    const leaves = open && s.nodes.length
+      ? `<ul class="rm-leaves">${s.nodes.map((n) => {
+        const res = n.res || [];
+        const seen = res.filter((r) => r.done).length;
+        const has = n.notes || res.length;
+        const count = res.length ? `<span class="rm-seen${seen === res.length ? ' all' : ''}">${seen}/${res.length}</span>` : '';
+        const chip = has
+          ? `<button type="button" class="rm-text rm-open" aria-expanded="false" title="点开看说明和资料">${inline(n.text)}${count}<span class="rm-caret" aria-hidden="true">▸</span></button>`
+          : `<span class="rm-text">${inline(n.text)}</span>`;
+        const list = res.length
+          ? `<ul class="rm-res">${res.map((r) => `<li class="${r.done ? 'done' : ''}${r.skipped ? ' skipped' : ''}"><span class="rm-check" aria-hidden="true"></span><span>${inline(r.text)}</span></li>`).join('')}</ul>`
+          : '';
+        const more = has
+          ? `<div class="rm-more">${n.notes ? `<div class="md rm-desc">${mdToHtml(n.notes)}</div>` : ''}${list}</div>` : '';
+        return `<li class="rm-leaf${n.done ? ' done' : ''}${n.skipped ? ' skipped' : ''}"><span class="rm-dot"></span>${chip}${more}</li>`;
+      }).join('')}</ul>`
+      : '';
+    // 锁定的步骤只露出「范围」；当前/已完成的步骤把自测和资料收进抽屉，点开再看
+    const note = s.notes
+      ? (open
+        ? `<details class="rm-note"><summary>自测与资料</summary><div class="md">${mdToHtml(s.notes)}</div></details>`
+        : `<div class="rm-note">${mdToHtml(s.notes)}</div>`)
+      : '';
+    const tail = s.state === 'locked'
+      ? `<div class="rm-lock">完成第 ${s.order - 1} 步后解锁</div>`
+      : s.state === 'unplanned' ? '<div class="rm-lock open">轮到这一步了，还没展开</div>' : '';
+    return `<li class="rm-step ${s.state}">
+      <span class="rm-idx">${s.state === 'done' ? '✓' : s.order}</span>
+      <div class="rm-card"><span class="rm-name">${esc(s.title)}</span><span class="rm-meta">${side}</span></div>
+      ${leaves}${note}${tail}</li>`;
+  }).join('');
+
+  const extras = rm.extras
+    .map((x) => `<details class="raw"><summary>${esc(x.title)}</summary><article class="md">${mdToHtml(x.lines)}</article></details>`)
+    .join('');
+
+  $('#content').innerHTML = `
+    <div class="rm-stats">
+      ${total
+        ? `<span class="rm-big">${done}<small>/${total} 项</small></span><span class="meter rm-meter"><i style="width:${Math.round((done / total) * 100)}%"></i></span>`
+        : '<span class="rm-big">—<small> 还没有展开的步骤</small></span>'}
+      ${cur ? `<span class="rm-now">当前 第 ${cur.order} 步 · ${esc(cur.title)}</span>` : ''}
+    </div>
+    ${rm.intro ? `<div class="rm-intro md">${mdToHtml(rm.intro)}</div>` : ''}
+    <ol class="rm-track">${items}</ol>
+    ${extras}`;
+
+  // 点知识点胶囊，展开它下面的资料抽屉
+  for (const btn of document.querySelectorAll('.rm-open')) {
+    btn.addEventListener('click', () => {
+      const li = btn.closest('.rm-leaf');
+      const open = li.classList.toggle('open');
+      btn.setAttribute('aria-expanded', String(open));
+    });
+  }
 }
 
 // ---------- 工作任务 ----------

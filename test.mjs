@@ -12,6 +12,7 @@ import { splitFrontMatter, docTitle, stripLeadingTitle } from './public/meta.js'
 import { summarize, recentEntries, activitySeries, learningOverview, heatmapWeeks, heatLevel } from './public/dash.js';
 import { parseSubtasks, openLeaves, taskStatus, sortTasks, isOverdue, sectionOf, parseNodes, deadlinesOf, taskTimeline, daysBetween, taskStart } from './public/task.js';
 import { monthOf, monthLabel, groupByMonth, groupByStatus, groupByTopic } from './public/nav.js';
+import { parseRoadmap, stepStates, roadmapProgress } from './public/roadmap.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DAY = path.join(ROOT, 'daily/2026/2026-11-23.md');
@@ -465,7 +466,13 @@ test('dash：热力图按周排列，含未来空格和月份标记', () => {
 
 test('scanTree 给学习文档标记 TODO 进度（复选框已勾数 / 总数）', async () => {
   const t = await scanTree();
-  for (const rel of ['learning/roadmaps/cmdb.md', 'learning/weekly/2026-W48.md']) {
+  // 学习路线按知识点计数（只数顶格复选框，不数缩进的资料复选框）
+  const road = t.learning.find((x) => x.path === 'learning/roadmaps/cmdb.md');
+  const roadMd = await readFile(path.join(ROOT, 'learning/roadmaps/cmdb.md'), 'utf8');
+  const top = roadMd.split('## 附')[0].match(/^[-*]\s+\[[ xX-]\]/gm) || [];
+  const topDone = roadMd.split('## 附')[0].match(/^[-*]\s+\[[xX-]\]/gm) || [];
+  assert.deepEqual(road.progress, { done: topDone.length, total: top.length }, '路线按知识点计数');
+  for (const rel of ['learning/weekly/2026-W48.md']) {
     const item = t.learning.find((x) => x.path === rel);
     assert.ok(item, `找不到 ${rel}`);
     const md = await readFile(path.join(ROOT, rel), 'utf8');
@@ -749,4 +756,95 @@ test('学习页：笔记按主题分组，没主题的归到其他', () => {
   assert.deepEqual(groups.map((g) => g.topic), ['cmdb', 'docker', '其他']);
   assert.deepEqual(groups.map((g) => g.items.length), [2, 1, 1]);
   assert.deepEqual(groupByTopic([]), []);
+});
+
+// ---------- 学习路线：按步骤的路线图 ----------
+test('parseRoadmap 切出步骤、节点、说明和附录', () => {
+  const md = `> 目标：一句话
+
+## 第 1 步 概念（约 1h）
+- [x] 配置项、属性
+- [ ] 唯一标识
+- [-] 用不上的节点
+    > 说明行
+
+## 第 2 步 数据模型
+- [ ] 模型与继承
+
+## 附：命令速查
+- [ ] 这一条不是节点`;
+  const rm = parseRoadmap(md);
+  assert.equal(rm.steps.length, 2);
+  assert.deepEqual(rm.steps[0].nodes.map((n) => [n.text, n.done]), [['配置项、属性', true], ['唯一标识', false], ['用不上的节点', true]]);
+  assert.equal(rm.steps[0].title, '概念（约 1h）');
+  // 缩进 4 格以上的行挂在上面那个知识点下，不再算步骤说明
+  assert.match(rm.steps[0].nodes[2].notes, /说明行/);
+  assert.equal(rm.steps[0].notes.trim(), '');
+  assert.equal(rm.extras.length, 1);
+  assert.equal(rm.extras[0].title, '附：命令速查');
+  assert.equal(rm.extras[0].lines.includes('- [ ] 这一条不是节点'), true);
+  assert.match(rm.intro, /目标：一句话/);
+});
+
+test('stepStates 整步完成才解锁下一步，未展开的步骤标 unplanned', () => {
+  const rm = parseRoadmap(`## 第 1 步 概念
+- [x] a
+- [x] b
+
+## 第 2 步 数据模型
+- [ ] c
+- [ ] d
+
+## 第 3 步 采集
+
+## 第 4 步 判定`);
+  const st = stepStates(rm.steps);
+  assert.deepEqual(st.map((s) => s.state), ['done', 'current', 'locked', 'locked']);
+  assert.deepEqual(roadmapProgress(st), { done: 2, total: 4 });
+
+  // 第 1 步没做完，后面全部锁定
+  const half = stepStates(parseRoadmap(`## 第 1 步 概念
+- [x] a
+- [ ] b
+
+## 第 2 步 数据模型
+- [ ] c`).steps);
+  assert.deepEqual(half.map((s) => s.state), ['current', 'locked']);
+
+  // 上一步全部完成、这一步还没展开 → unplanned
+  const next = stepStates(parseRoadmap(`## 第 1 步 概念
+- [x] a
+
+## 第 2 步 数据模型
+> 范围：模型、继承`).steps);
+  assert.deepEqual(next.map((s) => s.state), ['done', 'unplanned']);
+  assert.match(next[1].notes, /模型、继承/);
+});
+
+test('三份学习路线都是「第 1 步展开、其余锁定」', async () => {
+  for (const f of ['cmdb', 'docker', 'k8s']) {
+    const rm = parseRoadmap(await readFile(path.join(ROOT, `learning/roadmaps/${f}.md`), 'utf8'));
+    const st = stepStates(rm.steps);
+    assert.ok(st.length >= 3, `${f} 至少要有 3 个大步骤`);
+    assert.ok(st[0].total > 0, `${f} 第 1 步要展开成节点`);
+    assert.ok(st.slice(1).every((s) => s.nodes.length === 0), `${f} 后面几步暂不展开`);
+    assert.ok(st.slice(1).every((s) => s.state === 'locked' || s.state === 'unplanned'), `${f} 后面几步应是锁定或待展开`);
+  }
+});
+
+test('知识点下缩进的复选框是资料，单独计数，不算知识点', () => {
+  const rm = parseRoadmap(`## 第 1 步 概念
+- [x] 入门
+    一句话说明
+    - [x] 资料 A
+    - [ ] 资料 B
+    - [-] 资料 C
+- [ ] 边界
+    - [ ] 资料 D`);
+  const [a, b] = rm.steps[0].nodes;
+  assert.equal(rm.steps[0].nodes.length, 2);
+  assert.match(a.notes, /一句话说明/);
+  assert.deepEqual(a.res.map((r) => [r.text, r.done, r.skipped]), [['资料 A', true, false], ['资料 B', false, false], ['资料 C', true, true]]);
+  assert.equal(b.res.length, 1);
+  assert.deepEqual(roadmapProgress(stepStates(rm.steps)), { done: 1, total: 2 });
 });
