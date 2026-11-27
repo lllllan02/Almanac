@@ -86,10 +86,19 @@ export function stepStates(steps) {
   });
 }
 
+// 进度 = 步骤（大模块）+ 知识点，不数最底层的资料。
+//   done/total 是知识点（只有已展开的步骤才有）；stepsDone/stepsTotal 是步骤；
+//   steps 给进度条用：每步一段，段内填充 = 这一步知识点的完成比例（锁定、未展开的步骤为空段）。
 export function roadmapProgress(states) {
   const total = states.reduce((a, s) => a + s.total, 0);
   const done = states.reduce((a, s) => a + s.done, 0);
-  return { done, total };
+  return {
+    done,
+    total,
+    stepsDone: states.filter((s) => s.complete).length,
+    stepsTotal: states.length,
+    steps: states.map((s) => ({ done: s.done, total: s.total, state: s.state })),
+  };
 }
 
 export const STEP_LABEL = {

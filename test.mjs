@@ -471,7 +471,11 @@ test('scanTree 给学习文档标记 TODO 进度（复选框已勾数 / 总数�
   const roadMd = await readFile(path.join(ROOT, 'learning/roadmaps/cmdb.md'), 'utf8');
   const top = roadMd.split('## 附')[0].match(/^[-*]\s+\[[ xX-]\]/gm) || [];
   const topDone = roadMd.split('## 附')[0].match(/^[-*]\s+\[[xX-]\]/gm) || [];
-  assert.deepEqual(road.progress, { done: topDone.length, total: top.length }, '路线按知识点计数');
+  assert.deepEqual([road.progress.done, road.progress.total], [topDone.length, top.length], '路线按知识点计数');
+  // 同时给出步骤进度：每步一段，数量 = 「## 第 N 步」的个数，不含资料
+  const stepHeads = roadMd.match(/^##\s+第\s*\d+\s*步/gm) || [];
+  assert.equal(road.progress.stepsTotal, stepHeads.length);
+  assert.equal(road.progress.steps.length, stepHeads.length);
   for (const rel of ['learning/weekly/2026-W48.md']) {
     const item = t.learning.find((x) => x.path === rel);
     assert.ok(item, `找不到 ${rel}`);
@@ -800,7 +804,9 @@ test('stepStates 整步完成才解锁下一步，未展开的步骤标 unplanne
 ## 第 4 步 判定`);
   const st = stepStates(rm.steps);
   assert.deepEqual(st.map((s) => s.state), ['done', 'current', 'locked', 'locked']);
-  assert.deepEqual(roadmapProgress(st), { done: 2, total: 4 });
+  const pr = roadmapProgress(st);
+  assert.deepEqual([pr.done, pr.total, pr.stepsDone, pr.stepsTotal], [2, 4, 1, 4]);
+  assert.deepEqual(pr.steps.map((x) => x.state), ['done', 'current', 'locked', 'locked']);
 
   // 第 1 步没做完，后面全部锁定
   const half = stepStates(parseRoadmap(`## 第 1 步 概念
@@ -846,5 +852,6 @@ test('知识点下缩进的复选框是资料，单独计数，不算知识点',
   assert.match(a.notes, /一句话说明/);
   assert.deepEqual(a.res.map((r) => [r.text, r.done, r.skipped]), [['资料 A', true, false], ['资料 B', false, false], ['资料 C', true, true]]);
   assert.equal(b.res.length, 1);
-  assert.deepEqual(roadmapProgress(stepStates(rm.steps)), { done: 1, total: 2 });
+  const one = roadmapProgress(stepStates(rm.steps));
+  assert.deepEqual([one.done, one.total, one.stepsDone, one.stepsTotal], [1, 2, 0, 1]);
 });

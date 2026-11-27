@@ -284,11 +284,24 @@ async function renderFile(p) {
     <article class="md">${mdToHtml(stripLeadingTitle(body, title))}</article>`;
 }
 
+// 学习路线的进度条：一步一段，段内按这一步知识点的完成比例填充；不数最底层的资料。
+// 文字写「步骤 x/y」，知识点进度放 title 里，避免随着后面的步骤展开，分母来回变。
+function roadmapMeter(pr) {
+  const segs = pr.steps.map((s) => {
+    const w = s.state === 'done' ? 100 : s.total ? Math.round((s.done / s.total) * 100) : 0;
+    return `<i class="seg ${s.state}"><b style="width:${w}%"></b></i>`;
+  }).join('');
+  return `<span class="meter segs" role="img" aria-label="${pr.stepsDone}/${pr.stepsTotal} 步">${segs}</span>`;
+}
+const roadmapNum = (pr) => `${pr.stepsDone}/${pr.stepsTotal} 步`;
+const roadmapTip = (pr) => (pr.total ? `知识点 ${pr.done}/${pr.total}（已展开的步骤）` : '还没有展开的步骤');
+
 // ---------- 学习路线：一条主轴 + 节点（参考 roadmap.sh 的排法） ----------
 function renderRoadmap(p, meta, body, title) {
   const rm = parseRoadmap(body);
   const steps = stepStates(rm.steps);
-  const { done, total } = roadmapProgress(steps);
+  const pr = roadmapProgress(steps);
+  const { done, total } = pr;
   const cur = steps.find((s) => s.state === 'current' || s.state === 'unplanned');
   setHead(`${fileCrumb(p)}<h1>${esc(title)}</h1>${metaHtml(meta)}`);
 
@@ -333,9 +346,10 @@ function renderRoadmap(p, meta, body, title) {
 
   $('#content').innerHTML = `
     <div class="rm-stats">
-      ${total
-        ? `<span class="rm-big">${done}<small>/${total} 项</small></span><span class="meter rm-meter"><i style="width:${Math.round((done / total) * 100)}%"></i></span>`
-        : '<span class="rm-big">—<small> 还没有展开的步骤</small></span>'}
+      ${steps.length
+        ? `<span class="rm-big">${pr.stepsDone}<small>/${pr.stepsTotal} 步</small></span>${roadmapMeter(pr)}
+           <span class="rm-sub">${total ? `知识点 ${done}/${total}` : '还没有展开的步骤'}</span>`
+        : '<span class="rm-big">—<small> 还没有步骤</small></span>'}
       ${cur ? `<span class="rm-now">当前 第 ${cur.order} 步 · ${esc(cur.title)}</span>` : ''}
     </div>
     ${rm.intro ? `<div class="rm-intro md">${mdToHtml(rm.intro)}</div>` : ''}
@@ -590,9 +604,11 @@ function renderLearning() {
   const known = ['主线', '周计划', '路线'];
   const planRow = (x) => `<a class="doc-row" href="${linkToFile(x.path)}">
       <span class="doc-main">${esc(x.title)}</span>${x.status ? issueStatus(x.status) : ''}
-      ${x.progress?.total
-        ? `<span class="doc-meter"><span class="meter"><i style="width:${Math.round((x.progress.done / x.progress.total) * 100)}%"></i></span><span class="doc-meta">${x.progress.done}/${x.progress.total}</span></span>`
-        : `<span class="doc-meta">${esc(x.group)}</span>`}
+      ${x.progress?.steps
+        ? `<span class="doc-meter wide" title="${roadmapTip(x.progress)}">${roadmapMeter(x.progress)}<span class="doc-meta">${roadmapNum(x.progress)}</span></span>`
+        : x.progress?.total
+          ? `<span class="doc-meter"><span class="meter"><i style="width:${Math.round((x.progress.done / x.progress.total) * 100)}%"></i></span><span class="doc-meta">${x.progress.done}/${x.progress.total}</span></span>`
+          : `<span class="doc-meta">${esc(x.group)}</span>`}
     </a>`;
   const planPart = (label, list) => (list.length ? docGroup(label, list.length, list.map(planRow).join('')) : '');
   const noteHtml = groupByTopic(notes).map((g) => docGroup(g.topic, `${g.items.length} 篇`,
@@ -742,12 +758,14 @@ function nextCard(tasks) {
 }
 
 function learnRow(x) {
-  const { done = 0, total = 0 } = x.progress || {};
+  const pr = x.progress || {};
+  const { done = 0, total = 0 } = pr;
   const pct = total ? Math.round((done / total) * 100) : 0;
-  return `<a class="learn-row" href="${linkToFile(x.path)}">
+  const road = !!pr.steps;
+  return `<a class="learn-row" href="${linkToFile(x.path)}"${road ? ` title="${roadmapTip(pr)}"` : ''}>
       <span class="learn-line"><span class="learn-title">${esc(x.title)}</span>
-        ${total ? `<span class="meter-num">${done}/${total}</span>` : '<span class="learn-open">查看</span>'}</span>
-      ${total ? `<span class="meter"><i style="width:${pct}%"></i></span>` : ''}
+        ${road ? `<span class="meter-num">${roadmapNum(pr)}</span>` : total ? `<span class="meter-num">${done}/${total}</span>` : '<span class="learn-open">查看</span>'}</span>
+      ${road ? roadmapMeter(pr) : total ? `<span class="meter"><i style="width:${pct}%"></i></span>` : ''}
     </a>`;
 }
 
