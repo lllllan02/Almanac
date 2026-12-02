@@ -1,9 +1,9 @@
 // 概览页用的汇总逻辑：只做计算，不碰 DOM，server 和浏览器都能用。
 // 数据来自 scanTree() 的返回值（days 已按日期倒序）。
 
-const DOMAINS = ['work', 'study', 'meta', 'other'];
+const DOMAINS = ['work', 'study', 'meta', 'personal', 'other'];
 
-const emptyDomains = () => ({ work: 0, study: 0, meta: 0, other: 0 });
+const emptyDomains = () => ({ work: 0, study: 0, meta: 0, personal: 0, other: 0 });
 
 const domainOf = (e) => (DOMAINS.includes(e.domain) ? e.domain : 'other');
 
@@ -115,8 +115,98 @@ export function heatmapWeeks(days, weeks = 12, today = new Date()) {
 // 热力图分档：0 = 没记录，往上是记录越多颜色越深
 export function heatLevel(count) {
   if (!count) return 0;
-  if (count < 5) return 1;
-  if (count < 15) return 2;
-  if (count < 30) return 3;
+  if (count < 10) return 1;
+  if (count < 30) return 2;
+  if (count < 70) return 3;
   return 4;
 }
+
+// 月历：一个月按周一开头排成 7 列，带每个格子的条数和归属分布，供日志页的日历视图用。
+// key 形如 2026-12；cells 里每个自然日一格（没有记录的 count 为 0）。
+export function calendarMonth(key, days = [], today = ymd(new Date())) {
+  const counts = new Map();
+  for (const d of days || []) {
+    const by = emptyDomains();
+    for (const e of d.entries) by[domainOf(e)]++;
+    counts.set(d.date, { count: d.entries.length, by, weekday: d.weekday });
+  }
+
+  const [y, m] = key.split('-').map(Number);
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // 周一 = 0
+  const total = new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+  const cells = [];
+  let dayCount = 0;
+  let entryCount = 0;
+  for (let day = 1; day <= total; day++) {
+    const date = `${key}-${String(day).padStart(2, '0')}`;
+    const hit = counts.get(date);
+    if (hit) {
+      dayCount++;
+      entryCount += hit.count;
+    }
+    cells.push({
+      date,
+      day,
+      weekday: hit?.weekday || weekdayOf(date),
+      count: hit?.count || 0,
+      by: hit?.by || null,
+      future: date > today,
+    });
+  }
+
+  return {
+    key,
+    label: `${y} 年 ${m} 月`,
+    lead,
+    tail: (7 - ((lead + total) % 7)) % 7,
+    cells,
+    days: dayCount,
+    entries: entryCount,
+  };
+}
+
+const weekdayOf = (date) => `周${WEEKDAY_SHORT[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7]}`;
+
+// 日期加减：只按自然日算，避免本地时区把日期挪一天
+const addDays = (date, n) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+// ISO 周编号（周一开始），和 learning/weekly、reports 的文件名一致
+export function isoWeekKey(date) {
+  const d = new Date(`${date}T00:00:00Z`);
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const year = d.getUTCFullYear();
+  const week = Math.ceil(((d - Date.UTC(year, 0, 1)) / 86400000 + 1) / 7);
+  return `${year}-W${String(week).padStart(2, '0')}`;
+}
+
+// 一个月日历里每一行对应哪个 ISO 周、有没有周报；monthly 是这个月的月报
+export function monthSummaries(reports = [], key = '') {
+  const monthly = (reports || []).find((r) => r.kind === 'monthly' && r.key === key) || null;
+  const weekly = new Map((reports || []).filter((r) => r.kind === 'weekly').map((r) => [r.key, r]));
+  const [y, m] = String(key).split('-').map(Number);
+  const first = `${key}-01`;
+  const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const total = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const rows = Math.ceil((lead + total) / 7);
+  const weeks = [];
+  for (let i = 0; i < rows; i++) {
+    const start = addDays(first, i * 7 - lead);
+    const wkey = isoWeekKey(start);
+    weeks.push({ key: wkey, start, end: addDays(start, 6), report: weekly.get(wkey) || null });
+  }
+  return { monthly, weeks };
+}
+
+// 月份前后移动，key 形如 2026-11
+export function shiftMonth(key, n) {
+  const [y, m] = String(key).split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+

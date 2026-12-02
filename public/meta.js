@@ -48,7 +48,7 @@ export function stripLeadingTitle(body, title) {
 }
 
 export const TYPE_LABEL = {
-  plan: '学习主线', weekly: '周计划', roadmap: '学习路线', note: '学习笔记', issue: '问题', report: '汇报', task: '工作任务',
+  plan: '学习主线', weekly: '周计划', roadmap: '学习路线', note: '学习笔记', issue: '问题', report: '总结', task: '工作任务',
 };
 
 // 页头展示哪些字段：[字段, 名称, 展示方式, 是否关键]

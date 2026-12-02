@@ -5,11 +5,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 
-import { parseDay, safePath, extractTags, scanTree, ROOT } from './lib/scan.mjs';
+import { parseDay, safePath, extractTags, scanTree, ROOT, reportKindOf } from './lib/scan.mjs';
 import { mdToHtml, inline, wikiTarget } from './public/md.js';
 import { depthClass } from './public/entry.js';
 import { splitFrontMatter, docTitle, stripLeadingTitle } from './public/meta.js';
-import { summarize, recentEntries, activitySeries, learningOverview, heatmapWeeks, heatLevel } from './public/dash.js';
+import { summarize, recentEntries, activitySeries, learningOverview, heatmapWeeks, heatLevel, calendarMonth, monthSummaries, shiftMonth } from './public/dash.js';
 import { parseSubtasks, openLeaves, taskStatus, sortTasks, isOverdue, sectionOf, parseNodes, deadlinesOf, taskTimeline, daysBetween, taskStart } from './public/task.js';
 import { monthOf, monthLabel, groupByMonth, groupByStatus, groupByTopic } from './public/nav.js';
 import { parseRoadmap, stepStates, roadmapProgress } from './public/roadmap.js';
@@ -126,8 +126,19 @@ test('归属标签决定 domain，没写归属算 other', () => {
 test('现有日志的每条都有归属标签', async () => {
   const t = await scanTree();
   const missing = t.untagged.map((e) => `${e.date} ${e.text}`);
-  assert.deepEqual(missing, [], `这些条目缺少 #work/#study/#meta：\n${missing.join('\n')}`);
+  assert.deepEqual(missing, [], `这些条目缺少 #work/#study/#meta/#personal：\n${missing.join('\n')}`);
   assert.ok(t.domainCounts.work > 0);
+});
+
+test('总结按文件名分级别：周、月、其他', async () => {
+  const t = await scanTree();
+  for (const r of t.reports) {
+    assert.ok(['weekly', 'monthly', 'other'].includes(r.kind), `${r.path} 的级别是 ${r.kind}`);
+    assert.match(r.key, /^\d{4}(-W\d{2}|-\d{2})?$/);
+  }
+  assert.equal(reportKindOf('reports/2026-W48.md'), 'weekly');
+  assert.equal(reportKindOf('reports/2026-11.md'), 'monthly');
+  assert.equal(reportKindOf('reports/2026-Q4.md'), 'other');
 });
 
 test('未知标签不报错，代码块里的 # 不算标签', () => {
@@ -391,7 +402,7 @@ test('dash：汇总天数、条目、待办、问题', () => {
   assert.deepEqual([s.tasks, s.activeTasks, s.subDone, s.subTotal], [2, 1, 1, 4]);
   assert.equal(s.issues, 3);
   assert.equal(s.openIssues, 2);
-  assert.deepEqual(s.domains, { work: 2, study: 2, meta: 1, other: 0 });
+  assert.deepEqual(s.domains, { work: 2, study: 2, meta: 1, personal: 0, other: 0 });
   assert.equal(s.untagged, 0);
   assert.equal(s.latest, '2026-02-02');
 });
@@ -421,7 +432,7 @@ test('dash：活跃度按时间正序，取最近 limit 个记录日，并统计
   const s = activitySeries(days, 2);
   assert.deepEqual(s.map((x) => x.date), ['2026-02-02', '2026-02-03']);
   assert.deepEqual(s.map((x) => x.count), [2, 1]);
-  assert.deepEqual(s[0].byDomain, { work: 2, study: 0, meta: 0, other: 0 });
+  assert.deepEqual(s[0].byDomain, { work: 2, study: 0, meta: 0, personal: 0, other: 0 });
   assert.deepEqual(activitySeries(days, 99).map((x) => x.date), ['2026-02-01', '2026-02-02', '2026-02-03']);
 });
 
@@ -461,7 +472,62 @@ test('dash：热力图按周排列，含未来空格和月份标记', () => {
   assert.equal(h.months[0].label, '9月');
 
   // 分档：0 / 少量 / 中 / 多 / 很多
-  assert.deepEqual([0, 1, 4, 5, 14, 15, 29, 30, 100].map(heatLevel), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
+  assert.deepEqual([0, 1, 9, 10, 29, 30, 69, 70, 200].map(heatLevel), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
+});
+
+test('dash：月历按周一开始排，返回每天的条数与归属', () => {
+  const days = [
+    { date: '2026-02-01', weekday: '周日', entries: [{ domain: 'work' }, { domain: 'study' }] },
+    { date: '2026-02-09', weekday: '周一', entries: [{ domain: 'meta' }] },
+  ];
+  const m = calendarMonth('2026-02', days, '2026-02-15');
+  assert.equal(m.label, '2026 年 2 月');
+  assert.equal(m.cells.length, 28, '2026 年 2 月 28 天');
+  assert.equal(m.lead, 6, '2 月 1 日是周日，前面空 6 格');
+  assert.equal(m.tail, 1, '28 天 + 6 格 = 34，补齐到 35');
+  assert.equal(m.cells[0].date, '2026-02-01');
+  assert.equal(m.cells[0].count, 2);
+  assert.deepEqual(m.cells[0].by, { work: 1, study: 1, meta: 0, personal: 0, other: 0 });
+  assert.equal(m.cells[0].future, false);
+  assert.equal(m.cells[8].count, 1, '2 月 9 日一条');
+  assert.equal(m.cells[9].count, 0);
+  assert.equal(m.cells[9].future, false, '2 月 10 日早于 2 月 15 日');
+  assert.equal(m.cells[15].future, true, '2 月 16 日晚于 2 月 15 日');
+  assert.equal(m.days, 2);
+  assert.equal(m.entries, 3);
+
+  const other = calendarMonth('2028-02', [], '2028-03-01');
+  assert.equal(other.cells.length, 29, '闰年 2 月 29 天');
+  assert.equal(other.days, 0);
+});
+
+test('dash：月份总结按日历的周行挂周报，跨月时两边都能看到', () => {
+  const reports = [
+    { kind: 'weekly', key: '2026-W47', title: 'W47 周报', path: 'reports/2026-W47.md' },
+    { kind: 'weekly', key: '2026-W48', title: 'W48 周报', path: 'reports/2026-W48.md' },
+    { kind: 'monthly', key: '2026-11', title: '11 月月报', path: 'reports/2026-11.md' },
+    { kind: 'monthly', key: '2026-10', title: '10 月月报', path: 'reports/2026-10.md' },
+  ];
+  const s = monthSummaries(reports, '2026-11');
+  assert.equal(s.monthly.title, '11 月月报');
+  assert.equal(s.weeks.length, 6, '11 月 1 日是周日，日历排 6 行');
+  assert.equal(s.weeks[0].key, '2026-W44');
+  assert.equal(s.weeks[0].start, '2026-10-26');
+  assert.equal(s.weeks[0].end, '2026-11-01');
+  assert.equal(s.weeks[3].report.title, 'W47 周报');
+  assert.equal(s.weeks[4].key, '2026-W48');
+  assert.equal(s.weeks[4].report.title, 'W48 周报');
+  assert.equal(s.weeks[5].key, '2026-W49');
+  assert.equal(s.weeks[5].report, null);
+
+  const dec = monthSummaries(reports, '2026-12');
+  assert.equal(dec.monthly, null);
+  assert.equal(dec.weeks[0].key, '2026-W49', '12 月第一行从 11-30 开始');
+  assert.equal(monthSummaries([], '2026-11').weeks.every((w) => w.report === null), true);
+
+  assert.equal(shiftMonth('2026-11', 1), '2026-12');
+  assert.equal(shiftMonth('2026-12', 1), '2027-01');
+  assert.equal(shiftMonth('2026-01', -1), '2025-12');
 });
 
 test('scanTree 给学习文档标记 TODO 进度（复选框已勾数 / 总数）', async () => {

@@ -1,10 +1,10 @@
 import { mdToHtml, inline, esc, copyChip } from '/md.js';
 import { depthClass } from '/entry.js';
 import { splitFrontMatter, docTitle, stripLeadingTitle, META_FIELDS, TYPE_LABEL } from '/meta.js';
-import { summarize, recentEntries, learningOverview, heatmapWeeks, heatLevel } from '/dash.js';
+import { summarize, recentEntries, learningOverview, heatmapWeeks, heatLevel, calendarMonth, isoWeekKey, monthSummaries, shiftMonth } from '/dash.js';
 import { parseSubtasks, pct, isOverdue, isActiveTask, TASK_STATUSES, daysBetween, taskStart } from '/task.js';
 import { parseRoadmap, stepStates, roadmapProgress, STEP_LABEL } from '/roadmap.js';
-import { groupByMonth, monthLabel, groupByStatus, groupByTopic } from '/nav.js';
+import { monthLabel, groupByStatus, groupByTopic } from '/nav.js';
 
 const TAG_LABEL = {
   done: '完成', bug: '问题', decision: '决定', meeting: '沟通', learn: '学习',
@@ -12,16 +12,17 @@ const TAG_LABEL = {
 };
 const KNOWN = Object.keys(TAG_LABEL);
 
-// 归属：work 工作 / study 学习 / meta 本项目 / other 未分类（不进汇报）
+// 归属：work 工作 / study 学习 / meta 本项目 / personal 个人 / other 未分类（不进汇报）
 const SCOPES = [
   { key: 'all', label: '全部' },
   { key: 'work', label: '工作' },
   { key: 'study', label: '学习' },
   { key: 'meta', label: '本项目' },
+  { key: 'personal', label: '个人' },
   { key: 'other', label: '未分类' },
 ];
-const SCOPE_TAGS = ['work', 'study', 'meta'];
-const DOM_NAME = { work: '工作', study: '学习', meta: '本项目', other: '未分类' };
+const SCOPE_TAGS = ['work', 'study', 'meta', 'personal'];
+const DOM_NAME = { work: '工作', study: '学习', meta: '本项目', personal: '个人', other: '未分类' };
 
 const $ = (s) => document.querySelector(s);
 
@@ -48,7 +49,12 @@ const icon = (name) => {
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${ICON_PATHS[name] || ''}</svg>`;
   return `<i class="ico" style="--i:url(&quot;data:image/svg+xml,${encodeURIComponent(svg)}&quot;)"></i>`;
 };
-const state = { tree: null, rev: '', selected: new Set(), query: '', scope: 'all', view: { name: 'timeline' }, dayTab: 'summary', taskEventsOpen: false };
+const state = { tree: null, rev: '', selected: new Set(), query: '', scope: 'all', view: { name: 'timeline' }, dayTab: 'summary', taskTab: 'overview', daysView: readDaysView(), daysMonth: null };
+
+// 日志页默认用日历，切到列表后记住选择
+function readDaysView() {
+  try { return localStorage.getItem('log-days-view') === 'list' ? 'list' : 'cal'; } catch { return 'cal'; }
+}
 
 const tagClass = (t) => (KNOWN.includes(t) ? `t-${t}` : 't-other');
 const tagChip = (t) => `<span class="tag ${tagClass(t)}">${TAG_LABEL[t] || t}</span>`;
@@ -57,6 +63,8 @@ const fmtDate = (d) => {
   const [, m, day] = d.split('-');
   return `${Number(m)}月${Number(day)}日`;
 };
+
+// ISO 周编号（周一开始）在 dash.js 里，和 learning/weekly、reports 的文件名一致
 
 function linkToFile(p) {
   return `#/file/${encodeURI(p)}`;
@@ -92,7 +100,7 @@ function panelOf(view) {
 }
 
 function renderNav() {
-  const { days, issues, learning, reports, tasks = [] } = state.tree;
+  const { days, issues, learning, reports = [], tasks = [] } = state.tree;
   const active = panelOf(state.view);
   const entries = days.reduce((n, d) => n + d.entries.length, 0);
   const openTasks = tasks.filter((t) => t.status === '进行中').length;
@@ -106,12 +114,12 @@ function renderNav() {
     '<div class="nav-sep">记录</div>',
     item('timeline', '时间线', '#/timeline', `${entries} 条`),
     item('days', '日志', '#/days', `${days.length} 天`),
+    item('reports', '总结', '#/reports', `${reports.length} 份`),
     '<div class="nav-sep">事项</div>',
     item('tasks', '任务', '#/tasks', openTasks ? `${openTasks} 进行中` : `${tasks.length} 个`, openTasks > 0),
     item('issues', '问题', '#/issues', openIssues ? `${openIssues} 进行中` : `${issues.length} 个`, openIssues > 0),
     '<div class="nav-sep">沉淀</div>',
     item('learning', '学习', '#/learning', `${notes} 篇笔记`),
-    ...(reports.length ? [item('reports', '汇报', '#/reports', `${reports.length} 份`)] : []),
   ].join('');
 }
 
@@ -207,7 +215,7 @@ function setHead(html) {
 }
 
 const crumb = (href, label) => `<a class="crumb" href="${href}">${icon('back').replace('class="ico"', 'class="ico" style="width:13px;height:13px"')}${esc(label)}</a>`;
-const PANEL_LABEL = { tasks: ['#/tasks', '任务'], issues: ['#/issues', '问题'], learning: ['#/learning', '学习'], reports: ['#/reports', '汇报'], days: ['#/days', '日志'] };
+const PANEL_LABEL = { tasks: ['#/tasks', '任务'], issues: ['#/issues', '问题'], learning: ['#/learning', '学习'], reports: ['#/reports', '总结'], days: ['#/days', '日志'] };
 const fileCrumb = (p) => { const c = PANEL_LABEL[panelOf({ name: 'file', path: p })]; return c ? crumb(c[0], c[1]) : ''; };
 
 // 外层本身是链接（整行/整卡可点）时用：链接只留文字，避免 <a> 嵌套把布局拆坏
@@ -250,15 +258,24 @@ async function renderDay(date) {
   const data = await fileView(day.path);
   const rows = day.entries.filter((e) => matches(e, day.date));
   const filtering = isFiltering();
+  // 日志和各级总结同属"记录"：这一天的周 / 月总结直接链过去
+  const sumsAll = state.tree.reports || [];
+  const weekSum = sumsAll.find((r) => r.kind === 'weekly' && r.key === isoWeekKey(day.date));
+  const monthSum = sumsAll.find((r) => r.kind === 'monthly' && r.key === day.date.slice(0, 7));
+  const sums = [
+    weekSum ? `<a href="${linkToFile(weekSum.path)}">本周总结 ${esc(weekSum.key)}</a>` : '',
+    monthSum ? `<a href="${linkToFile(monthSum.path)}">本月总结 ${esc(monthSum.key)}</a>` : '',
+  ].filter(Boolean).join('');
   // 整理：用户要求时才写的工作/其他整理；流水：按时间的原始记录。筛选只作用于流水，筛选时直接看流水
   const tab = dayTabOf(day);
-  const tabs = `<div class="daytabs">
+  const tabs = `<div class="tabs">
     <button data-daytab="summary" class="${tab === 'summary' ? 'on' : ''}"${day.summary ? '' : ' disabled title="当天还没有整理"'}>整理</button>
     <button data-daytab="flow" class="${tab === 'flow' ? 'on' : ''}">流水 <b>${rows.length}</b></button></div>`;
 
   setHead(`${crumb('#/days', '日志')}<h1>${day.date} <span class="weekday">${esc(day.weekday)}</span></h1>
     <p class="sub">${day.entries.length} 条记录${filtering ? ` · 筛出 ${rows.length} 条` : ''}</p>`);
   $('#content').innerHTML = nav + `
+    ${sums ? `<p class="day-sums">${sums}</p>` : ''}
     ${tabs}
     ${tab === 'summary'
     ? `<article class="md summary">${mdToHtml(day.summary)}</article>`
@@ -490,6 +507,10 @@ function taskEventsHtml(events) {
 // 卡片/列表里的"最近一条事件"：去掉标签；链接只留文字（卡片本身是链接，里面不能再套链接）
 const eventText = (e) => safeInline(stripTags(e.text));
 
+// 任务详情：进度卡和概览（背景、目标等正文）常驻在页签上方，其余小节各占一个页签：
+// 子任务、时间节点、备注、流水记录。页签状态记在内存里，文件变动自动重绘时不会跳回第一页。
+const TASK_SECTION_TAB = { 子任务: 'subtasks', 节点: 'timeline', 时间节点: 'timeline', 里程碑: 'timeline', 备注: 'notes' };
+
 function renderTask(p, meta, body, title) {
   const info = (state.tree.tasks || []).find((t) => t.path === p);
   const sub = parseSubtasks(body);
@@ -499,27 +520,43 @@ function renderTask(p, meta, body, title) {
   setHead(`${fileCrumb(p)}<h1>${esc(title)}</h1>${metaHtml({ ...meta, status })}`);
 
   const events = info?.events || [];
-  const timelineHeads = ['节点', '时间节点', '里程碑'];
-  const sections = splitSections(stripLeadingTitle(body, title)).map((sec) => {
-    if (sec.head === '子任务') {
-      return `<h2>子任务</h2>${sub.nodes.length ? subtaskTree(sub.nodes) : '<div class="empty">还没有拆子任务</div>'}`;
-    }
-    if (timelineHeads.includes(sec.head)) {
-      return `<h2>${esc(sec.head)}</h2>${taskTimelineHtml(info?.timeline || [], today)}`;
-    }
-    return mdToHtml(`${sec.head ? `## ${sec.head}\n` : ''}${sec.lines.join('\n')}`);
-  }).join('');
+  const timeline = info?.timeline || [];
+  const overview = [];
+  const notes = [];
+  for (const sec of splitSections(stripLeadingTitle(body, title))) {
+    const kind = TASK_SECTION_TAB[sec.head];
+    if (kind === 'subtasks' || kind === 'timeline') continue;
+    // 独占一个页签的小节不再重复显示标题
+    const html = mdToHtml(`${sec.head && kind !== 'notes' ? `## ${sec.head}\n` : ''}${sec.lines.join('\n')}`);
+    (kind === 'notes' ? notes : overview).push(html);
+  }
 
-  $('#content').innerHTML = `
-    <div class="task-progress">
-      <div class="tp-line">${remainHtml(info, today)}
-        <span class="tp-sub">子任务 ${sub.done}/${sub.total} · ${pct(sub)}%${overdue ? ` · <span class="overdue">已过截止日期 ${esc(info.due)}</span>` : ''}</span></div>
-      ${taskAxisHtml(info, today)}
-    </div>
-    <article class="md task-doc">${sections}</article>
-    <details class="task-related"${state.taskEventsOpen ? ' open' : ''}><summary><h2>流水记录 <span class="card-sub">${events.length} 条 · 原始过程，要点已提炼到节点和子任务</span></h2></summary>${taskEventsHtml(events)}</details>`;
-  // 默认收起；展开状态记在内存里，文件变动自动重绘时不会又收回去
-  $('#content .task-related').addEventListener('toggle', (ev) => { state.taskEventsOpen = ev.currentTarget.open; });
+  const tabs = [
+    { key: 'subtasks', label: '子任务', count: sub.total ? `${sub.done}/${sub.total}` : '' },
+    { key: 'timeline', label: '时间节点', count: timeline.length },
+    notes.length ? { key: 'notes', label: '备注' } : null,
+    { key: 'events', label: '流水记录', count: events.length },
+  ].filter(Boolean);
+  const tab = tabs.some((t) => t.key === state.taskTab) ? state.taskTab : tabs[0].key;
+  const tabBar = `<div class="tabs">${tabs.map((t) => `<button data-tasktab="${t.key}" class="${tab === t.key ? 'on' : ''}">${t.label}${
+    t.count === undefined || t.count === '' ? '' : ` <b>${t.count}</b>`}</button>`).join('')}</div>`;
+
+  // 进度卡常驻页签上方，切页签不丢上下文
+  const progress = `<div class="task-progress">
+    <div class="tp-line">${remainHtml(info, today)}
+      <span class="tp-sub">子任务 ${sub.done}/${sub.total} · ${pct(sub)}%${overdue ? ` · <span class="overdue">已过截止日期 ${esc(info.due)}</span>` : ''}</span></div>
+    ${taskAxisHtml(info, today)}
+  </div>`;
+
+  const panels = {
+    subtasks: sub.nodes.length ? `<article class="md task-doc">${subtaskTree(sub.nodes)}</article>` : '<div class="empty">还没有拆子任务</div>',
+    timeline: `<article class="md task-doc">${taskTimelineHtml(timeline, today)}</article>`,
+    notes: `<article class="md task-doc">${notes.join('')}</article>`,
+    events: `<div class="task-events"><p class="task-note">${events.length} 条 · 原始过程，要点已提炼到节点和子任务</p>${taskEventsHtml(events)}</div>`,
+  };
+
+  // 概览内容不多，和进度卡一起常驻页签上方
+  $('#content').innerHTML = `${progress}${overview.length ? `<article class="md task-doc task-overview">${overview.join('')}</article>` : ''}${tabBar}${panels[tab]}`;
 }
 
 function taskRow(t, today) {
@@ -549,7 +586,7 @@ function renderTasks() {
     </section>`).join('') || '<div class="empty">还没有任务。跟 Claude 说"新建一个任务：xxx，拆成 a、b、c"就行</div>';
 }
 
-// ---------- 列表页：日志 / 问题 / 学习 / 汇报 ----------
+// ---------- 列表页：日志 / 问题 / 学习 / 总结 ----------
 // 侧栏只到面板，具体文档在各自页面里按组列出，条目再多也只是页面变长
 function docGroup(title, count, body) {
   return `<section class="doc-group">
@@ -566,22 +603,111 @@ const dayPreview = (d) => {
 function renderDays() {
   const { days } = state.tree;
   const entries = days.reduce((n, d) => n + d.entries.length, 0);
-  setHead(`<h1>日志</h1><p class="sub">${days.length ? `${days.length} 天 · ${entries} 条记录` : '还没有记录'}</p>`);
+  const latest = days[0];
+  setHead(`<h1>日志</h1><p class="sub">${days.length ? `${days.length} 天 · ${entries} 条记录${latest ? ` · 最近 ${fmtDate(latest.date)}` : ''}` : '还没有记录'}</p>`);
   if (!days.length) {
     $('#content').innerHTML = '<div class="empty">还没有记录，跟 Claude 说说今天做了什么</div>';
     return;
   }
-  $('#content').innerHTML = groupByMonth(days).map((m) => docGroup(
-    monthLabel(m.key),
-    `${m.days.length} 天 · ${m.days.reduce((n, d) => n + d.entries.length, 0)} 条`,
-    m.days.map((d) => `<a class="doc-row" href="#/day/${d.date}">
+  const today = todayKey();
+  // 一次看一个月：上下限取最早有记录的那个月和最近有记录的月份（通常就是本月）
+  const months = [...new Set([...days.map((d) => d.date.slice(0, 7)), today.slice(0, 7)])].sort();
+  const first = months[0];
+  const last = months[months.length - 1];
+  let month = state.daysMonth || today.slice(0, 7);
+  if (month < first) month = first;
+  if (month > last) month = last;
+  state.daysMonth = month;
+  const nav = `<div class="month-nav" role="group" aria-label="切换月份">
+      <button type="button" data-month-step="-1" aria-label="上个月"${month <= first ? ' disabled' : ''}>‹</button>
+      <b>${monthLabel(month)}</b>
+      <button type="button" data-month-step="1" aria-label="下个月"${month >= last ? ' disabled' : ''}>›</button>
+      ${month !== today.slice(0, 7) ? '<button type="button" class="month-now" data-month-step="0">回到本月</button>' : ''}
+    </div>`;
+  const toggle = `<div class="view-switch" role="group" aria-label="展示方式">
+      ${[['cal', '日历'], ['list', '列表']].map(([k, label]) => `<button type="button" data-days-view="${k}" class="${state.daysView === k ? 'on' : ''}" aria-pressed="${state.daysView === k}">${label}</button>`).join('')}
+    </div>`;
+  const bar = `<div class="days-bar">${nav}${toggle}${state.daysView === 'cal'
+    ? `<div class="cal-legend"><span>少</span>${[0, 1, 2, 3, 4].map((n) => `<i class="cal-sw lv-${n}"></i>`).join('')}<span>多</span></div>
+       <span class="days-note">点一天看当天的整理和流水，底色深浅表示条数，右侧是当周的周报</span>`
+    : `<span class="days-note">一句话一行，点开看当天的整理和流水</span>`}</div>`;
+  $('#content').innerHTML = bar + (state.daysView === 'list' ? daysList(days, month) : daysCalendar(days, month));
+}
+
+const shortDay = (d) => `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日`;
+
+function summTag(kind) {
+  return `<span class="sum-tag ${kind === 'monthly' ? 'monthly' : 'weekly'}">${kind === 'monthly' ? '月报' : '周报'}</span>`;
+}
+
+function reportRow(r, kind, period) {
+  return `<a class="doc-row" href="${linkToFile(r.path)}">
+      ${summTag(kind)}<span class="doc-main">${esc(r.title)}</span><span class="doc-meta">${esc(period)}</span></a>`;
+}
+
+// 当月的总结：月报一条，加上日历里每周对应的周报
+function monthReportGroup(month) {
+  const { monthly, weeks } = monthSummaries(state.tree.reports || [], month);
+  const rows = [];
+  if (monthly) rows.push(reportRow(monthly, 'monthly', '全月'));
+  for (const w of weeks) if (w.report) rows.push(reportRow(w.report, 'weekly', `${shortDay(w.start)} ~ ${shortDay(w.end)}`));
+  return rows.length ? docGroup('本月总结', `${rows.length} 份`, rows.join('')) : '';
+}
+
+function daysList(days, month) {
+  const list = days.filter((d) => d.date.startsWith(month));
+  const entries = list.reduce((n, d) => n + d.entries.length, 0);
+  const rows = list.map((d) => `<a class="doc-row" href="#/day/${d.date}">
         <span class="doc-date${d.date === todayKey() ? ' today' : ''}">${fmtDate(d.date)} ${esc(d.weekday)}</span>
         <span class="doc-main">${safeInline(stripTags(dayPreview(d)))}</span>
         <span class="doc-dots">${[...new Set(d.entries.map((e) => e.domain))].filter((k) => DOM_KEYS.includes(k)).map((k) => `<i class="dom-${k}" title="${DOM_NAME[k]}"></i>`).join('')}</span>
         <span class="doc-meta">${d.entries.length} 条</span>
-      </a>`).join(''),
-  )).join('');
+      </a>`).join('');
+  const group = docGroup('本月日志', list.length ? `${list.length} 天 · ${entries} 条` : '这个月没有记录',
+    rows || '<div class="doc-empty">这个月没有记录</div>');
+  return group + monthReportGroup(month);
 }
+
+// 一个格子的内容：有记录时底部按归属配色，没有记录只留日期
+function calCell(c, today) {
+  if (!c) return '<span class="cal-cell pad" aria-hidden="true"></span>';
+  const cls = `cal-cell${c.count ? ' has' : ' none'}${c.date === today ? ' is-today' : ''}${c.future ? ' future' : ''}`;
+  if (!c.count) return `<span class="${cls}"${c.future ? ' aria-hidden="true"' : ''}><span class="cal-d">${c.day}</span></span>`;
+  const segs = DOM_KEYS.filter((k) => c.by?.[k]).map((k) => `<i class="dom-${k}" style="flex:${c.by[k]}"></i>`).join('');
+  const split = DOM_KEYS.filter((k) => c.by?.[k]).map((k) => `${DOM_NAME[k]} ${c.by[k]}`).join(' · ');
+  const tip = `${c.date} ${c.weekday} · ${c.count} 条${split ? ` · ${split}` : ''}`;
+  return `<a class="${cls} lv-${heatLevel(c.count)}" href="#/day/${c.date}" title="${esc(tip)}" aria-label="${esc(tip)}">
+      <span class="cal-d">${c.day}</span><span class="cal-c">${c.count}</span><span class="cal-bar" aria-hidden="true">${segs}</span>
+    </a>`;
+}
+
+// 日历视图：一次只看一个月，周一到周日 7 列；右侧一列挂当周的周报，月报挂在月份统计旁
+function daysCalendar(days, month) {
+  const today = todayKey();
+  const m = calendarMonth(month, days, today);
+  const { monthly, weeks } = monthSummaries(state.tree.reports || [], month);
+  const padded = [...Array(m.lead).fill(null), ...m.cells, ...Array(m.tail).fill(null)];
+  const rows = [];
+  for (let i = 0; i < padded.length; i += 7) rows.push(padded.slice(i, i + 7));
+  const wd = ['一', '二', '三', '四', '五', '六', '日'].map((w) => `<span class="cal-wd">${w}</span>`).join('');
+  const body = rows.map((row, i) => {
+    const w = weeks[i];
+    const sum = w && w.report
+      ? `<a class="cal-wsum has" href="${linkToFile(w.report.path)}" title="${esc(`${w.report.title} · ${shortDay(w.start)} ~ ${shortDay(w.end)}`)}"><b>${w.key.slice(5)}</b><span>周报</span></a>`
+      : `<span class="cal-wsum"${w ? ` title="${w.key} 还没有周报"` : ''}><b>${w ? w.key.slice(5) : ''}</b></span>`;
+    return `<div class="cal-week-row"><div class="cal-days">${row.map((c) => calCell(c, today)).join('')}</div>${sum}</div>`;
+  }).join('');
+  const stats = m.days ? `${m.days} 天 · ${m.entries} 条` : '这个月没有记录';
+  const monthSum = monthly
+    ? `<a class="cal-sum" href="${linkToFile(monthly.path)}" title="${esc(monthly.title)}">月报</a>`
+    : '<span class="cal-sum none">月报未生成</span>';
+  return `<section class="cal-month">
+      <div class="cal-head"><span>${stats}</span>${monthSum}</div>
+      <div class="cal-week-head"><div class="cal-days">${wd}</div><span class="cal-wsum-label">周报</span></div>
+      ${body}
+    </section>`;
+}
+
 
 function renderIssues() {
   const { issues } = state.tree;
@@ -626,14 +752,22 @@ function renderLearning() {
   ].join('') || '<div class="empty">还没有学习计划。先在 learning/plan.md 里写主线</div>';
 }
 
+const SUMMARY_GROUPS = [['weekly', '周总结'], ['monthly', '月总结'], ['other', '其他总结']];
+
 function renderReports() {
-  const { reports } = state.tree;
-  setHead(`<h1>汇报</h1><p class="sub">${reports.length ? `${reports.length} 份` : '还没有汇报'}</p>`);
-  $('#content').innerHTML = reports.length
-    ? reports.map((x) => `<a class="doc-row" href="${linkToFile(x.path)}">
+  const { reports = [] } = state.tree;
+  const count = (k) => reports.filter((r) => r.kind === k).length;
+  const groups = SUMMARY_GROUPS
+    .map(([kind, label]) => [label, reports.filter((r) => r.kind === kind)])
+    .filter(([, list]) => list.length);
+  const nums = [count('weekly') && `周 ${count('weekly')}`, count('monthly') && `月 ${count('monthly')}`, count('other') && `其他 ${count('other')}`]
+    .filter(Boolean).join(' · ');
+  setHead(`<h1>总结</h1><p class="sub">${reports.length ? `${reports.length} 份${nums ? ` · ${nums}` : ''} · 和日志同属"记录"` : '还没有总结'}</p>`);
+  $('#content').innerHTML = groups.length
+    ? groups.map(([label, list]) => docGroup(label, `${list.length} 份`, list.map((x) => `<a class="doc-row" href="${linkToFile(x.path)}">
         <span class="doc-main">${esc(x.title)}</span>
-        <span class="doc-meta">${esc((x.path.match(/\d{4}(?:-\d{2})?(?:-W\d{2})?/) || [''])[0])}</span></a>`).join('')
-    : '<div class="empty">还没有汇报。跟 Claude 说"整理一下这周的"就会生成</div>';
+        <span class="doc-meta">${esc(x.key)}</span></a>`).join(''))).join('')
+    : '<div class="empty">还没有总结。跟 Claude 说"整理一下这周的"就会生成</div>';
 }
 
 // 概览上的"当前任务"：紧凑列表（不占一张大卡），进度条只表示时间，子任务进度用数字
@@ -662,7 +796,7 @@ function tasksBoard(tasks) {
 }
 
 // ---------- 概览 ----------
-const DOM_KEYS = ['work', 'study', 'meta', 'other'];
+const DOM_KEYS = ['work', 'study', 'meta', 'personal', 'other'];
 const stripTags = (text) => text.replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu, ' ').trim();
 const shortDate = (d) => d.slice(5).replace('-', '/');
 const todayKey = () => {
@@ -670,7 +804,7 @@ const todayKey = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-const ISSUE_CLASS = { 进行中: 's-open', 已解决: 's-done', 已完成: 's-done', 搁置: 's-hold', 未开始: 's-new' };
+const ISSUE_CLASS = { 进行中: 's-open', 已解决: 's-done', 已完成: 's-done', 未完成: 's-hold', 搁置: 's-hold', 未开始: 's-new' };
 const issueStatus = (s) => `<span class="status-pill ${ISSUE_CLASS[s] || 's-open'}">${esc(s || '进行中')}</span>`;
 
 function stat(label, value, sub = '', href = '') {
@@ -826,7 +960,7 @@ function renderOverview() {
       ${stat('待做子任务', s.openSubtasks, s.openSubtasks ? '来自进行中的任务' : '', '#/tasks')}
       ${stat('进行中问题', s.openIssues, s.issues ? `共 ${s.issues} 个` : '', '#/issues')}
     </div>
-    ${s.untagged ? `<div class="dash-warn">${s.untagged} 条记录没写归属标签（#work / #study / #meta），不会进汇报。<a href="#/timeline">去看看</a></div>` : ''}
+    ${s.untagged ? `<div class="dash-warn">${s.untagged} 条记录没写归属标签（#work / #study / #meta / #personal），不会进汇报。<a href="#/timeline">去看看</a></div>` : ''}
     ${tasksBoard(tasks)}
     <div class="dash-pair">
       ${nextCard(tasks)}
@@ -1052,6 +1186,36 @@ $('#scopes').addEventListener('click', (e) => {
   render();
 });
 
+// 日志页：日历 / 列表切换，选择记在 localStorage
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-days-view]');
+  if (!b) return;
+  const v = b.dataset.daysView;
+  if (v === state.daysView) return;
+  state.daysView = v;
+  try { localStorage.setItem('log-days-view', v); } catch {}
+  renderDays();
+});
+
+// 日志页：按月切换，只能在本月与最早有记录的月份之间走
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-month-step]');
+  if (!b || b.disabled) return;
+  const today = todayKey();
+  const todayMonth = today.slice(0, 7);
+  const months = [...new Set([...state.tree.days.map((d) => d.date.slice(0, 7)), todayMonth])].sort();
+  const first = months[0];
+  const last = months[months.length - 1];
+  let month = state.daysMonth || todayMonth;
+  if (month < first) month = first;
+  if (month > last) month = last;
+  const step = Number(b.dataset.monthStep);
+  const next = step === 0 ? todayMonth : shiftMonth(month, step);
+  if (next === month || next < first || next > last) return;
+  state.daysMonth = next;
+  renderDays();
+});
+
 $('#tags').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -1072,6 +1236,12 @@ $('#content').addEventListener('click', (e) => {
   const tabBtn = e.target.closest('[data-daytab]');
   if (tabBtn && !tabBtn.disabled) {
     state.dayTab = tabBtn.dataset.daytab;
+    render();
+    return;
+  }
+  const taskTabBtn = e.target.closest('[data-tasktab]');
+  if (taskTabBtn) {
+    state.taskTab = taskTabBtn.dataset.tasktab;
     render();
     return;
   }
@@ -1183,18 +1353,18 @@ onScroll();
 const palette = { open: false, items: [], sel: 0 };
 
 function paletteIndex() {
-  const { days, issues, learning, reports, tasks = [] } = state.tree;
+  const { days, issues, learning, reports = [], tasks = [] } = state.tree;
   const pages = [
     ['overview', '概览', '#/'], ['timeline', '时间线', '#/timeline'], ['days', '日志', '#/days'],
+    ['reports', '总结', '#/reports'],
     ['tasks', '任务', '#/tasks'], ['issues', '问题', '#/issues'], ['learning', '学习', '#/learning'],
   ];
-  if (reports.length) pages.push(['reports', '汇报', '#/reports']);
   return [
     ...pages.map(([ic, title, href]) => ({ group: '页面', ic, title, href, hay: title })),
     ...tasks.map((t) => ({ group: '任务', ic: 'tasks', title: `${t.id ? `${t.id} ` : ''}${t.title}`, hint: t.status, href: linkToFile(t.path), hay: `${t.id || ''} ${t.title} ${t.project || ''}` })),
     ...issues.map((x) => ({ group: '问题', ic: 'issues', title: x.title, hint: x.status, href: linkToFile(x.path), hay: x.title })),
     ...learning.map((x) => ({ group: '学习', ic: 'learning', title: x.title, hint: x.group || '笔记', href: linkToFile(x.path), hay: x.title })),
-    ...reports.map((x) => ({ group: '汇报', ic: 'reports', title: x.title, href: linkToFile(x.path), hay: x.title })),
+    ...reports.map((x) => ({ group: '总结', ic: 'reports', title: x.title, hint: x.key, href: linkToFile(x.path), hay: `${x.title} ${x.key}` })),
     ...days.map((d) => ({ group: '日志', ic: 'days', title: `${d.date} ${d.weekday}`, hint: `${d.entries.length} 条`, href: `#/day/${d.date}`, hay: `${d.date} ${d.weekday} ${fmtDate(d.date)}` })),
   ];
 }
