@@ -132,7 +132,7 @@ export function OverviewPage() {
 
       {untagged ? (
         <div class="dash-warn">
-          {untagged} 条流水缺少归属标签，写汇报时不会算进去：补上 #work / #study / #personal 之一。
+          {untagged} 条流水缺少归属标签，写总结时不会算进去：补上 #work / #study / #personal 之一。
           <a href="#/days">去日志</a>
         </div>
       ) : null}
@@ -140,7 +140,7 @@ export function OverviewPage() {
       {problemCount ? (
         <div class="dash-warn">
           内容检查发现 {problemCount} 个问题（
-          {problems.value.filter((p) => p.level === 'error').length} 个错误）， 有些内容不进汇报。
+          {problems.value.filter((p) => p.level === 'error').length} 个错误）。
           <a href="#/problems">去看看</a>
         </div>
       ) : null}
