@@ -115,6 +115,22 @@ test('文档页：笔记正文和标题', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('文档页：被引用链接回到来源那一天的流水', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/doc/issues%2F2026-11-24-demo.md');
+  const row = page.locator('.backlinks .doc-row', { hasText: '2026-12-01' });
+  await expect(row).toHaveAttribute('href', '#/day/2026-12-01');
+  await row.click();
+  await expect(page).toHaveURL(/#\/day\/2026-12-01$/);
+  await expect(page.locator('.page-head h1')).toContainText('2026-12-01');
+
+  // 旧链接 #/doc/daily/… 也要落到当天的页面，不能是空白文档
+  await page.goto('/#/doc/daily%2F2026%2F2026-12-01.md');
+  await expect(page.locator('.page-head h1')).toContainText('2026-12-01');
+  await expect(page.locator('.tabs')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('文档页：宽屏目录在正文右侧，窄屏收起', async ({ page }) => {
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
