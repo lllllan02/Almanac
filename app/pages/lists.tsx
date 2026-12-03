@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { docHref, roadmapHref, taskHref } from '../router.ts';
 import { index, problems } from '../store.ts';
@@ -197,110 +197,237 @@ export function IssuesPage() {
   );
 }
 
+const NOTE_TOPIC_LABEL: Record<string, string> = {
+  cicd: 'CI/CD',
+  cmdb: 'CMDB',
+  git: 'Git',
+  ssh: 'SSH',
+  testing: '测试',
+};
+
+function noteTopic(path: string): string {
+  return path.split('/').pop()?.split('-')[0] ?? '其他';
+}
+
+function topicLabel(topic: string): string {
+  return NOTE_TOPIC_LABEL[topic] ?? (/^[\w]+$/.test(topic) ? topic.toUpperCase() : topic);
+}
+
+function LearnNav({
+  label,
+  count,
+  active,
+  sub = false,
+  onClick,
+}: {
+  label: string;
+  count: number | string;
+  active: boolean;
+  sub?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      class={`learn-nav${sub ? ' sub' : ''}${active ? ' on' : ''}`}
+      aria-current={active ? 'page' : undefined}
+      onClick={onClick}
+    >
+      <span>{label}</span>
+      <b>{count}</b>
+    </button>
+  );
+}
+
+type LearningTab = 'all' | 'plan' | 'weekly' | 'roadmap' | 'notes' | `topic:${string}`;
+
 export function LearningPage() {
   useEffect(() => {
     canFilter.value = false;
   }, []);
+  const [tab, setTab] = useState<LearningTab>('all');
   const idx = index.value;
   const roadmaps = idx?.learning.roadmaps ?? [];
   const weekly = idx?.learning.weekly ?? [];
   const notes = idx?.learning.notes ?? [];
   const plan = idx?.learning.plan;
+
+  const topics = new Map<string, typeof notes>();
+  for (const note of notes) {
+    const topic = noteTopic(note.path);
+    topics.set(topic, [...(topics.get(topic) ?? []), note]);
+  }
+  const topicList = [...topics.entries()]
+    .map(([key, list]) => ({ key, label: topicLabel(key), list }))
+    .sort((a, b) => b.list.length - a.list.length || a.label.localeCompare(b.label, 'zh'));
+
+  const total = (plan ? 1 : 0) + weekly.length + roadmaps.length + notes.length;
+  const topicKey = tab.startsWith('topic:') ? tab.slice('topic:'.length) : '';
+  const currentTopic = topicKey ? topics.get(topicKey) : undefined;
+
   usePageHead(
     () => (
       <>
         <h1>学习</h1>
         <p class="sub">
-          {roadmaps.length || notes.length
-            ? `${roadmaps.length} 条路线 · ${notes.length} 篇笔记`
+          {total
+            ? `${weekly.length} 份周计划 · ${roadmaps.length} 条路线 · ${notes.length} 篇笔记`
             : '还没有学习记录'}
         </p>
       </>
     ),
-    [roadmaps.length, notes.length],
+    [total, weekly.length, roadmaps.length, notes.length],
   );
-  const topics = new Map<string, typeof notes>();
-  for (const note of notes) {
-    const topic = note.path.split('/').pop()?.split('-')[0] ?? '其他';
-    topics.set(topic, [...(topics.get(topic) ?? []), note]);
-  }
+
+  if (!total) return <Empty>还没有学习记录</Empty>;
+
+  const showPlan = tab === 'all' || tab === 'plan';
+  const showWeekly = tab === 'all' || tab === 'weekly';
+  const showRoadmaps = tab === 'all' || tab === 'roadmap';
+  const showNotes = tab === 'all' || tab === 'notes' || Boolean(topicKey);
+
   return (
-    <div>
-      {plan ? (
-        <Group title="主线" count={1}>
-          <a class="doc-row" href={docHref(plan.path)}>
-            <span class="doc-main">{plan.title}</span>
-            {plan.updated ? <span class="doc-meta">{shortDate(plan.updated)}</span> : null}
-          </a>
-        </Group>
-      ) : null}
-      {weekly.length ? (
-        <Group title="周计划" count={weekly.length}>
-          {[...weekly]
-            .sort((a, b) => b.path.localeCompare(a.path))
-            .map((w) => (
-              <a class="doc-row" href={docHref(w.path)} key={w.path}>
-                <span class="doc-main">{w.title}</span>
-                {w.status ? statusPill(w.status) : null}
-                {w.progress?.total ? (
-                  <span class="doc-meter">
-                    <Meter done={w.progress.done} total={w.progress.total} />
-                    <span class="doc-meta">
-                      {w.progress.done}/{w.progress.total}
-                    </span>
-                  </span>
-                ) : null}
-              </a>
-            ))}
-        </Group>
-      ) : null}
-      {roadmaps.length ? (
-        <Group title="学习路线" count={roadmaps.length}>
-          {roadmaps.map((r) => (
-            <a class="doc-row" href={roadmapHref(r.path)} key={r.path}>
-              <span class="doc-main">{r.title}</span>
-              <span class="doc-meter wide">
-                <span
-                  class="meter segs"
-                  role="img"
-                  aria-label={`${r.progress?.stepsDone ?? 0}/${r.progress?.stepsTotal ?? 0} 步`}
-                >
-                  {r.progress?.steps?.map((step, i) => (
-                    <i key={`${r.path}-${i}`} class={`seg ${step.state}`}>
-                      <b
-                        style={{
-                          width: `${step.state === 'done' ? 100 : step.total ? Math.round((step.done / step.total) * 100) : 0}%`,
-                        }}
-                      />
-                    </i>
-                  ))}
-                </span>
-                <span class="doc-meta">
-                  {r.progress?.stepsDone ?? 0}/{r.progress?.stepsTotal ?? 0} 步
-                </span>
-              </span>
+    <div class="learn-layout">
+      <nav class="learn-side" aria-label="学习内容分类">
+        <LearnNav label="全部" count={total} active={tab === 'all'} onClick={() => setTab('all')} />
+        <div class="learn-nav-group">计划</div>
+        <LearnNav
+          label="主线"
+          count={plan ? 1 : 0}
+          active={tab === 'plan'}
+          sub
+          onClick={() => setTab('plan')}
+        />
+        <LearnNav
+          label="周计划"
+          count={weekly.length}
+          active={tab === 'weekly'}
+          sub
+          onClick={() => setTab('weekly')}
+        />
+        <div class="learn-nav-group">路线</div>
+        <LearnNav
+          label="学习路线"
+          count={roadmaps.length}
+          active={tab === 'roadmap'}
+          sub
+          onClick={() => setTab('roadmap')}
+        />
+        {topicList.length ? <div class="learn-nav-group">笔记</div> : null}
+        <LearnNav
+          label="全部笔记"
+          count={notes.length}
+          active={tab === 'notes'}
+          sub
+          onClick={() => setTab('notes')}
+        />
+        {topicList.map((topic) => (
+          <LearnNav
+            key={topic.key}
+            label={topic.label}
+            count={topic.list.length}
+            active={tab === `topic:${topic.key}`}
+            sub
+            onClick={() => setTab(`topic:${topic.key}`)}
+          />
+        ))}
+      </nav>
+
+      <div class="learn-main">
+        {showPlan && plan ? (
+          <Group title="主线" count={1}>
+            <a class="doc-row" href={docHref(plan.path)}>
+              <span class="doc-main">{plan.title}</span>
+              {plan.updated ? <span class="doc-meta">{shortDate(plan.updated)}</span> : null}
             </a>
-          ))}
-        </Group>
-      ) : null}
-      {notes.length ? (
-        <Group title="笔记" count={`${notes.length} 篇`}>
-          {[...topics.entries()].map(([topic, list]) => (
-            <div class="note-topic" key={topic}>
-              <div class="note-topic-head">
-                {topic}
-                <span>{list.length} 篇</span>
-              </div>
-              {list.map((n) => (
-                <a class="doc-row" href={docHref(n.path)} key={n.path}>
-                  <span class="doc-main">{n.title}</span>
-                  <span class="doc-meta">{n.updated ? n.updated.slice(0, 10) : ''}</span>
+          </Group>
+        ) : null}
+
+        {showWeekly && weekly.length ? (
+          <Group title="周计划" count={weekly.length}>
+            {[...weekly]
+              .sort((a, b) => b.path.localeCompare(a.path))
+              .map((w) => (
+                <a class="doc-row" href={docHref(w.path)} key={w.path}>
+                  <span class="doc-main">{w.title}</span>
+                  {w.status ? statusPill(w.status) : null}
+                  {w.progress?.total ? (
+                    <span class="doc-meter">
+                      <Meter done={w.progress.done} total={w.progress.total} />
+                      <span class="doc-meta">
+                        {w.progress.done}/{w.progress.total}
+                      </span>
+                    </span>
+                  ) : null}
                 </a>
               ))}
-            </div>
-          ))}
-        </Group>
-      ) : null}
+          </Group>
+        ) : null}
+
+        {showRoadmaps && roadmaps.length ? (
+          <Group title="学习路线" count={roadmaps.length}>
+            {roadmaps.map((r) => (
+              <a class="doc-row" href={roadmapHref(r.path)} key={r.path}>
+                <span class="doc-main">{r.title}</span>
+                <span class="doc-meter wide">
+                  <span
+                    class="meter segs"
+                    role="img"
+                    aria-label={`${r.progress?.stepsDone ?? 0}/${r.progress?.stepsTotal ?? 0} 步`}
+                  >
+                    {r.progress?.steps?.map((step, i) => (
+                      <i key={`${r.path}-${i}`} class={`seg ${step.state}`}>
+                        <b
+                          style={{
+                            width: `${step.state === 'done' ? 100 : step.total ? Math.round((step.done / step.total) * 100) : 0}%`,
+                          }}
+                        />
+                      </i>
+                    ))}
+                  </span>
+                  <span class="doc-meta">
+                    {r.progress?.stepsDone ?? 0}/{r.progress?.stepsTotal ?? 0} 步
+                  </span>
+                </span>
+              </a>
+            ))}
+          </Group>
+        ) : null}
+
+        {showNotes && topicKey && currentTopic ? (
+          <Group title={topicLabel(topicKey)} count={`${currentTopic.length} 篇`}>
+            {currentTopic.map((n) => (
+              <a class="doc-row" href={docHref(n.path)} key={n.path}>
+                <span class="doc-main">{n.title}</span>
+                <span class="doc-meta">{n.updated ? n.updated.slice(0, 10) : ''}</span>
+              </a>
+            ))}
+          </Group>
+        ) : null}
+
+        {showNotes && !topicKey && notes.length ? (
+          <Group title="笔记" count={`${notes.length} 篇`}>
+            {topicList.map((topic) => (
+              <div class="note-topic" key={topic.key}>
+                <div class="note-topic-head">
+                  {topic.label}
+                  <span>{topic.list.length} 篇</span>
+                </div>
+                {topic.list.map((n) => (
+                  <a class="doc-row" href={docHref(n.path)} key={n.path}>
+                    <span class="doc-main">{n.title}</span>
+                    <span class="doc-meta">{n.updated ? n.updated.slice(0, 10) : ''}</span>
+                  </a>
+                ))}
+              </div>
+            ))}
+          </Group>
+        ) : null}
+
+        {!showPlan && !showWeekly && !showRoadmaps && !showNotes ? (
+          <Empty>这一类还没有内容</Empty>
+        ) : null}
+      </div>
     </div>
   );
 }
