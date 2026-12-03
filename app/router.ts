@@ -13,6 +13,13 @@ export type Route =
   | { name: 'doc'; path: string }
   | { name: 'missing'; hash: string };
 
+const DAY_PATH_RE = /^daily\/\d{4}\/(\d{4}-\d{2}-\d{2})\.md$/;
+
+/** 文档路径如果指向某一天的流水，取出日期；其他路径返回 null */
+export function dayOfDocPath(path: string): string | null {
+  return path.replace(/^\.?\//, '').match(DAY_PATH_RE)?.[1] ?? null;
+}
+
 export function parseRoute(hash: string): Route {
   const raw = hash.replace(/^#/, '') || '/';
   const [encodedPath, qs] = raw.split('?');
@@ -45,8 +52,18 @@ export function parseRoute(hash: string): Route {
   }
   if (head === 'day' && rest[0]) return { name: 'day', date: rest[0] };
   if (head === 'roadmap' && rest[0]) return { name: 'roadmap', topic: rest[0] };
-  if (head === 'doc' && rest.length) return { name: 'doc', path: rest.join('/') };
-  if (head === 'file' && rest.length) return { name: 'doc', path: rest.join('/') };
+  if (head === 'doc' && rest.length) {
+    const requested = rest.join('/');
+    const date = dayOfDocPath(requested);
+    if (date) return { name: 'day', date };
+    return { name: 'doc', path: requested };
+  }
+  if (head === 'file' && rest.length) {
+    const requested = rest.join('/');
+    const date = dayOfDocPath(requested);
+    if (date) return { name: 'day', date };
+    return { name: 'doc', path: requested };
+  }
   return { name: 'missing', hash: raw };
 }
 
@@ -61,6 +78,8 @@ export function navigate(hash: string): void {
 }
 
 export function docHref(path: string): string {
+  const date = dayOfDocPath(path);
+  if (date) return dayHref(date);
   return `#/doc/${encodeURIComponent(path)}`;
 }
 
