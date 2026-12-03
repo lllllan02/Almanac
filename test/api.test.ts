@@ -65,15 +65,6 @@ test('api：路径越界返回 403，目标缺失返回 exists:false', async () 
     assert.equal((await doc(viewer, 'learning/notes/nope.md')).status, 200);
     const missing = await (await doc(viewer, 'learning/notes/nope.md')).json();
     assert.equal(missing.exists, false);
-
-    assert.equal(
-      (await fetch(`${viewer.url}/api/file?path=${encodeURIComponent('../../etc/passwd')}`)).status,
-      403,
-    );
-    assert.equal(
-      (await fetch(`${viewer.url}/api/file?path=${encodeURIComponent('nope/x.md')}`)).status,
-      404,
-    );
   });
 });
 
@@ -104,21 +95,8 @@ test('api：附件图片和静态文件', async () => {
 
     const home = await fetch(`${viewer.url}/`);
     assert.equal(home.status, 200);
-    assert.match(await home.text(), /id="app"/);
+    assert.match(await home.text(), /id="root"/);
     assert.equal((await fetch(`${viewer.url}/..%2fserver.mjs`)).status, 403);
-  });
-});
-
-test('api：旧接口 /api/tree 和 /api/rev 兼容', async () => {
-  await withViewer(async (viewer) => {
-    const tree = await (await fetch(`${viewer.url}/api/tree`)).json();
-    assert.ok(tree.rev);
-    assert.equal(tree.days.length, 2);
-    assert.equal(tree.tasks[0].progress.total, 4);
-    assert.equal(tree.domainCounts.work, 9);
-
-    const rev = await (await fetch(`${viewer.url}/api/rev`)).json();
-    assert.equal(rev.rev, tree.rev);
   });
 });
 
@@ -141,21 +119,16 @@ test('api：改文件后 SSE 推送新版本', async () => {
     const day = path.join(root, 'daily/2026/2026-12-02.md');
     await writeFile(day, `${await readFile(day, 'utf8')}\n- 16:00 #work #done 新记一条\n`, 'utf8');
 
-    const deadline = Date.now() + 4000;
-    let payload = '';
-    while (Date.now() < deadline) {
-      const chunk = await Promise.race([
-        reader.read(),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 500)),
-      ]);
-      if (chunk?.value) buffer += decoder.decode(chunk.value, { stream: true });
-      if (buffer.includes('event: change')) {
-        payload = buffer.slice(buffer.indexOf('event: change'));
-        break;
-      }
-    }
+    // 只等一次：超时的 read 会一直挂着，下一轮再发 read 会等下一个分片，把这次的数据丢掉
+    const chunk = await Promise.race([
+      reader.read(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000)),
+    ]);
     controller.abort();
-    assert.match(payload, /"event":"change"/);
+    assert.ok(chunk?.value, '没有收到 SSE 推送');
+    buffer += decoder.decode(chunk.value, { stream: true });
+    const payload = buffer.slice(buffer.indexOf('event: change'));
+    assert.match(payload, /^event: change\ndata: \{/);
     assert.match(payload, /"path":"daily\/2026\/2026-12-02\.md"/);
     assert.notEqual(viewer.store.rev, before);
     assert.equal(viewer.store.days().find((d) => d.date === '2026-12-02')?.flat.length, 3);

@@ -1,0 +1,131 @@
+import { expect, test } from '@playwright/test';
+
+/** 页面渲染期间不该有未捕获异常 */
+function watchErrors(page: import('@playwright/test').Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  return errors;
+}
+
+test('概览：导航、统计和卡片', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/');
+  await expect(page.locator('#nav .nav-item')).toHaveCount(7);
+  await expect(page.locator('.stats .stat')).toHaveCount(4);
+  await expect(page.locator('#pagehead h1')).toHaveText(/夜深了|早上好|中午好|下午好|晚上好/);
+  await expect(page.locator('.card.tasks-board')).toBeVisible();
+  await expect(page.locator('.heatmap .hm-cell').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('时间线：子要点可展开，归属筛选生效', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/timeline');
+  await expect(page.locator('.entry').first()).toBeVisible();
+
+  const toggle = page.locator('.entry-toggle').first();
+  if ((await toggle.count()) > 0) {
+    const before = await page.locator('.entry').count();
+    await toggle.click();
+    await expect(page.locator('.entry')).not.toHaveCount(before);
+  }
+
+  await page.locator('#scopes .chip', { hasText: '学习' }).click();
+  await expect(page.locator('.entry')).toHaveCount(1);
+  await page.locator('#tags .chip', { hasText: '清除筛选' }).click();
+  expect(errors).toEqual([]);
+});
+
+test('日志：日历切列表', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/days');
+  await expect(page.locator('.cal-month')).toBeVisible();
+  await page.locator('.view-switch button', { hasText: '列表' }).click();
+  await expect(page.locator('.days-list .doc-row').first()).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.days-list')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('某一天：整理与流水两个页签', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/day/2026-12-01');
+  await expect(page.locator('.tabs button', { hasText: '整理' })).toHaveClass(/on/);
+  await expect(page.locator('.summary h2', { hasText: '工作整理' })).toBeVisible();
+  await page.locator('.tabs button', { hasText: '流水' }).click();
+  await expect(page.locator('.entry').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('任务：列表与详情页签', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/tasks');
+  await expect(page.locator('.task-row')).toHaveCount(1);
+  await page.locator('.task-row').first().click();
+  await expect(page.locator('.task-progress')).toBeVisible();
+  await page.locator('.tabs button', { hasText: '待决' }).click();
+  await expect(page.locator('.pending-list', { hasText: 'Q25' })).toBeVisible();
+  await page.locator('.tabs button', { hasText: '子任务' }).click();
+  await expect(page.locator('.subtasks .st').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('问题、学习、总结、内容检查', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/issues');
+  await expect(page.locator('.doc-row').first()).toBeVisible();
+
+  await page.goto('/#/learning');
+  await expect(page.locator('.doc-group-head', { hasText: '学习路线' })).toBeVisible();
+
+  await page.goto('/#/reports');
+  await expect(page.locator('.doc-group-head').first()).toBeVisible();
+
+  await page.goto('/#/problems');
+  await expect(page.locator('#pagehead h1')).toHaveText('内容检查');
+  expect(errors).toEqual([]);
+});
+
+test('学习路线：步骤、知识点和本步笔记', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/learning');
+  await page.locator('.doc-row', { hasText: 'CMDB 学习路线' }).click();
+  await expect(page.locator('.rm-track .rm-step')).toHaveCount(2);
+  await expect(page.locator('.rm-leaf').first()).toBeVisible();
+  await expect(page.locator('.step-notes a', { hasText: '边界' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('文档页：笔记正文和标题', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/doc/learning/notes/cmdb-boundary.md');
+  await expect(page.locator('#pagehead h1')).toHaveText('CMDB 与监控的边界');
+  await expect(page.locator('article.md h2', { hasText: '一句话' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('主题切换、搜索面板和快捷键', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.locator('.side-btn', { hasText: '深色' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await page.keyboard.press('Control+k');
+  const input = page.locator('.palette-box input');
+  await expect(input).toBeVisible();
+  await input.fill('CMDB');
+  await expect(page.locator('.palette-box .pl-item').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.palette-box')).toHaveCount(0);
+
+  await page.keyboard.press('g');
+  await page.keyboard.press('d');
+  await expect(page).toHaveURL(/#\/days$/);
+  expect(errors).toEqual([]);
+});

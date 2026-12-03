@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,8 +49,10 @@ export interface ViewerOptions {
   root?: string;
   port?: number;
   host?: string;
-  /** 静态文件目录，第 3 期默认 web/public，第 4 期换成 web/dist */
+  /** 静态文件目录，默认 web/dist */
   publicDir?: string;
+  /** 启动前自动 vite build（默认开，dist 比源码新时跳过） */
+  build?: boolean;
   watch?: boolean;
 }
 
@@ -82,11 +86,47 @@ function watchRepo(store: Store, events: EventHub) {
   };
 }
 
+/** 源码比 dist 新就重新构建，避免改了前端忘了 build */
+function ensureBuild(): void {
+  const dist = path.join(WEB_DIR, 'dist');
+  const marker = path.join(dist, 'index.html');
+  if (existsSync(marker) && newestSource(WEB_DIR) <= statSync(marker).mtimeMs) return;
+  const vite = path.join(WEB_DIR, 'node_modules', '.bin', 'vite');
+  if (!existsSync(vite)) {
+    process.stderr.write(
+      `缺少前端构建产物，且没装 vite：请在 ${WEB_DIR} 跑 npm install && npm run build\n`,
+    );
+    return;
+  }
+  process.stdout.write('前端源码有更新，正在构建…\n');
+  const out = spawnSync(vite, ['build', '--logLevel', 'warn'], { cwd: WEB_DIR, stdio: 'inherit' });
+  if (out.status !== 0) process.stderr.write('前端构建失败，继续用旧产物\n');
+}
+
+/** app/、index.html、vite.config.ts 里最新的修改时间 */
+function newestSource(dir: string): number {
+  let newest = 0;
+  const walk = (abs: string) => {
+    for (const entry of readdirSync(abs, { withFileTypes: true })) {
+      const p = path.join(abs, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else newest = Math.max(newest, statSync(p).mtimeMs);
+    }
+  };
+  walk(path.join(dir, 'app'));
+  for (const file of ['index.html', 'vite.config.ts']) {
+    const p = path.join(dir, file);
+    if (existsSync(p)) newest = Math.max(newest, statSync(p).mtimeMs);
+  }
+  return newest;
+}
+
 export async function startViewer(options: ViewerOptions = {}): Promise<Viewer> {
   const root = path.resolve(options.root ?? resolveRoot());
   const host = options.host ?? '127.0.0.1';
   const port = options.port ?? Number(process.env.PORT || 8777);
-  const publicDir = options.publicDir ?? path.join(WEB_DIR, 'public');
+  const publicDir = options.publicDir ?? path.join(WEB_DIR, 'dist');
+  if (options.build !== false && publicDir === path.join(WEB_DIR, 'dist')) ensureBuild();
 
   const store = await Store.open(new Repo(root));
   const events = new EventHub();

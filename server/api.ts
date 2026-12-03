@@ -118,6 +118,9 @@ async function docPayload(
       meta: 'frontmatter' in doc ? doc.frontmatter : {},
       data: doc,
       html: store.html.get(doc.path) ?? '',
+      summaryHtml: store.summaryHtml.get(doc.path) ?? [],
+      sections: store.sections.get(doc.path) ?? [],
+      lead: store.lead.get(doc.path) ?? '',
       links: doc.links,
       backlinks: store.backlinksOf(doc.path),
       foreign: false,
@@ -152,23 +155,6 @@ export async function handle(
   }
   if (p === '/api/problems') return json(res, 200, { problems: await store.problems() });
   if (p === '/api/events') return opts.events.subscribe(res);
-
-  // ---- 旧前端兼容（第 4 期删掉）----
-  if (p === '/api/tree') return json(res, 200, store.legacyTree());
-  if (p === '/api/rev') return json(res, 200, { rev: store.rev });
-  if (p === '/api/file') {
-    const requested = url.searchParams.get('path') ?? '';
-    if (!requested.endsWith('.md') || !store.repo.resolveInside(requested)) {
-      return json(res, 403, { error: '路径越界' });
-    }
-    const safe = await store.repo.safePath(requested);
-    if (!safe) return json(res, 404, { error: '文件不存在' });
-    return json(res, 200, {
-      path: requested,
-      markdown: await store.repo.read(requested),
-      mtime: await store.repo.mtime(requested),
-    });
-  }
 
   if (p.startsWith('/api/')) return json(res, 404, { error: 'unknown api' });
   if (p.startsWith('/attachments/')) {
