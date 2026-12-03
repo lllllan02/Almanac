@@ -72,6 +72,20 @@ test('某一天：整理与流水两个页签', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('某一天：前后一天的方向和快捷键一致', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/day/2026-12-02');
+  // ← 和 [ 都是更早一天
+  await expect(page.locator('.daynav a')).toHaveText('← 12月1日');
+  await page.keyboard.press('[');
+  await expect(page.locator('h1')).toContainText('2026-12-01');
+  // → 和 ] 都是更晚一天
+  await expect(page.locator('.daynav a')).toHaveText('12月2日 →');
+  await page.keyboard.press(']');
+  await expect(page.locator('h1')).toContainText('2026-12-02');
+  expect(errors).toEqual([]);
+});
+
 test('任务：列表与详情页签', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/tasks');

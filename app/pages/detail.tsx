@@ -147,8 +147,9 @@ export function DayPage({ date }: { date: string }) {
             </button>
           </div>
           <div class="daynav">
-            {newer ? <a href={dayHref(newer.date)}>← {fmtDate(newer.date)}</a> : null}
-            {older ? <a href={dayHref(older.date)}>{fmtDate(older.date)} →</a> : null}
+            {/* 方向和快捷键一致：左边 / [ 是更早一天，右边 / ] 是更晚一天 */}
+            {older ? <a href={dayHref(older.date)}>← {fmtDate(older.date)}</a> : null}
+            {newer ? <a href={dayHref(newer.date)}>{fmtDate(newer.date)} →</a> : null}
           </div>
         </div>
         {effectiveTab === 'summary' ? (
