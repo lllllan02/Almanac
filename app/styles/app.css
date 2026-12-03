@@ -3076,17 +3076,9 @@ a.hm-cell:not(.future):hover,
   cursor: default;
 }
 
-/* ---------- 本页目录（宽屏右侧） ---------- */
+/* ---------- 本页目录（宽屏正文右侧） ---------- */
 #toc {
   display: none;
-  width: 208px;
-  flex: 0 0 208px;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  padding: 84px 10px 28px 12px;
-  overflow-y: auto;
-  font-size: 12px;
 }
 #toc[hidden] {
   display: none;
@@ -3129,6 +3121,20 @@ a.hm-cell:not(.future):hover,
 @media (min-width: 1420px) {
   #toc:not([hidden]) {
     display: block;
+    position: sticky;
+    top: calc(var(--topbar-h) + 34px);
+    max-height: calc(100vh - var(--topbar-h) - 68px);
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  body.has-toc .page-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 200px;
+    gap: 48px;
+    align-items: start;
+  }
+  body.has-toc #content {
+    min-width: 0;
   }
 }
 
@@ -4565,19 +4571,7 @@ a.stat:hover {
   border-color: var(--line-strong);
 }
 
-/* ---- 宽屏目录：浮动到内容右侧 ---- */
-@media (min-width: 1720px) {
-  #toc:not([hidden]) {
-    display: block;
-    position: fixed;
-    right: 22px;
-    top: calc(var(--topbar-h) + 34px);
-    width: 184px;
-    height: auto;
-    max-height: calc(100vh - 120px);
-    padding: 4px 0;
-  }
-}
+/* ---- 宽屏目录：与正文同栏，见上方 #toc ---- */
 
 /* ---- 响应式 ---- */
 @media (max-width: 1180px) {

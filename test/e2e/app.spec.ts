@@ -110,6 +110,23 @@ test('文档页：笔记正文和标题', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('文档页：宽屏目录在正文右侧，窄屏收起', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#/doc/issues%2F2026-11-24-demo.md');
+  const toc = page.locator('#toc');
+  await expect(toc).toBeVisible();
+  await expect(toc.locator('a')).toHaveCount(4);
+  const content = await page.locator('#content').boundingBox();
+  const box = await toc.boundingBox();
+  expect(box!.x).toBeGreaterThan(content!.x + content!.width - 1);
+  expect(box!.y).toBeLessThan(content!.y + 200);
+
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await expect(toc).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('搜索面板和快捷键', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');

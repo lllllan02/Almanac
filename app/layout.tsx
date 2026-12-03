@@ -460,8 +460,7 @@ export function Toc() {
       }
       toc.hidden = false;
       document.body.classList.add('has-toc');
-      const title = document.createElement('div');
-      title.className = 'toc-title';
+      const title = document.createElement('h2');
       title.textContent = '本页目录';
       toc.append(title);
       for (const h of heads) {
@@ -470,6 +469,7 @@ export function Toc() {
         a.href = `#${h.id}`;
         a.className = `toc-link${h.tagName === 'H3' ? ' l3' : ''}`;
         a.textContent = h.textContent ?? '';
+        a.title = h.textContent ?? '';
         a.addEventListener('click', (e) => {
           e.preventDefault();
           h.scrollIntoView({ block: 'start' });
@@ -653,12 +653,14 @@ export function Layout({ children }: { children: ComponentChildren }) {
                 </label>
               </div>
             ) : null}
-            <section id="content" tabindex={-1}>
-              {children}
-            </section>
+            <div class="page-body">
+              <section id="content" tabindex={-1}>
+                {children}
+              </section>
+              <Toc />
+            </div>
           </div>
         </main>
-        <Toc />
       </div>
       <ToTop />
       <Palette />
