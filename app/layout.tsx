@@ -23,8 +23,8 @@ const helpOpen = signal(false);
 
 type NavItem = { key: string; href: string; label: string; icon: string };
 
+// 首页（概览）不放进导航栏：点 logo 即可回到概览。
 const NAV: NavItem[] = [
-  { key: 'overview', href: '#/', label: '概览', icon: 'overview' },
   { key: 'days', href: '#/days', label: '日志', icon: 'days' },
   { key: 'tasks', href: '#/tasks', label: '任务', icon: 'tasks' },
   { key: 'issues', href: '#/issues', label: '问题', icon: 'issues' },
@@ -252,6 +252,7 @@ function PaletteBox() {
   }, []);
 
   const pages = [
+    { path: '#/', title: '概览' },
     ...NAV.flatMap((n) => ('sep' in n ? [] : [{ path: n.href, title: n.label }])),
     ...(index.value?.days ?? []).map((d) => ({
       path: dayHref(d.date),

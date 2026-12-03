@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { intensityRangeLabel, intensityScale } from '../intensity.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { dayHref, docHref } from '../router.ts';
 import { days, index } from '../store.ts';
@@ -49,6 +50,13 @@ export function DaysPage() {
   const [month, setMonth] = useState(firstMonth);
   const counts = new Map(days.value.map((d) => [d.date, d.flat.length]));
   const rows = calendarRows(month, counts);
+  // 等级按这个月实际出现的条数分布切档，不写死阈值
+  const scale = intensityScale(
+    rows
+      .flat()
+      .filter((c) => !c.pad)
+      .map((c) => c.count),
+  );
   const monthDays = days.value.filter((d) => d.date.startsWith(month));
   const reports = index.value?.reports ?? [];
   const monthReport = reports.find((r) => r.level === 'monthly' && r.period === month);
@@ -84,14 +92,19 @@ export function DaysPage() {
             ›
           </button>
         </div>
-        <div class="cal-legend">
+        <div class="cal-legend" title="颜色按本月条数分布自动分级">
           <span>少</span>
-          {[0, 1, 2, 3, 4].map((n) => (
-            <i key={n} class={`cal-sw lv-${n}`} />
+          <i class="cal-sw lv-0" title="没有记录" />
+          {scale.steps.map((step) => (
+            <i
+              key={step.level}
+              class={`cal-sw lv-${step.tone}`}
+              title={intensityRangeLabel(step)}
+            />
           ))}
           <span>多</span>
         </div>
-        <span class="days-note">点一天看当天的整理和流水，底色深浅表示条数</span>
+        <span class="days-note">点一天看当天的整理和流水，底色深浅表示条数（按本月分布分级）</span>
       </div>
 
       <section class="cal-month">
@@ -128,18 +141,9 @@ export function DaysPage() {
                   if (cell.pad)
                     return <span key={`pad-${i}-${j}`} class="cal-cell pad" aria-hidden="true" />;
                   const domains: Record<string, number> = byDomain.get(cell.date) ?? {};
-                  const level =
-                    cell.count === 0
-                      ? 0
-                      : cell.count < 2
-                        ? 1
-                        : cell.count < 4
-                          ? 2
-                          : cell.count < 7
-                            ? 3
-                            : 4;
+                  const tone = scale.tone(cell.count);
                   const future = cell.date > todayKey();
-                  const cls = `cal-cell${cell.count ? ` has lv-${level}` : ' none'}${cell.today ? ' is-today' : ''}${future ? ' future' : ''}`;
+                  const cls = `cal-cell${cell.count ? ` has lv-${tone}` : ' none'}${cell.today ? ' is-today' : ''}${future ? ' future' : ''}`;
                   if (!cell.count) {
                     return (
                       <span

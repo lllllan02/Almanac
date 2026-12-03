@@ -13,7 +13,7 @@ function watchErrors(page: import('@playwright/test').Page): string[] {
 test('概览：导航、统计和卡片', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
-  await expect(page.locator('#nav .nav-item')).toHaveCount(5);
+  await expect(page.locator('#nav .nav-item')).toHaveCount(4);
   await expect(page.locator('.stats .stat')).toHaveCount(4);
   await expect(page.locator('#pagehead h1')).toHaveText(/夜深了|早上好|中午好|下午好|晚上好/);
   await expect(page.locator('.card.tasks-board')).toBeVisible();

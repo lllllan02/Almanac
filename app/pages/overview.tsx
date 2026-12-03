@@ -1,5 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import type { TaskSummary } from '../api.ts';
+import { intensityRangeLabel, intensityScale } from '../intensity.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { dayHref, docHref, roadmapHref, taskHref } from '../router.ts';
 import { days, index, problems } from '../store.ts';
@@ -473,7 +474,8 @@ function Heatmap({ days: list }: { days: typeof days.value }) {
       }
     }
   }
-  const level = (n: number) => (n === 0 ? 0 : n < 2 ? 1 : n < 4 ? 2 : n < 7 ? 3 : 4);
+  // 等级按这 26 周实际出现的条数分布切档，不写死阈值
+  const scale = intensityScale(cells.filter((c) => !c.future).map((c) => c.count));
   return (
     <div class="heatmap">
       <div class="hm-months">
@@ -499,7 +501,7 @@ function Heatmap({ days: list }: { days: typeof days.value }) {
             ) : cell.count ? (
               <a
                 key={cell.date}
-                class={`hm-cell lv-${level(cell.count)}${cell.date === today ? ' is-today' : ''}`}
+                class={`hm-cell lv-${scale.tone(cell.count)}${cell.date === today ? ' is-today' : ''}`}
                 href={dayHref(cell.date)}
                 title={`${cell.date} · ${cell.count} 条`}
               >
@@ -513,10 +515,11 @@ function Heatmap({ days: list }: { days: typeof days.value }) {
           )}
         </div>
       </div>
-      <div class="hm-legend">
+      <div class="hm-legend" title="颜色按近 26 周的条数分布自动分级">
         <span>少</span>
-        {[0, 1, 2, 3, 4].map((n) => (
-          <i key={n} class={`hm-cell lv-${n}`} />
+        <i class="hm-cell lv-0" title="没有记录" />
+        {scale.steps.map((step) => (
+          <i key={step.level} class={`hm-cell lv-${step.tone}`} title={intensityRangeLabel(step)} />
         ))}
         <span>多</span>
       </div>
