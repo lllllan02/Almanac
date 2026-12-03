@@ -5,6 +5,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parseConfig } from '../core/config.ts';
 import { lintDocs } from '../core/lint/index.ts';
+import { parseDoc } from '../core/parse/doc.ts';
 import { loadRepo } from '../core/scan.ts';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures/repo');
@@ -39,6 +40,59 @@ test('lint：勾选叶子缺完成日期', () => {
 test('lint：总结缺 period、文档有一级标题', () => {
   assert.ok(problems.some((p) => p.rule === 'meta-required' && p.file.includes('2026-W48')));
   assert.ok(problems.some((p) => p.rule === 'doc-h1' && p.file.includes('old-style')));
+});
+
+test('lint：代码块里的 # 注释不算一级标题', async () => {
+  const text = [
+    '---',
+    'title: 代码块',
+    'type: note',
+    'created: 2026-12-01 00:00:00',
+    'updated: 2026-12-01 00:00:00',
+    '---',
+    '',
+    '正文。',
+    '',
+    '```bash',
+    '# 这是注释，不是标题',
+    '```',
+    '',
+  ].join('\n');
+  const doc = parseDoc(text, 'learning/notes/code-fence.md', config);
+  const got = await lintDocs({
+    root: ROOT,
+    config,
+    docs: [doc],
+    now: new Date('2026-12-03T12:00:00'),
+  });
+  assert.ok(!got.some((p) => p.rule === 'doc-h1'));
+});
+
+test('lint：只有根条目标题受 120 字限制，子要点不限', async () => {
+  const long = '很'.repeat(130);
+  const text = [
+    '---',
+    'title: 2026-12-01 周二',
+    'type: daily',
+    'created: 2026-12-01 00:00:00',
+    'updated: 2026-12-01 00:00:00',
+    '---',
+    '',
+    '## 流水',
+    `- 10:00 #work #done ${long}`,
+    `    - ${long}`,
+    '',
+  ].join('\n');
+  const doc = parseDoc(text, 'daily/2026/2026-12-01.md', config);
+  const got = await lintDocs({
+    root: ROOT,
+    config,
+    docs: [doc],
+    now: new Date('2026-12-03T12:00:00'),
+  });
+  const hits = got.filter((p) => p.rule === 'entry-long');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].line, 9);
 });
 
 test('lint：附件索引里的文件名链接按附件算', () => {

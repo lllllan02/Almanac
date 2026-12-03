@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fillExists } from '../links.ts';
+import { parseMarkdown } from '../markdown/mdast.ts';
 import type { Config, Day, ParsedDoc, Problem, Roadmap, Task } from '../model.ts';
 
 export interface LintInput {
@@ -45,6 +46,11 @@ function requiredFields(doc: ParsedDoc): string[] {
     default:
       return [];
   }
+}
+
+/** 正文顶层有没有一级标题；代码块里的 `# 注释` 不算 */
+function hasTopHeading(body: string): boolean {
+  return parseMarkdown(body).children.some((node) => node.type === 'heading' && node.depth === 1);
 }
 
 function statusKey(kind: string): string {
@@ -133,7 +139,7 @@ export async function lintDocs(input: LintInput): Promise<Problem[]> {
       );
     }
     const hasTitleMeta = String(meta.title ?? '').trim() !== '';
-    if (doc.kind !== 'day' && hasTitleMeta && /^\s*#\s+/m.test(doc.body)) {
+    if (doc.kind !== 'day' && hasTitleMeta && hasTopHeading(doc.body)) {
       add(doc.path, 1, 'doc-h1', LEVEL.error, '正文开头有一级标题，和 title 重复');
     }
 
@@ -247,7 +253,7 @@ function lintDay(day: Day, config: Config, now: Date, add: Add): void {
           `标签 #${tag} 不在 log.config.yaml 词表里`,
         );
     }
-    if (entry.title.length > 120) {
+    if (entry.indent === 0 && entry.title.length > 120) {
       add(
         day.path,
         entry.line,
