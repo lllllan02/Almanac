@@ -2,15 +2,8 @@ import { useEffect } from 'preact/hooks';
 import { installCopyHandler, Layout } from './layout.tsx';
 import { DaysPage } from './pages/days.tsx';
 import { DayPage, DocPage, RoadmapPage, TaskPage } from './pages/detail.tsx';
-import {
-  IssuesPage,
-  LearningPage,
-  ProblemsPage,
-  ReportsPage,
-  TaskListPage,
-} from './pages/lists.tsx';
+import { IssuesPage, LearningPage, ProblemsPage, TaskListPage } from './pages/lists.tsx';
 import { OverviewPage } from './pages/overview.tsx';
-import { TimelinePage } from './pages/timeline.tsx';
 import { parseRoute, route } from './router.ts';
 import { error, index, loadAll, loading, subscribe } from './store.ts';
 
@@ -19,8 +12,6 @@ function view() {
   switch (r.name) {
     case 'overview':
       return <OverviewPage />;
-    case 'timeline':
-      return <TimelinePage />;
     case 'days':
       return <DaysPage />;
     case 'day':
@@ -33,8 +24,6 @@ function view() {
       return <IssuesPage />;
     case 'learning':
       return <LearningPage />;
-    case 'reports':
-      return <ReportsPage />;
     case 'problems':
       return <ProblemsPage />;
     case 'roadmap':

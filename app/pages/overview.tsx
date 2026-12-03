@@ -99,7 +99,7 @@ export function OverviewPage() {
   return (
     <div class="dash">
       <div class="stats">
-        <a class="stat" href="#/timeline">
+        <a class="stat" href="#/days">
           <span class="stat-k">记录</span>
           <span class="stat-v">
             {list.length}
@@ -133,7 +133,7 @@ export function OverviewPage() {
         <div class="dash-warn">
           {untagged} 条流水缺少归属标签，写汇报时不会算进去：补上 #work / #study / #meta / #personal
           之一。
-          <a href="#/timeline">去时间线</a>
+          <a href="#/days">去日志</a>
         </div>
       ) : null}
 
@@ -145,304 +145,305 @@ export function OverviewPage() {
         </div>
       ) : null}
 
-      <section class="card tasks-board">
-        <div class="card-head">
-          <h2>
-            当前任务
-            <span class="card-sub">
-              {openTasks.length
-                ? `子任务 ${openTasks.reduce((n, t) => n + t.progress.done, 0)}/${openTasks.reduce((n, t) => n + t.progress.total, 0)}`
-                : ''}
-              {(idx?.tasks ?? []).some((t) => t.status === '搁置')
-                ? ` · 搁置 ${(idx?.tasks ?? []).filter((t) => t.status === '搁置').length}`
-                : ''}
-              {(idx?.tasks ?? []).some((t) => t.status === '已完成')
-                ? ` · 已完成 ${(idx?.tasks ?? []).filter((t) => t.status === '已完成').length}`
-                : ''}
-            </span>
-          </h2>
-          <a href="#/tasks">全部任务 →</a>
-        </div>
-        {openTasks.length ? (
-          <div class="tb-list">
-            {openTasks.map((task) => (
-              <a class="tb-row" href={taskHref(task.path)} key={task.path}>
-                <span class="tb-head">
-                  <span class={`status-pill ${task.status === '进行中' ? 's-open' : 's-new'}`}>
-                    {task.status}
-                  </span>
-                  {task.id ? (
-                    // biome-ignore lint/a11y/useSemanticElements: 编号在链接卡片里，不能再放 button
-                    <span class="copy-chip task-id" data-copy={task.id} role="button" tabIndex={0}>
-                      {task.id}
-                      <span class="copy-ico" aria-hidden="true" />
-                    </span>
-                  ) : null}
-                  <span class="tb-title">{task.title}</span>
-                  {task.project ? <span class="task-project">{task.project}</span> : null}
-                  <span class="meter-num">
-                    子任务{' '}
-                    {task.progress.total
-                      ? `${task.progress.done}/${task.progress.total} · ${pct(task.progress.done, task.progress.total)}%`
-                      : '未拆分'}
-                  </span>
-                  {task.due ? (
-                    <span class={`due-badge${task.due < today ? ' overdue' : ''}`}>
-                      {task.due} · {dueText(task.due)}
-                    </span>
-                  ) : null}
-                </span>
-                <TaskAxis task={task} today={today} />
-              </a>
-            ))}
-          </div>
-        ) : (
-          <div class="empty">
-            {idx?.tasks.length
-              ? '没有进行中的任务'
-              : '还没有任务。跟 Claude 说「新建任务：xxx，拆成 a、b、c」就行'}
-          </div>
-        )}
-      </section>
-
-      <div class="dash-pair">
-        <section class="card">
-          <div class="card-head">
-            <h2>待做</h2>
-            <span class="card-sub">
-              {todoTotal ? `${todoTotal} 项 · ${todoGroups.length} 个任务` : ''}
-            </span>
-          </div>
-          {todoGroups.length ? (
-            todoGroups.map((group) => (
-              <div class="todo-group" key={group.task.path}>
-                <a class="todo-group-head" href={taskHref(group.task.path)}>
-                  {group.task.id ? (
-                    // biome-ignore lint/a11y/useSemanticElements: 编号在链接卡片里，不能再放 button
-                    <span
-                      class="copy-chip task-id"
-                      data-copy={group.task.id}
-                      role="button"
-                      tabIndex={0}
-                    >
-                      {group.task.id}
-                      <span class="copy-ico" aria-hidden="true" />
-                    </span>
-                  ) : null}
-                  <span class="todo-group-title">{group.task.title}</span>
-                  <b>{group.items.length}</b>
-                </a>
-                <ul class="todo-list">
-                  {group.items.slice(0, 3).map((item, i) => (
-                    <li key={`${group.task.path}-${i}`}>
-                      <a href={taskHref(group.task.path)}>
-                        <span class="todo-box" />
-                        <span class="todo-text">
-                          {item.parent ? (
-                            <span class="todo-parent">{stripTags(item.parent)} ›</span>
-                          ) : null}{' '}
-                          {stripTags(item.text)}
-                        </span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-                {group.items.length > 3 ? (
-                  <div class="todo-more">
-                    还有 {group.items.length - 3} 项，见
-                    <a href={taskHref(group.task.path)}>任务</a>
-                  </div>
-                ) : null}
-              </div>
-            ))
-          ) : (
-            <div class="empty">任务里没有待做的子任务</div>
-          )}
-        </section>
-
-        <section class="card">
-          <div class="card-head">
-            <h2>最近记录</h2>
-            <a href="#/timeline">时间线 →</a>
-          </div>
-          {recentGroups.length ? (
-            recentGroups.map(({ day, items }) => (
-              <div class="recent-group" key={day.date}>
-                <div class="recent-day">
-                  <a href={dayHref(day.date)}>
-                    {shortDate(day.date)} {day.weekday}
-                  </a>
-                  <span>共 {day.flat.length} 条</span>
-                </div>
-                <ul class="recent">
-                  {items.map((entry) => (
-                    <li key={entry.line}>
-                      <span class={`time${entry.time ? '' : ' empty'}`}>{entry.time}</span>
-                      <span
-                        class={`dom-dot dom-${entry.domain}`}
-                        title={domainLabel(entry.domain)}
-                      />
-                      <span
-                        class="recent-text"
-                        dangerouslySetInnerHTML={{ __html: inlineHtml(entry.title) }}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))
-          ) : (
-            <div class="empty">还没有记录</div>
-          )}
-        </section>
-      </div>
-
-      <div class="dash-pair">
-        <section class="card">
-          <div class="card-head">
-            <h2>学习</h2>
-            <a href={docHref('learning/plan.md')}>学习计划 →</a>
-          </div>
-          {currentWeekly ? (
-            <div class="learn-block">
-              <div class="learn-k">
-                本周计划
-                {currentWeekly.status ? (
-                  <span
-                    class={`status-pill ${currentWeekly.status === '进行中' ? 's-open' : 's-done'}`}
-                  >
-                    {currentWeekly.status}
-                  </span>
-                ) : null}
-              </div>
-              <a class="learn-row" href={docHref(currentWeekly.path)}>
-                <span class="learn-line">
-                  <span class="learn-title">{currentWeekly.title}</span>
-                  <span class="meter-num">
-                    {currentWeekly.progress
-                      ? `${currentWeekly.progress.done}/${currentWeekly.progress.total}`
-                      : ''}
-                  </span>
-                </span>
-                <span class="meter">
-                  <i
-                    style={{
-                      width: `${currentWeekly.progress ? pct(currentWeekly.progress.done, currentWeekly.progress.total) : 0}%`,
-                    }}
-                  />
-                </span>
-              </a>
+      <div class="ov-grid">
+        <div class="ov-main">
+          <section class="card recent-board">
+            <div class="card-head">
+              <h2>最近记录</h2>
+              <a href="#/days">全部日志 →</a>
             </div>
-          ) : null}
-          {idx?.learning.roadmaps.length ? (
-            <div class="learn-block">
-              <div class="learn-k">学习路线</div>
-              {idx.learning.roadmaps.map((r) => (
-                <a class="learn-row" href={roadmapHref(r.path)} key={r.path}>
+            {recentGroups.length ? (
+              recentGroups.map(({ day, items }) => (
+                <div class="recent-group" key={day.date}>
+                  <div class="recent-day">
+                    <a href={dayHref(day.date)}>
+                      {shortDate(day.date)} {day.weekday}
+                    </a>
+                    <span>共 {day.flat.length} 条</span>
+                  </div>
+                  <ul class="recent">
+                    {items.map((entry) => (
+                      <li key={entry.line}>
+                        <span class={`time${entry.time ? '' : ' empty'}`}>{entry.time}</span>
+                        <span
+                          class={`dom-dot dom-${entry.domain}`}
+                          title={domainLabel(entry.domain)}
+                        />
+                        <span
+                          class="recent-text"
+                          dangerouslySetInnerHTML={{ __html: inlineHtml(entry.title) }}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            ) : (
+              <div class="empty">还没有记录</div>
+            )}
+          </section>
+
+          <section class="card heat-card">
+            <div class="card-head">
+              <h2>记录情况</h2>
+              <span class="card-sub">近 26 周</span>
+            </div>
+            <div class="heat-wrap">
+              <div>
+                <Heatmap days={list} />
+              </div>
+              {domainTotal ? (
+                <div class="heat-side">
+                  <div class="learn-k">归属分布 · 共 {domainTotal} 条</div>
+                  <div class="split">
+                    {domains.map(([key, n]) => (
+                      <i
+                        key={key}
+                        class={`seg dom-${key}`}
+                        style={{ flex: n }}
+                        title={`${domainLabel(key)} ${n} 条`}
+                      />
+                    ))}
+                  </div>
+                  <div class="split-legend">
+                    {domains.map(([key, n]) => (
+                      <span class="lg" key={key}>
+                        <i class={`sw dom-${key}`} />
+                        {domainLabel(key)}
+                        <b>{n}</b>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </section>
+        </div>
+
+        <aside class="ov-side">
+          <section class="card tasks-board">
+            <div class="card-head">
+              <h2>
+                当前任务
+                <span class="card-sub">
+                  {(idx?.tasks ?? []).some((t) => t.status === '搁置')
+                    ? `搁置 ${(idx?.tasks ?? []).filter((t) => t.status === '搁置').length}`
+                    : ''}
+                </span>
+              </h2>
+              <a href="#/tasks">全部 →</a>
+            </div>
+            {openTasks.length ? (
+              <div class="tb-list">
+                {openTasks.map((task) => (
+                  <a class="tb-row" href={taskHref(task.path)} key={task.path}>
+                    <span class="tb-head">
+                      <span class={`status-pill ${task.status === '进行中' ? 's-open' : 's-new'}`}>
+                        {task.status}
+                      </span>
+                      {task.id ? (
+                        // biome-ignore lint/a11y/useSemanticElements: 编号在链接卡片里，不能再放 button
+                        <span
+                          class="copy-chip task-id"
+                          data-copy={task.id}
+                          role="button"
+                          tabIndex={0}
+                        >
+                          {task.id}
+                          <span class="copy-ico" aria-hidden="true" />
+                        </span>
+                      ) : null}
+                      <span class="tb-title">{task.title}</span>
+                    </span>
+                    <span class="tb-meta">
+                      {task.project ? <span class="task-project">{task.project}</span> : null}
+                      <span class="meter-num">
+                        {task.progress.total
+                          ? `${task.progress.done}/${task.progress.total} · ${pct(task.progress.done, task.progress.total)}%`
+                          : '未拆分'}
+                      </span>
+                      {task.due ? (
+                        <span class={`due-badge${task.due < today ? ' overdue' : ''}`}>
+                          {dueText(task.due)}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span class="meter">
+                      <i
+                        style={{
+                          width: `${task.progress.total ? pct(task.progress.done, task.progress.total) : 0}%`,
+                        }}
+                      />
+                    </span>
+                    <TaskAxis task={task} today={today} />
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <div class="empty">
+                {idx?.tasks.length
+                  ? '没有进行中的任务'
+                  : '还没有任务。跟 Claude 说「新建任务：xxx，拆成 a、b、c」就行'}
+              </div>
+            )}
+          </section>
+
+          <section class="card ov-todo">
+            <div class="card-head">
+              <h2>待做</h2>
+              <span class="card-sub">{todoTotal ? `${todoTotal} 项` : ''}</span>
+            </div>
+            {todoGroups.length ? (
+              todoGroups.map((group) => (
+                <div class="todo-group" key={group.task.path}>
+                  <a class="todo-group-head" href={taskHref(group.task.path)}>
+                    {group.task.id ? (
+                      // biome-ignore lint/a11y/useSemanticElements: 编号在链接卡片里，不能再放 button
+                      <span
+                        class="copy-chip task-id"
+                        data-copy={group.task.id}
+                        role="button"
+                        tabIndex={0}
+                      >
+                        {group.task.id}
+                        <span class="copy-ico" aria-hidden="true" />
+                      </span>
+                    ) : null}
+                    <span class="todo-group-title">{group.task.title}</span>
+                    <b>{group.items.length}</b>
+                  </a>
+                  <ul class="todo-list">
+                    {group.items.slice(0, 2).map((item, i) => (
+                      <li key={`${group.task.path}-${i}`}>
+                        <a href={taskHref(group.task.path)}>
+                          <span class="todo-box" />
+                          <span class="todo-text">
+                            {item.parent ? (
+                              <span class="todo-parent">{stripTags(item.parent)} ›</span>
+                            ) : null}{' '}
+                            {stripTags(item.text)}
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                  {group.items.length > 2 ? (
+                    <div class="todo-more">
+                      还有 {group.items.length - 2} 项，见
+                      <a href={taskHref(group.task.path)}>任务</a>
+                    </div>
+                  ) : null}
+                </div>
+              ))
+            ) : (
+              <div class="empty">任务里没有待做的子任务</div>
+            )}
+          </section>
+
+          <section class="card ov-learn">
+            <div class="card-head">
+              <h2>学习</h2>
+              <a href={docHref('learning/plan.md')}>计划 →</a>
+            </div>
+            {currentWeekly ? (
+              <div class="learn-block">
+                <div class="learn-k">
+                  本周计划
+                  {currentWeekly.status ? (
+                    <span
+                      class={`status-pill ${currentWeekly.status === '进行中' ? 's-open' : 's-done'}`}
+                    >
+                      {currentWeekly.status}
+                    </span>
+                  ) : null}
+                </div>
+                <a class="learn-row" href={docHref(currentWeekly.path)}>
                   <span class="learn-line">
-                    <span class="learn-title">{r.title}</span>
+                    <span class="learn-title">{currentWeekly.title}</span>
                     <span class="meter-num">
-                      {r.progress
-                        ? `${r.progress.stepsDone ?? 0}/${r.progress.stepsTotal ?? 0} 步`
+                      {currentWeekly.progress
+                        ? `${currentWeekly.progress.done}/${currentWeekly.progress.total}`
                         : ''}
                     </span>
                   </span>
-                  <span
-                    class="meter segs"
-                    role="img"
-                    aria-label={`${r.progress?.stepsDone ?? 0}/${r.progress?.stepsTotal ?? 0} 步`}
-                  >
-                    {r.progress?.steps?.map((step, i) => (
-                      <i key={`${r.path}-${i}`} class={`seg ${step.state}`}>
-                        <b
-                          style={{
-                            width: `${step.state === 'done' ? 100 : step.total ? Math.round((step.done / step.total) * 100) : 0}%`,
-                          }}
-                        />
-                      </i>
-                    ))}
+                  <span class="meter">
+                    <i
+                      style={{
+                        width: `${currentWeekly.progress ? pct(currentWeekly.progress.done, currentWeekly.progress.total) : 0}%`,
+                      }}
+                    />
                   </span>
                 </a>
-              ))}
-            </div>
-          ) : currentWeekly ? null : (
-            <div class="empty">还没有学习计划</div>
-          )}
-          {idx?.learning.notes.length ? (
-            <div class="learn-foot">
-              笔记 {idx.learning.notes.length} 篇 · 最新{' '}
-              <a href={docHref(idx.learning.notes[0].path)}>{idx.learning.notes[0].title}</a>
-            </div>
-          ) : null}
-        </section>
+              </div>
+            ) : null}
+            {idx?.learning.roadmaps.length ? (
+              <div class="learn-block">
+                <div class="learn-k">学习路线</div>
+                {idx.learning.roadmaps.map((r) => (
+                  <a class="learn-row" href={roadmapHref(r.path)} key={r.path}>
+                    <span class="learn-line">
+                      <span class="learn-title">{r.title}</span>
+                      <span class="meter-num">
+                        {r.progress
+                          ? `${r.progress.stepsDone ?? 0}/${r.progress.stepsTotal ?? 0} 步`
+                          : ''}
+                      </span>
+                    </span>
+                    <span
+                      class="meter segs"
+                      role="img"
+                      aria-label={`${r.progress?.stepsDone ?? 0}/${r.progress?.stepsTotal ?? 0} 步`}
+                    >
+                      {r.progress?.steps?.map((step, i) => (
+                        <i key={`${r.path}-${i}`} class={`seg ${step.state}`}>
+                          <b
+                            style={{
+                              width: `${step.state === 'done' ? 100 : step.total ? Math.round((step.done / step.total) * 100) : 0}%`,
+                            }}
+                          />
+                        </i>
+                      ))}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            ) : currentWeekly ? null : (
+              <div class="empty">还没有学习计划</div>
+            )}
+            {idx?.learning.notes.length ? (
+              <div class="learn-foot">
+                笔记 {idx.learning.notes.length} 篇 · 最新{' '}
+                <a href={docHref(idx.learning.notes[0].path)}>{idx.learning.notes[0].title}</a>
+              </div>
+            ) : null}
+          </section>
 
-        <section class="card">
-          <div class="card-head">
-            <h2>问题</h2>
-            <span class="card-sub">
-              {idx?.issues.length
-                ? `${openIssues.length} 个进行中${
-                    idx.issues.length - openIssues.length
-                      ? ` · ${idx.issues.length - openIssues.length} 个已归档`
-                      : ''
-                  }`
-                : ''}
-            </span>
-          </div>
-          {idx?.issues.length ? (
-            [...idx.issues]
-              .sort((a, b) => (a.status === '进行中' ? 0 : 1) - (b.status === '进行中' ? 0 : 1))
-              .slice(0, 4)
-              .map((issue) => (
-                <a class="issue-row" href={docHref(issue.path)} key={issue.path}>
-                  <span class={`status-pill ${issue.status === '进行中' ? 's-open' : 's-done'}`}>
-                    {issue.status || '进行中'}
-                  </span>
-                  <span class="issue-title">{issue.title}</span>
-                  <span class="issue-date">{issue.date}</span>
-                </a>
-              ))
-          ) : (
-            <div class="empty">还没有单独记录的问题</div>
-          )}
-        </section>
+          <section class="card ov-issues">
+            <div class="card-head">
+              <h2>问题</h2>
+              <span class="card-sub">
+                {idx?.issues.length ? `${openIssues.length} 个进行中` : ''}
+              </span>
+            </div>
+            {idx?.issues.length ? (
+              [...idx.issues]
+                .sort((a, b) => (a.status === '进行中' ? 0 : 1) - (b.status === '进行中' ? 0 : 1))
+                .slice(0, 4)
+                .map((issue) => (
+                  <a class="issue-row" href={docHref(issue.path)} key={issue.path}>
+                    <span class={`status-pill ${issue.status === '进行中' ? 's-open' : 's-done'}`}>
+                      {issue.status || '进行中'}
+                    </span>
+                    <span class="issue-title">{issue.title}</span>
+                    <span class="issue-date">{issue.date}</span>
+                  </a>
+                ))
+            ) : (
+              <div class="empty">还没有单独记录的问题</div>
+            )}
+          </section>
+        </aside>
       </div>
-
-      <section class="card heat-card">
-        <div class="card-head">
-          <h2>记录情况</h2>
-          <span class="card-sub">近 26 周</span>
-        </div>
-        <div class="heat-wrap">
-          <div>
-            <Heatmap days={list} />
-          </div>
-          {domainTotal ? (
-            <div class="heat-side">
-              <div class="learn-k">归属分布 · 共 {domainTotal} 条</div>
-              <div class="split">
-                {domains.map(([key, n]) => (
-                  <i
-                    key={key}
-                    class={`seg dom-${key}`}
-                    style={{ flex: n }}
-                    title={`${domainLabel(key)} ${n} 条`}
-                  />
-                ))}
-              </div>
-              <div class="split-legend">
-                {domains.map(([key, n]) => (
-                  <span class="lg" key={key}>
-                    <i class={`sw dom-${key}`} />
-                    {domainLabel(key)}
-                    <b>{n}</b>
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </section>
     </div>
   );
 }

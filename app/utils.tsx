@@ -12,7 +12,6 @@ const PATHS: Record<string, JSX.Element> = {
       <rect x="3" y="16" width="7" height="5" rx="1" />
     </>
   ),
-  timeline: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
   days: (
     <>
       <rect x="3" y="4" width="18" height="18" rx="2" />
@@ -37,19 +36,11 @@ const PATHS: Record<string, JSX.Element> = {
       <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
     </>
   ),
-  reports: (
+  menu: (
     <>
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" />
+      <path d="M4 6h16M4 12h16M4 18h16" />
     </>
   ),
-  sun: (
-    <>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </>
-  ),
-  moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" />,
   refresh: (
     <>
       <path d="M21 12a9 9 0 0 0-15-6.7L3 8" />

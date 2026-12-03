@@ -18,43 +18,16 @@ import { esc, Icon, tagLabel } from './utils.tsx';
 
 export const pageHead = signal<ComponentChildren>(null);
 export const canFilter = signal(false);
-const menuOpen = signal(false);
 const paletteOpen = signal(false);
 const helpOpen = signal(false);
 
-type Theme = 'light' | 'dark';
-const theme = signal<Theme>(
-  (() => {
-    try {
-      return localStorage.getItem('log-theme') === 'dark' ? 'dark' : 'light';
-    } catch {
-      return 'light';
-    }
-  })(),
-);
-
-function toggleTheme(): void {
-  theme.value = theme.value === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = theme.value;
-  try {
-    localStorage.setItem('log-theme', theme.value);
-  } catch {
-    /* 隐私模式忽略 */
-  }
-}
-
-type NavItem = { key: string; href: string; label: string; icon: string } | { sep: string };
+type NavItem = { key: string; href: string; label: string; icon: string };
 
 const NAV: NavItem[] = [
   { key: 'overview', href: '#/', label: '概览', icon: 'overview' },
-  { sep: '记录' },
-  { key: 'timeline', href: '#/timeline', label: '时间线', icon: 'timeline' },
   { key: 'days', href: '#/days', label: '日志', icon: 'days' },
-  { key: 'reports', href: '#/reports', label: '总结', icon: 'reports' },
-  { sep: '事项' },
   { key: 'tasks', href: '#/tasks', label: '任务', icon: 'tasks' },
   { key: 'issues', href: '#/issues', label: '问题', icon: 'issues' },
-  { sep: '沉淀' },
   { key: 'learning', href: '#/learning', label: '学习', icon: 'learning' },
 ];
 
@@ -67,7 +40,7 @@ function navKey(): string {
     if (r.path.startsWith('tasks/')) return 'tasks';
     if (r.path.startsWith('issues/')) return 'issues';
     if (r.path.startsWith('learning/')) return 'learning';
-    if (r.path.startsWith('reports/')) return 'reports';
+    if (r.path.startsWith('reports/')) return 'days';
   }
   return r.name;
 }
@@ -75,29 +48,70 @@ function navKey(): string {
 function navMeta(): Record<string, string> {
   const idx = index.value;
   if (!idx) return {};
-  const entries = idx.days.reduce((n, d) => n + d.count, 0);
   const openTasks = idx.tasks.filter((t) => t.status === '进行中').length;
   const openIssues = idx.issues.filter((i) => i.status === '进行中').length;
   return {
-    timeline: `${entries} 条`,
     days: `${idx.days.length} 天`,
-    reports: `${idx.reports.length} 份`,
     tasks: openTasks ? `${openTasks} 进行中` : `${idx.tasks.length} 个`,
     issues: openIssues ? `${openIssues} 进行中` : `${idx.issues.length} 个`,
     learning: `${idx.learning.notes.length} 篇笔记`,
   };
 }
 
-function Sidebar() {
+function Topbar() {
   const meta = navMeta();
+  const todayLine = `${new Date().getMonth() + 1}月${new Date().getDate()}日 周${'日一二三四五六'[new Date().getDay()]}`;
   return (
-    <>
-      <aside id="sidebar" aria-label="导航">
-        <div class="brand">
-          <a href="#/" class="brand-name">
-            <span class="brand-mark" aria-hidden="true" />
+    <header id="topbar">
+      <div class="topbar-in">
+        <a href="#/" class="brand" aria-label="工作日志首页">
+          <span class="brand-mark" aria-hidden="true" />
+          <span class="brand-text">
             工作日志
-          </a>
+            <small>WORK LOG</small>
+          </span>
+        </a>
+        <nav id="nav" aria-label="导航">
+          {NAV.map((item) => (
+            <a
+              key={item.key}
+              href={item.href}
+              class={`nav-item${navKey() === item.key ? ' active' : ''}`}
+              aria-current={navKey() === item.key ? 'page' : undefined}
+            >
+              <Icon name={item.icon} size={15} />
+              <span class="nav-label">{item.label}</span>
+              {item.key === 'tasks' && meta.tasks ? (
+                <span class={`nav-meta${meta.tasks.includes('进行中') ? ' live' : ''}`}>
+                  {meta.tasks}
+                </span>
+              ) : null}
+            </a>
+          ))}
+        </nav>
+        <div class="topbar-actions">
+          <span class="top-date">{todayLine}</span>
+          <button
+            type="button"
+            class="top-search"
+            title="搜索或跳转"
+            onClick={() => (paletteOpen.value = true)}
+          >
+            <Icon name="search" size={14} />
+            <span>搜索</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            title="快捷键"
+            aria-label="快捷键"
+            onClick={() => (helpOpen.value = true)}
+          >
+            <span class="sb-ico" aria-hidden="true">
+              ?
+            </span>
+          </button>
           <button
             type="button"
             class="icon-btn"
@@ -108,65 +122,11 @@ function Sidebar() {
               void loadAll();
             }}
           >
-            <Icon name="refresh" size={16} />
+            <Icon name="refresh" size={15} />
           </button>
         </div>
-        <button class="palette-trigger" type="button" onClick={() => (paletteOpen.value = true)}>
-          <Icon name="search" size={15} />
-          <span class="pt-text">搜索或跳转</span>
-          <kbd>Ctrl K</kbd>
-        </button>
-        <nav id="nav">
-          {NAV.map((item) =>
-            'sep' in item ? (
-              <div class="nav-sep" key={item.sep}>
-                {item.sep}
-              </div>
-            ) : (
-              <a
-                key={item.key}
-                href={item.href}
-                class={`nav-item${navKey() === item.key ? ' active' : ''}`}
-                aria-current={navKey() === item.key ? 'page' : undefined}
-                onClick={() => (menuOpen.value = false)}
-              >
-                <Icon name={item.icon} size={17} />
-                <span class="nav-label">{item.label}</span>
-                <span
-                  class={`nav-meta${item.key === 'tasks' && meta.tasks?.includes('进行中') ? ' live' : ''}`}
-                >
-                  {meta[item.key] ?? ''}
-                </span>
-              </a>
-            ),
-          )}
-        </nav>
-        <div class="side-foot">
-          <button class="side-btn" type="button" onClick={toggleTheme}>
-            <Icon name={theme.value === 'dark' ? 'sun' : 'moon'} size={16} />
-            <span>{theme.value === 'dark' ? '浅色' : '深色'}</span>
-          </button>
-          <button
-            class="side-btn"
-            type="button"
-            title="快捷键"
-            onClick={() => (helpOpen.value = true)}
-          >
-            <span class="sb-ico" aria-hidden="true">
-              ?
-            </span>
-            <span>快捷键</span>
-          </button>
-        </div>
-      </aside>
-      <button
-        id="scrim"
-        type="button"
-        aria-label="关闭导航"
-        hidden={!menuOpen.value}
-        onClick={() => (menuOpen.value = false)}
-      />
-    </>
+      </div>
+    </header>
   );
 }
 
@@ -263,6 +223,22 @@ function groupOf(path: string): string {
   if (path.startsWith('learning/')) return '学习';
   if (path.startsWith('reports/')) return '总结';
   return '其他';
+}
+
+/** 结果右侧的位置提示：去掉 #/ 和 doc/，只留所在目录 */
+function hintOf(path: string): string {
+  const raw = path.replace(/^#\//, '').replace(/^doc\//, '');
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    /* 保留原样 */
+  }
+  if (path.includes('/doc/') || path.startsWith('doc/')) {
+    const parts = decoded.split('/');
+    return parts.length > 1 ? parts.slice(0, -1).join('/') : '文档';
+  }
+  return decoded;
 }
 
 function PaletteBox() {
@@ -379,7 +355,7 @@ function PaletteBox() {
                 }}
               >
                 <span class="pl-title">{item.title}</span>
-                <span class="pl-hint">{item.path.replace(/^#\//, '')}</span>
+                <span class="pl-hint">{hintOf(item.path)}</span>
               </div>
             </Fragment>
           ))}
@@ -422,15 +398,11 @@ function Help() {
           <dt>
             <kbd>/</kbd>
           </dt>
-          <dd>聚焦当前页的条目筛选（时间线、流水）</dd>
+          <dd>聚焦当前页的条目筛选（流水）</dd>
           <dt>
             <kbd>g</kbd> 然后 <kbd>o</kbd>
           </dt>
           <dd>概览</dd>
-          <dt>
-            <kbd>g</kbd> 然后 <kbd>t</kbd>
-          </dt>
-          <dd>时间线</dd>
           <dt>
             <kbd>g</kbd> 然后 <kbd>d</kbd>
           </dt>
@@ -451,6 +423,10 @@ function Help() {
             <kbd>[</kbd> <kbd>]</kbd>
           </dt>
           <dd>某一天里，上一天 / 下一天</dd>
+          <dt>
+            <kbd>?</kbd>
+          </dt>
+          <dd>打开这份快捷键</dd>
           <dt>
             <kbd>Esc</kbd>
           </dt>
@@ -475,7 +451,7 @@ export function Toc() {
       ) as HTMLElement[];
       toc.innerHTML = '';
       links = [];
-      const hide = heads.length < 3 || ['overview', 'timeline'].includes(route.value.name);
+      const hide = heads.length < 3 || route.value.name === 'overview';
       if (hide) {
         toc.hidden = true;
         document.body.classList.remove('has-toc');
@@ -599,11 +575,15 @@ function Keyboard() {
       if (e.key === 'Escape') {
         paletteOpen.value = false;
         helpOpen.value = false;
-        menuOpen.value = false;
         if (isFiltering()) resetFilters();
         return;
       }
       if (typing) return;
+      if (e.key === '?') {
+        e.preventDefault();
+        helpOpen.value = true;
+        return;
+      }
       if (e.key === '/') {
         e.preventDefault();
         (document.querySelector('.search-box input') as HTMLInputElement | null)?.focus();
@@ -617,7 +597,6 @@ function Keyboard() {
       if (g) {
         const map: Record<string, string> = {
           o: '#/',
-          t: '#/timeline',
           d: '#/days',
           k: '#/tasks',
           i: '#/issues',
@@ -644,46 +623,39 @@ function Keyboard() {
 }
 
 export function Layout({ children }: { children: ComponentChildren }) {
-  useEffect(() => {
-    subscribeTheme();
-  }, []);
   return (
     <>
       <a class="skip" href="#content">
         跳到正文
       </a>
       <div id="app">
-        <Sidebar />
+        <Topbar />
         <main>
-          <header id="topbar" class={canFilter.value ? 'flow' : ''}>
-            <div class="bar-head">
-              <button
-                type="button"
-                class="icon-btn menu"
-                aria-label="打开导航"
-                onClick={() => (menuOpen.value = true)}
-              >
-                <Icon name="overview" size={18} />
-              </button>
-              <div id="pagehead" class="page-head">
-                {pageHead.value}
-              </div>
-              <div class="search-box">
-                <input
-                  type="search"
-                  placeholder="筛选当前条目  /"
-                  autocomplete="off"
-                  aria-label="筛选条目"
-                  value={query.value}
-                  onInput={(e) => (query.value = (e.target as HTMLInputElement).value)}
-                />
-              </div>
+          <div class="page">
+            <div id="pagehead" class="page-head">
+              {pageHead.value}
             </div>
-            {canFilter.value ? <Filters /> : null}
-          </header>
-          <section id="content" tabindex={-1}>
-            {children}
-          </section>
+            {canFilter.value ? (
+              <div class="filter-dock">
+                <Filters />
+                <label class="search-box">
+                  <Icon name="search" size={14} />
+                  <input
+                    type="search"
+                    placeholder="筛选当前条目"
+                    autocomplete="off"
+                    aria-label="筛选条目"
+                    value={query.value}
+                    onInput={(e) => (query.value = (e.target as HTMLInputElement).value)}
+                  />
+                  <kbd>/</kbd>
+                </label>
+              </div>
+            ) : null}
+            <section id="content" tabindex={-1}>
+              {children}
+            </section>
+          </div>
         </main>
         <Toc />
       </div>
@@ -696,10 +668,6 @@ export function Layout({ children }: { children: ComponentChildren }) {
       <CopyToast />
     </>
   );
-}
-
-function subscribeTheme(): void {
-  document.documentElement.dataset.theme = theme.value;
 }
 
 const toast = signal('');

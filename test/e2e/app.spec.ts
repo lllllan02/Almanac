@@ -13,7 +13,7 @@ function watchErrors(page: import('@playwright/test').Page): string[] {
 test('概览：导航、统计和卡片', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
-  await expect(page.locator('#nav .nav-item')).toHaveCount(7);
+  await expect(page.locator('#nav .nav-item')).toHaveCount(5);
   await expect(page.locator('.stats .stat')).toHaveCount(4);
   await expect(page.locator('#pagehead h1')).toHaveText(/夜深了|早上好|中午好|下午好|晚上好/);
   await expect(page.locator('.card.tasks-board')).toBeVisible();
@@ -21,9 +21,11 @@ test('概览：导航、统计和卡片', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('时间线：子要点可展开，归属筛选生效', async ({ page }) => {
+test('某一天：子要点可展开，归属筛选生效', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/#/timeline');
+  await page.goto('/#/day/2026-12-01');
+  await expect(page.locator('.page-head h1')).toContainText('2026-12-01');
+  await page.locator('.tabs button', { hasText: '流水' }).click();
   await expect(page.locator('.entry').first()).toBeVisible();
 
   const toggle = page.locator('.entry-toggle').first();
@@ -39,14 +41,17 @@ test('时间线：子要点可展开，归属筛选生效', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
-test('日志：日历切列表', async ({ page }) => {
+test('日志：日历上直接看月报和周报', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/days');
   await expect(page.locator('.cal-month')).toBeVisible();
-  await page.locator('.view-switch button', { hasText: '列表' }).click();
-  await expect(page.locator('.days-list .doc-row').first()).toBeVisible();
-  await page.reload();
-  await expect(page.locator('.days-list')).toBeVisible();
+  await expect(page.locator('.cal-sum')).toHaveAttribute('href', /reports%2F2026-12\.md/);
+  await expect(page.locator('.cal-wsum.has').first()).toHaveAttribute('href', /reports%2F/);
+  await page.locator('.cal-wsum.has').first().click();
+  await expect(page.locator('#pagehead h1')).toHaveText('2026 年第 49 周总结');
+  await page.goto('/#/reports');
+  await expect(page.locator('.cal-month')).toBeVisible();
+  await expect(page.locator('#pagehead h1')).toHaveText('日志');
   expect(errors).toEqual([]);
 });
 
@@ -73,16 +78,13 @@ test('任务：列表与详情页签', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('问题、学习、总结、内容检查', async ({ page }) => {
+test('问题、学习、内容检查', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/issues');
   await expect(page.locator('.doc-row').first()).toBeVisible();
 
   await page.goto('/#/learning');
   await expect(page.locator('.doc-group-head', { hasText: '学习路线' })).toBeVisible();
-
-  await page.goto('/#/reports');
-  await expect(page.locator('.doc-group-head').first()).toBeVisible();
 
   await page.goto('/#/problems');
   await expect(page.locator('#pagehead h1')).toHaveText('内容检查');
@@ -101,20 +103,17 @@ test('学习路线：步骤、知识点和本步笔记', async ({ page }) => {
 
 test('文档页：笔记正文和标题', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/#/doc/learning/notes/cmdb-boundary.md');
+  await page.goto('/#/learning');
+  await page.locator('.doc-row', { hasText: 'CMDB 与监控的边界' }).click();
   await expect(page.locator('#pagehead h1')).toHaveText('CMDB 与监控的边界');
   await expect(page.locator('article.md h2', { hasText: '一句话' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('主题切换、搜索面板和快捷键', async ({ page }) => {
+test('搜索面板和快捷键', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.locator('.side-btn', { hasText: '深色' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('.nav-item').first()).toBeVisible();
 
   await page.keyboard.press('Control+k');
   const input = page.locator('.palette-box input');

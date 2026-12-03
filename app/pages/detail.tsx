@@ -101,11 +101,6 @@ export function DayPage({ date }: { date: string }) {
   usePageHead(
     () => (
       <>
-        <p class="crumb-line">
-          <a class="crumb" href="#/days">
-            ‹ 日志
-          </a>
-        </p>
         <h1>
           {date} <span class="weekday">{day?.weekday ?? ''}</span>
         </h1>
@@ -123,61 +118,128 @@ export function DayPage({ date }: { date: string }) {
   const weekReport = reports.find((r) => r.level === 'weekly' && r.period === isoWeekKey(date));
   const monthReport = reports.find((r) => r.level === 'monthly' && r.period === date.slice(0, 7));
 
+  const domainCounts = new Map<string, number>();
+  for (const entry of day.flat) {
+    domainCounts.set(entry.domain, (domainCounts.get(entry.domain) ?? 0) + 1);
+  }
+  const domainRows = [...domainCounts.entries()].sort((a, b) => b[1] - a[1]);
+  const domainTotal = domainRows.reduce((n, [, v]) => n + v, 0);
+
   return (
-    <div>
-      <div class="daynav">
-        {newer ? <a href={dayHref(newer.date)}>← {fmtDate(newer.date)}</a> : <span />}
-        <span class="mid">
-          <a href="#/days">全部日志</a>
-          <a href="#/timeline">时间线</a>
-        </span>
-        {older ? <a href={dayHref(older.date)}>{fmtDate(older.date)} →</a> : <span />}
+    <div class="day-layout">
+      <div class="day-main">
+        <div class="day-bar">
+          <div class="tabs">
+            <button
+              type="button"
+              class={effectiveTab === 'summary' ? 'on' : ''}
+              disabled={!day.summary.length}
+              onClick={() => setTab('summary')}
+            >
+              整理
+            </button>
+            <button
+              type="button"
+              class={effectiveTab === 'flow' ? 'on' : ''}
+              onClick={() => setTab('flow')}
+            >
+              流水 <b>{rows.length}</b>
+            </button>
+          </div>
+          <div class="daynav">
+            {newer ? <a href={dayHref(newer.date)}>← {fmtDate(newer.date)}</a> : null}
+            {older ? <a href={dayHref(older.date)}>{fmtDate(older.date)} →</a> : null}
+          </div>
+        </div>
+        {effectiveTab === 'summary' ? (
+          <article class="md summary">
+            {day.summary.length ? (
+              day.summary.map((section, i) => (
+                <section key={section.head}>
+                  <h2>{section.head}</h2>
+                  <div
+                    dangerouslySetInnerHTML={{ __html: summaryHtml[i] || inlineHtml(section.body) }}
+                  />
+                </section>
+              ))
+            ) : (
+              <Empty>当天还没有整理</Empty>
+            )}
+          </article>
+        ) : rows.length ? (
+          <EntryList entries={rows} big />
+        ) : (
+          <Empty>没有匹配的条目</Empty>
+        )}
       </div>
-      {weekReport || monthReport ? (
-        <p class="day-sums">
-          {weekReport ? <a href={docHref(weekReport.path)}>本周总结 {weekReport.period}</a> : null}
-          {monthReport ? (
-            <a href={docHref(monthReport.path)}>本月总结 {monthReport.period}</a>
+      <aside class="day-side">
+        <section class="side-card">
+          <h3>这一天</h3>
+          <dl class="side-stats">
+            <div>
+              <dt>记录</dt>
+              <dd>
+                {day.flat.length}
+                <small>条</small>
+              </dd>
+            </div>
+            <div>
+              <dt>归属</dt>
+              <dd>
+                {domainRows.length}
+                <small>类</small>
+              </dd>
+            </div>
+          </dl>
+          {domainTotal ? (
+            <>
+              <div class="side-bar" role="img" aria-label="当天归属分布">
+                {domainRows.map(([key, n]) => (
+                  <span key={key} class={`seg dom-${key}`} style={{ flex: n }} />
+                ))}
+              </div>
+              <div class="side-legend">
+                {domainRows.map(([key, n]) => (
+                  <span key={key}>
+                    <i class={`sw dom-${key}`} />
+                    {domainLabel(key)}
+                    <b>{n}</b>
+                  </span>
+                ))}
+              </div>
+            </>
           ) : null}
-        </p>
-      ) : null}
-      <div class="tabs">
-        <button
-          type="button"
-          class={effectiveTab === 'summary' ? 'on' : ''}
-          disabled={!day.summary.length}
-          onClick={() => setTab('summary')}
-        >
-          整理
-        </button>
-        <button
-          type="button"
-          class={effectiveTab === 'flow' ? 'on' : ''}
-          onClick={() => setTab('flow')}
-        >
-          流水 <b>{rows.length}</b>
-        </button>
-      </div>
-      {effectiveTab === 'summary' ? (
-        <article class="md summary">
-          {day.summary.length ? (
-            day.summary.map((section, i) => (
-              <section key={section.head}>
-                <h2>{section.head}</h2>
-                <div
-                  dangerouslySetInnerHTML={{ __html: summaryHtml[i] || inlineHtml(section.body) }}
-                />
-              </section>
-            ))
+        </section>
+        <section class="side-card">
+          <h3>相关总结</h3>
+          {weekReport || monthReport ? (
+            <div class="side-links">
+              {weekReport ? (
+                <a href={docHref(weekReport.path)}>
+                  <span>本周</span>
+                  {weekReport.period}
+                </a>
+              ) : null}
+              {monthReport ? (
+                <a href={docHref(monthReport.path)}>
+                  <span>本月</span>
+                  {monthReport.period}
+                </a>
+              ) : null}
+            </div>
           ) : (
-            <Empty>当天还没有整理</Empty>
+            <p class="side-none">这一天还没有归入总结</p>
           )}
-        </article>
-      ) : rows.length ? (
-        <EntryList entries={rows} big />
-      ) : (
-        <Empty>没有匹配的条目</Empty>
-      )}
+        </section>
+        <section class="side-card side-tip">
+          <h3>快捷键</h3>
+          <p>
+            <kbd>[</kbd> <kbd>]</kbd> 切换前后一天
+            <br />
+            <kbd>Ctrl</kbd> <kbd>K</kbd> 搜索全部内容
+          </p>
+        </section>
+      </aside>
     </div>
   );
 }
@@ -195,7 +257,6 @@ export function TaskPage({ path }: { path: string }) {
   usePageHead(
     () => (
       <>
-        {task ? <MetaBar meta={task.frontmatter} /> : null}
         <h1>{task?.title ?? payload?.title ?? '任务'}</h1>
       </>
     ),
@@ -250,7 +311,7 @@ export function TaskPage({ path }: { path: string }) {
           ) : null}
           <span class="tp-sub">
             子任务 {task.progress.done}/{task.progress.total} ·{' '}
-            {pct(task.progress.done, task.progress.total)}%{dueText ? ` · ${dueText}` : ''}
+            {pct(task.progress.done, task.progress.total)}%
           </span>
         </div>
         <Meter done={task.progress.done} total={task.progress.total} />

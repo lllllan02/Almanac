@@ -2,29 +2,33 @@ import { signal } from '@preact/signals';
 
 export type Route =
   | { name: 'overview' }
-  | { name: 'timeline' }
   | { name: 'days' }
   | { name: 'day'; date: string }
   | { name: 'tasks' }
   | { name: 'task'; path: string }
   | { name: 'issues' }
   | { name: 'learning' }
-  | { name: 'reports' }
   | { name: 'problems' }
   | { name: 'roadmap'; topic: string }
   | { name: 'doc'; path: string }
   | { name: 'missing'; hash: string };
 
 export function parseRoute(hash: string): Route {
-  const raw = decodeURI(hash.replace(/^#/, '') || '/');
-  const [path, qs] = raw.split('?');
+  const raw = hash.replace(/^#/, '') || '/';
+  const [encodedPath, qs] = raw.split('?');
+  // docHref 会把路径里的 / 编成 %2F，decodeURI 不处理它，得用 decodeURIComponent
+  let path = encodedPath;
+  try {
+    path = decodeURIComponent(encodedPath);
+  } catch {
+    /* 非法的转义就按原文用 */
+  }
   const parts = path.split('/').filter(Boolean);
   const query = new URLSearchParams(qs ?? '');
   void query;
   if (!parts.length) return { name: 'overview' };
   const [head, ...rest] = parts;
-  if (head === 'timeline') return { name: 'timeline' };
-  if (head === 'days') return { name: 'days' };
+  if (head === 'days' || head === 'timeline') return { name: 'days' };
   if (head === 'tasks') {
     if (rest.length) return { name: 'task', path: `tasks/${rest.join('/')}` };
     return { name: 'tasks' };
@@ -37,7 +41,7 @@ export function parseRoute(hash: string): Route {
   if (head === 'problems') return { name: 'problems' };
   if (head === 'reports') {
     if (rest.length) return { name: 'doc', path: `reports/${rest.join('/')}` };
-    return { name: 'reports' };
+    return { name: 'days' };
   }
   if (head === 'day' && rest[0]) return { name: 'day', date: rest[0] };
   if (head === 'roadmap' && rest[0]) return { name: 'roadmap', topic: rest[0] };

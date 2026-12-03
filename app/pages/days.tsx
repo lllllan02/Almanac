@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { dayHref, docHref } from '../router.ts';
 import { days, index } from '../store.ts';
-import { Empty, isoWeekKey, todayKey } from '../utils.tsx';
+import { isoWeekKey, todayKey } from '../utils.tsx';
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -41,19 +41,10 @@ function calendarRows(month: string, counts: Map<string, number>): Cell[][] {
   return rows;
 }
 
-function readView(): 'cal' | 'list' {
-  try {
-    return localStorage.getItem('log-days-view') === 'list' ? 'list' : 'cal';
-  } catch {
-    return 'cal';
-  }
-}
-
 export function DaysPage() {
   useEffect(() => {
     canFilter.value = false;
   }, []);
-  const [view, setView] = useState<'cal' | 'list'>(readView);
   const firstMonth = days.value[0]?.date.slice(0, 7) ?? todayKey().slice(0, 7);
   const [month, setMonth] = useState(firstMonth);
   const counts = new Map(days.value.map((d) => [d.date, d.flat.length]));
@@ -61,7 +52,6 @@ export function DaysPage() {
   const monthDays = days.value.filter((d) => d.date.startsWith(month));
   const reports = index.value?.reports ?? [];
   const monthReport = reports.find((r) => r.level === 'monthly' && r.period === month);
-  const weekReports = reports.filter((r) => r.level === 'weekly' && r.period.startsWith(month));
 
   usePageHead(
     () => (
@@ -76,18 +66,10 @@ export function DaysPage() {
     [month, monthDays.length],
   );
 
-  const switchView = (next: 'cal' | 'list') => {
-    setView(next);
-    try {
-      localStorage.setItem('log-days-view', next);
-    } catch {
-      /* 忽略 */
-    }
-  };
-
   const byDomain = new Map((index.value?.days ?? []).map((d) => [d.date, d.domains]));
+  // 周报按 ISO 周挂到对应行；不能按月份前缀过滤，跨月那一周的周报会丢
   const reportsByWeek = new Map(
-    weekReports.filter((r) => r.level === 'weekly').map((r) => [r.period, r]),
+    reports.filter((r) => r.level === 'weekly').map((r) => [r.period, r]),
   );
 
   return (
@@ -102,18 +84,6 @@ export function DaysPage() {
             ›
           </button>
         </div>
-        <div class="view-switch">
-          {(['cal', 'list'] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              class={view === k ? 'on' : ''}
-              onClick={() => switchView(k)}
-            >
-              {k === 'cal' ? '日历' : '列表'}
-            </button>
-          ))}
-        </div>
         <div class="cal-legend">
           <span>少</span>
           {[0, 1, 2, 3, 4].map((n) => (
@@ -124,133 +94,96 @@ export function DaysPage() {
         <span class="days-note">点一天看当天的整理和流水，底色深浅表示条数</span>
       </div>
 
-      {monthReport ? (
-        <p class="day-sums">
-          <a href={docHref(monthReport.path)}>本月总结 {monthReport.period}</a>
-          {weekReports.map((r) => (
-            <a href={docHref(r.path)} key={r.path}>
-              本周总结 {r.period}
+      <section class="cal-month">
+        <div class="cal-head">
+          <span>
+            {monthDays.length} 天 · {monthDays.reduce((n, d) => n + d.flat.length, 0)} 条
+          </span>
+          {monthReport ? (
+            <a class="cal-sum" href={docHref(monthReport.path)} title={monthReport.title}>
+              月报
             </a>
-          ))}
-        </p>
-      ) : null}
-
-      {view === 'cal' ? (
-        <section class="cal-month">
-          <div class="cal-head">
-            <span>
-              {monthDays.length} 天 · {monthDays.reduce((n, d) => n + d.flat.length, 0)} 条
-            </span>
-            {monthReport ? (
-              <a class="cal-sum" href={docHref(monthReport.path)}>
-                月报
-              </a>
-            ) : (
-              <span class="cal-sum none">月报未生成</span>
-            )}
+          ) : (
+            <span class="cal-sum none">月报未生成</span>
+          )}
+        </div>
+        <div class="cal-week-head">
+          <div class="cal-days">
+            {['一', '二', '三', '四', '五', '六', '日'].map((d) => (
+              <span class="cal-wd" key={d}>
+                {d}
+              </span>
+            ))}
           </div>
-          <div class="cal-week-head">
-            <div class="cal-days">
-              {['一', '二', '三', '四', '五', '六', '日'].map((d) => (
-                <span class="cal-wd" key={d}>
-                  {d}
-                </span>
-              ))}
-            </div>
-            <span class="cal-wsum-label">周报</span>
-          </div>
-          {rows.map((row, i) => {
-            const rowStart = row.find((c) => c.date)?.date ?? monthDays[0]?.date ?? `${month}-01`;
-            const weekKey = isoWeekKey(rowStart);
-            const week = reportsByWeek.get(weekKey);
-            return (
-              <div class="cal-week-row" key={weekKey}>
-                <div class="cal-days">
-                  {row.map((cell, j) => {
-                    if (cell.pad)
-                      return <span key={`pad-${i}-${j}`} class="cal-cell pad" aria-hidden="true" />;
-                    const domains: Record<string, number> = byDomain.get(cell.date) ?? {};
-                    const level =
-                      cell.count === 0
-                        ? 0
-                        : cell.count < 2
-                          ? 1
-                          : cell.count < 4
-                            ? 2
-                            : cell.count < 7
-                              ? 3
-                              : 4;
-                    const future = cell.date > todayKey();
-                    const cls = `cal-cell${cell.count ? ` has lv-${level}` : ' none'}${cell.today ? ' is-today' : ''}${future ? ' future' : ''}`;
-                    if (!cell.count) {
-                      return (
-                        <span
-                          key={cell.date}
-                          class={cls}
-                          title={`${cell.date} 还没有记录`}
-                          aria-hidden={future || undefined}
-                        >
-                          <span class="cal-d">{Number(cell.date.slice(8))}</span>
-                        </span>
-                      );
-                    }
+          <span class="cal-wsum-label">周报</span>
+        </div>
+        {rows.map((row, i) => {
+          const rowStart = row.find((c) => c.date)?.date ?? monthDays[0]?.date ?? `${month}-01`;
+          const weekKey = isoWeekKey(rowStart);
+          const week = reportsByWeek.get(weekKey);
+          return (
+            <div class="cal-week-row" key={weekKey}>
+              <div class="cal-days">
+                {row.map((cell, j) => {
+                  if (cell.pad)
+                    return <span key={`pad-${i}-${j}`} class="cal-cell pad" aria-hidden="true" />;
+                  const domains: Record<string, number> = byDomain.get(cell.date) ?? {};
+                  const level =
+                    cell.count === 0
+                      ? 0
+                      : cell.count < 2
+                        ? 1
+                        : cell.count < 4
+                          ? 2
+                          : cell.count < 7
+                            ? 3
+                            : 4;
+                  const future = cell.date > todayKey();
+                  const cls = `cal-cell${cell.count ? ` has lv-${level}` : ' none'}${cell.today ? ' is-today' : ''}${future ? ' future' : ''}`;
+                  if (!cell.count) {
                     return (
-                      <a
+                      <span
                         key={cell.date}
                         class={cls}
-                        href={dayHref(cell.date)}
-                        title={`${cell.date} · ${cell.count} 条`}
+                        title={`${cell.date} 还没有记录`}
+                        aria-hidden={future || undefined}
                       >
                         <span class="cal-d">{Number(cell.date.slice(8))}</span>
-                        <span class="cal-c">{cell.count}</span>
-                        <span class="cal-bar" aria-hidden="true">
-                          {Object.entries(domains).map(([key, n]) => (
-                            <i key={key} class={`dom-${key}`} style={{ flex: n }} />
-                          ))}
-                        </span>
-                      </a>
+                      </span>
                     );
-                  })}
-                </div>
-                {week ? (
-                  <a class="cal-wsum has" href={docHref(week.path)} title={week.title}>
-                    <b>{weekKey.slice(5)}</b>
-                    <span>周报</span>
-                  </a>
-                ) : (
-                  <span class="cal-wsum" title={`${weekKey} 还没有周报`}>
-                    <b>{weekKey.slice(5)}</b>
-                  </span>
-                )}
+                  }
+                  return (
+                    <a
+                      key={cell.date}
+                      class={cls}
+                      href={dayHref(cell.date)}
+                      title={`${cell.date} · ${cell.count} 条`}
+                    >
+                      <span class="cal-d">{Number(cell.date.slice(8))}</span>
+                      <span class="cal-c">{cell.count}</span>
+                      <span class="cal-bar" aria-hidden="true">
+                        {Object.entries(domains).map(([key, n]) => (
+                          <i key={key} class={`dom-${key}`} style={{ flex: n }} />
+                        ))}
+                      </span>
+                    </a>
+                  );
+                })}
               </div>
-            );
-          })}
-        </section>
-      ) : monthDays.length ? (
-        <div class="days-list">
-          {monthDays.map((day) => (
-            <a class="doc-row" href={dayHref(day.date)} key={day.date}>
-              <span class={`doc-date${day.date === todayKey() ? ' today' : ''}`}>
-                {Number(day.date.slice(5, 7))}月{Number(day.date.slice(8))}日 {day.weekday}
-              </span>
-              <span class="doc-main">
-                {day.flat
-                  .at(-1)
-                  ?.title.replace(/(^|\s)#[\p{L}\p{N}_-]+/gu, ' ')
-                  .trim()}
-              </span>
-              <span class="doc-dots">
-                {Object.keys(byDomain.get(day.date) ?? {}).map((key) => (
-                  <i key={key} class={`dom-${key}`} title={key} />
-                ))}
-              </span>
-              <span class="doc-meta">{day.flat.length} 条</span>
-            </a>
-          ))}
-        </div>
-      ) : (
-        <Empty>{`${monthLabel(month)}还没有记录`}</Empty>
-      )}
+              {week ? (
+                <a class="cal-wsum has" href={docHref(week.path)} title={week.title}>
+                  <b>{weekKey.slice(5)}</b>
+                  <span>周报</span>
+                </a>
+              ) : (
+                <span class="cal-wsum" title={`${weekKey} 还没有周报`}>
+                  <b>{weekKey.slice(5)}</b>
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </section>
     </div>
   );
 }
