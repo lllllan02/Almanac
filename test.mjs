@@ -192,11 +192,15 @@ test('mdToHtml 渲染表格', () => {
   assert.match(html, /<p>表格后面的段落<\/p>/);
 });
 
-test('Markdown 内嵌图片与附件链接可打开原图', () => {
+test('Markdown 内嵌图片点击放大，附件链接仍可打开原图', () => {
   const url = '/attachments/flow.png';
   const html = mdToHtml('![流程 "图"](../../attachments/flow.png)');
-  assert.ok(html.includes(`<a href="${url}" target="_blank"`));
+  assert.ok(html.includes(`<button type="button" class="zoom" data-zoom="${url}" aria-label="放大查看：流程 &quot;图&quot;"`));
   assert.ok(html.includes(`<img src="${url}" alt="流程 &quot;图&quot;"`));
+  // 不再新开标签页
+  assert.doesNotMatch(html, /target="_blank"/);
+  assert.doesNotMatch(html, /<a [^>]*href="\/attachments\/flow\.png"/);
+  // 文字形式的附件链接保持原样，仍可打开原图
   assert.ok(inline('[原图](../attachments/flow.png)').includes(`href="${url}"`));
   assert.equal(inline('![流程图](https://example.com/flow.png)'), '流程图');
 });
@@ -782,7 +786,9 @@ test('HTTP 接口', async (t) => {
 
   const home = await fetch(`${base}/`);
   assert.equal(home.status, 200);
-  assert.match(await home.text(), /id="app"/);
+  const homeHtml = await home.text();
+  assert.match(homeHtml, /id="app"/);
+  assert.match(homeHtml, /id="lightbox"/);
   assert.equal((await fetch(`${base}/..%2fserver.mjs`)).status, 403);
 });
 

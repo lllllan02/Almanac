@@ -28,7 +28,7 @@ export function inline(s) {
     const src = attachmentImageUrl(href);
     const description = esc(alt.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[Number(i)]));
     links.push(src
-      ? `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${description}" loading="lazy"></a>`
+      ? `<button type="button" class="zoom" data-zoom="${src}" aria-label="放大查看：${description}"><img src="${src}" alt="${description}" loading="lazy"></button>`
       : description);
     return `\u0001${links.length - 1}\u0001`;
   });

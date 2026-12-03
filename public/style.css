@@ -785,6 +785,13 @@ a.hm-cell:not(.future):hover, .hm-cell:not(.future):hover { outline: 1.5px solid
 .md tbody tr:hover { background: color-mix(in srgb, var(--hover) 60%, transparent); }
 .md hr { border: 0; border-top: 1px solid var(--line); margin: 1.8em 0; }
 .md img { max-width: 100%; border-radius: var(--radius); border: 1px solid var(--line); }
+.md .zoom {
+  display: block; max-width: 100%; margin: .9em 0; padding: 0; border: 0; background: none;
+  border-radius: var(--radius); line-height: 0; cursor: zoom-in;
+}
+.md .zoom img { max-width: 100%; max-height: min(46vh, 420px); width: auto; height: auto; display: block; transition: border-color .14s, box-shadow .14s; }
+.md .zoom:hover img { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.md .zoom:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .md .md-link {
   color: var(--accent); padding: 1px 6px; border-radius: 6px; background: var(--accent-soft);
   box-decoration-break: clone; -webkit-box-decoration-break: clone; transition: background .14s;
@@ -807,6 +814,26 @@ a.hm-cell:not(.future):hover, .hm-cell:not(.future):hover { outline: 1.5px solid
 #toc a:hover { color: var(--fg); }
 #toc a.on { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
 @media (min-width: 1360px) { #toc:not([hidden]) { display: block; } }
+
+/* ---------- 图片放大 ---------- */
+.lightbox {
+  position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center;
+  padding: min(6vh, 48px) min(4vw, 40px); background: rgb(10 10 8 / 84%);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: fade .12s ease-out;
+}
+.lightbox[hidden] { display: none; }
+.lightbox img {
+  max-width: 100%; max-height: 88vh; width: auto; height: auto; display: block;
+  border-radius: 10px; box-shadow: var(--shadow-lg); background: #fff; cursor: zoom-out;
+  animation: pop .16s var(--ease);
+}
+.lightbox-close {
+  position: absolute; top: 14px; right: 16px; width: 36px; height: 36px; display: grid; place-items: center;
+  border: 1px solid rgb(255 255 255 / 22%); border-radius: 10px; background: rgb(0 0 0 / 38%);
+  color: #fff; font-size: 20px; line-height: 1; cursor: pointer;
+}
+.lightbox-close:hover { background: rgb(0 0 0 / 60%); border-color: rgb(255 255 255 / 45%); }
+body.zoomed { overflow: hidden; }
 
 /* ---------- 弹层：搜索 / 快捷键 ---------- */
 .palette {

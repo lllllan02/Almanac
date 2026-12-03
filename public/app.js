@@ -1161,6 +1161,36 @@ function flashCopy(msg) {
   flashCopy.timer = setTimeout(() => toastEl.classList.remove('show'), 1500);
 }
 
+// ---------- 图片放大：笔记里的图点一下在原位置放大看，不新开标签页 ----------
+const lightbox = $('#lightbox');
+const lightboxImg = $('#lightbox-img');
+let zoomTrigger = null;
+function openLightbox(src, alt, trigger) {
+  zoomTrigger = trigger || null;
+  lightboxImg.src = src;
+  lightboxImg.alt = alt || '';
+  lightbox.hidden = false;
+  document.body.classList.add('zoomed');
+  lightbox.querySelector('.lightbox-close').focus();
+}
+function closeLightbox() {
+  if (lightbox.hidden) return;
+  lightbox.hidden = true;
+  document.body.classList.remove('zoomed');
+  lightboxImg.removeAttribute('src');
+  zoomTrigger?.focus();
+  zoomTrigger = null;
+}
+document.addEventListener('click', (e) => {
+  const zoom = e.target.closest?.('[data-zoom]');
+  if (zoom) {
+    e.preventDefault();
+    openLightbox(zoom.dataset.zoom, zoom.querySelector('img')?.alt, zoom);
+    return;
+  }
+  if (e.target === lightbox || e.target === lightboxImg || e.target.closest?.('.lightbox-close')) closeLightbox();
+});
+
 // 复制标签用捕获阶段统一处理：先于各容器的链接跳转逻辑拦下，只复制不跳转；
 // 这样侧栏、内容区、标题下的编号都能用一套逻辑
 document.addEventListener('click', (e) => {
@@ -1480,6 +1510,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Escape') {
+    if (!lightbox.hidden) { closeLightbox(); return; }
     if (palette.open) { closePalette(); return; }
     if (!$('#helpbox').hidden) { $('#helpbox').hidden = true; return; }
     if (document.body.classList.contains('nav-open')) { closeNav(); return; }
