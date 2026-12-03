@@ -6,6 +6,7 @@ export interface DaySummary {
   path: string;
   count: number;
   domains: Record<string, number>;
+  tags: Record<string, number>;
 }
 
 export interface TaskSummary {

@@ -132,8 +132,7 @@ export function OverviewPage() {
 
       {untagged ? (
         <div class="dash-warn">
-          {untagged} 条流水缺少归属标签，写汇报时不会算进去：补上 #work / #study / #meta / #personal
-          之一。
+          {untagged} 条流水缺少归属标签，写汇报时不会算进去：补上 #work / #study / #personal 之一。
           <a href="#/days">去日志</a>
         </div>
       ) : null}

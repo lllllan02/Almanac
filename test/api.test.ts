@@ -29,6 +29,10 @@ test('api：索引、日期范围和本地文档', async () => {
   await withViewer(async (viewer) => {
     const index = await (await fetch(`${viewer.url}/api/index`)).json();
     assert.equal(index.days.length, 2);
+    const day = index.days.find((d: { date: string }) => d.date === '2026-12-01');
+    assert.equal(day.tags.done, 2);
+    assert.equal(day.tags.work, 3);
+    assert.equal(day.tags.study, 1);
     assert.equal(index.tasks[0].id, 'T-001');
     assert.equal(index.learning.roadmaps[0].progress.total, 2);
 

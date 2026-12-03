@@ -97,7 +97,7 @@ test('全局 hook：stop 检查认相对路径的 shell 追加，不再误拦', 
       call('Write', { file_path: '/home/sutongbo/hik/dev-conventions/README.md', content: '# x' }),
       call('Bash', {
         command:
-          'cd /home/sutongbo/hik/log && cat >> daily/2026/2026-12-03.md <<EOF\n- 14:30 #meta #done 记流水\nEOF',
+          'cd /home/sutongbo/hik/log && cat >> daily/2026/2026-12-03.md <<EOF\n- 14:30 #personal #done 记流水\nEOF',
       }),
     ]);
     const result = stop(file);
@@ -110,7 +110,7 @@ test('全局 hook：stop 检查认相对路径的 shell 追加，不再误拦', 
       call('Edit', { file_path: '/home/sutongbo/hik/dev-conventions/rules.md' }),
       call('Bash', {
         command:
-          "cd /home/sutongbo/hik/log && python3 - <<'EOF'\np='daily/2026/2026-12-03.md'\nopen(p,'a').write('- 14:31 #meta #done x\\n')\nEOF",
+          "cd /home/sutongbo/hik/log && python3 - <<'EOF'\np='daily/2026/2026-12-03.md'\nopen(p,'a').write('- 14:31 #personal #done x\\n')\nEOF",
       }),
     ]);
     assert.equal(stop(py).stdout.trim(), '');

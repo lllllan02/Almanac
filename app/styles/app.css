@@ -86,7 +86,6 @@
 
   --dom-work: #2563eb;
   --dom-study: #d97706;
-  --dom-meta: #0d9488;
   --dom-personal: #7c3aed;
   --dom-other: #8b93a1;
 
@@ -638,12 +637,12 @@ main {
   color: var(--fg);
 }
 .chip.on {
-  background: var(--fg);
-  border-color: var(--fg);
-  color: var(--panel);
+  background: color-mix(in srgb, currentColor 16%, var(--panel));
+  border-color: color-mix(in srgb, currentColor 50%, transparent);
 }
 .chip.on b {
-  color: color-mix(in srgb, var(--panel) 62%, transparent);
+  color: inherit;
+  opacity: 0.65;
 }
 .chip.clear {
   border-style: dashed;
@@ -1053,12 +1052,6 @@ main {
 .cal-bar .dom-study {
   background: var(--dom-study);
 }
-.dom-meta.dom-dot,
-.sw.dom-meta,
-.seg.dom-meta,
-.cal-bar .dom-meta {
-  background: var(--dom-meta);
-}
 .dom-personal.dom-dot,
 .sw.dom-personal,
 .seg.dom-personal,
@@ -1198,9 +1191,6 @@ main {
 }
 .doc-dots i.dom-study {
   background: var(--dom-study);
-}
-.doc-dots i.dom-meta {
-  background: var(--dom-meta);
 }
 .doc-dots i.dom-personal {
   background: var(--dom-personal);
@@ -1545,9 +1535,6 @@ main {
 .cal-bar .dom-study {
   background: var(--dom-study);
 }
-.cal-bar .dom-meta {
-  background: var(--dom-meta);
-}
 .cal-bar .dom-personal {
   background: var(--dom-personal);
 }
@@ -1610,9 +1597,6 @@ main {
 }
 .dom-dot.dom-study {
   background: var(--dom-study);
-}
-.dom-dot.dom-meta {
-  background: var(--dom-meta);
 }
 .dom-dot.dom-personal {
   background: var(--dom-personal);
@@ -4449,7 +4433,6 @@ a.stat:hover {
 .side-bar .seg {
   display: block;
   height: 100%;
-  background: var(--dom-other);
 }
 .side-legend {
   display: flex;

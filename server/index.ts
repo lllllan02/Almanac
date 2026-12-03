@@ -298,6 +298,7 @@ export class Store {
         path: d.path,
         count: d.flat.length,
         domains: countBy(d.flat.map((e) => e.domain)),
+        tags: countBy(d.flat.flatMap((e) => e.tags)),
       })),
       tasks: tasks.map((t) => ({
         path: t.path,

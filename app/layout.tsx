@@ -136,10 +136,14 @@ function Filters() {
   const current = route.value;
   const dayDate = current.name === 'day' ? current.date : '';
   const domainCounts = new Map<string, number>();
+  const tagCounts = new Map<string, number>();
   for (const day of idx?.days ?? []) {
     if (dayDate && day.date !== dayDate) continue;
     for (const [key, count] of Object.entries(day.domains)) {
       domainCounts.set(key, (domainCounts.get(key) ?? 0) + count);
+    }
+    for (const [tag, count] of Object.entries(day.tags)) {
+      tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + count);
     }
   }
   const total = [...domainCounts.values()].reduce((a, b) => a + b, 0);
@@ -162,7 +166,7 @@ function Filters() {
         })}
       </div>
       <div id="tags" class="chips">
-        {topTags().map((tag) => (
+        {topTags(tagCounts, idx?.config.domains ?? {}).map((tag) => (
           <button
             type="button"
             key={tag}
@@ -170,7 +174,7 @@ function Filters() {
             onClick={() => toggleTag(tag)}
           >
             {tagLabel(tag)}
-            <b>{idx?.tagCounts[tag] ?? 0}</b>
+            <b>{tagCounts.get(tag) ?? 0}</b>
           </button>
         ))}
         {isFiltering() ? (
@@ -197,10 +201,9 @@ const CHIP_CLASS: Record<string, string> = {
   research: 't-research',
 };
 
-function topTags(): string[] {
-  const counts = index.value?.tagCounts ?? {};
-  return Object.entries(counts)
-    .filter(([tag]) => !['work', 'study', 'meta', 'personal'].includes(tag))
+function topTags(counts: Map<string, number>, domains: Record<string, unknown>): string[] {
+  return [...counts.entries()]
+    .filter(([tag]) => !Object.hasOwn(domains, tag))
     .sort((a, b) => b[1] - a[1])
     .slice(0, 14)
     .map(([tag]) => tag);

@@ -231,7 +231,7 @@ function lintDay(day: Day, config: Config, now: Date, add: Add): void {
         entry.line,
         'entry-domain',
         LEVEL.error,
-        '缺归属（#work / #study / #meta / #personal）',
+        `缺归属（${domainKeys.map((k) => `#${k}`).join(' / ')}）`,
       );
     }
     if (!entry.types.length) {

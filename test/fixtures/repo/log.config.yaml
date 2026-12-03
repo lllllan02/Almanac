@@ -1,7 +1,6 @@
 domains:
   work: { label: 工作, report: true }
   study: { label: 学习 }
-  meta: { label: 本项目 }
   personal: { label: 个人 }
 types:
   done: 完成

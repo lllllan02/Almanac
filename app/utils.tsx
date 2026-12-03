@@ -93,7 +93,6 @@ const FALLBACK_TYPE: Record<string, string> = {
 const FALLBACK_DOMAIN: Record<string, string> = {
   work: '工作',
   study: '学习',
-  meta: '本项目',
   personal: '个人',
   other: '未分类',
 };
