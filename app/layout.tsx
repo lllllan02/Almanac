@@ -441,13 +441,18 @@ function Help() {
   );
 }
 
-export function Toc() {
+export function Toc({ inline = false }: { inline?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const toc = ref.current;
     if (!toc) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let links: { link: HTMLAnchorElement; head: HTMLElement }[] = [];
+
+    const setBodyMode = (on: boolean) => {
+      document.body.classList.toggle('has-toc', on);
+      document.body.classList.toggle('toc-inline', on && inline);
+    };
 
     const build = () => {
       const heads = [...document.querySelectorAll('#content .md h2, #content .md h3')].filter(
@@ -458,11 +463,11 @@ export function Toc() {
       const hide = heads.length < 3 || route.value.name === 'overview';
       if (hide) {
         toc.hidden = true;
-        document.body.classList.remove('has-toc');
+        setBodyMode(false);
         return;
       }
       toc.hidden = false;
-      document.body.classList.add('has-toc');
+      setBodyMode(true);
       const title = document.createElement('h2');
       title.textContent = '本页目录';
       toc.append(title);
@@ -496,7 +501,9 @@ export function Toc() {
     build();
     const content = document.getElementById('content');
     const observer = content
-      ? new MutationObserver(() => {
+      ? new MutationObserver((records) => {
+          // 目录跟着正文变；目录自己插节点也会触发，别把自己当成正文变化
+          if (!records.some((record) => !toc.contains(record.target))) return;
           if (timer) clearTimeout(timer);
           timer = setTimeout(build, 60);
         })
@@ -507,9 +514,18 @@ export function Toc() {
       observer?.disconnect();
       if (timer) clearTimeout(timer);
       window.removeEventListener('scroll', spy);
+      document.body.classList.remove('has-toc', 'toc-inline');
     };
-  }, [route.value, revision.value]);
-  return <aside id="toc" aria-label="本页目录" hidden ref={ref} />;
+  }, [route.value, revision.value, inline]);
+  return (
+    <nav
+      id="toc"
+      class={inline ? 'side-card toc-card' : undefined}
+      aria-label="本页目录"
+      hidden
+      ref={ref}
+    />
+  );
 }
 
 function Lightbox() {
@@ -660,7 +676,7 @@ export function Layout({ children }: { children: ComponentChildren }) {
               <section id="content" tabindex={-1}>
                 {children}
               </section>
-              <Toc />
+              {route.value.name === 'day' ? null : <Toc />}
             </div>
           </div>
         </main>

@@ -3,7 +3,7 @@ import type { Roadmap, Subtask, Task } from '../../core/model.ts';
 import type { DocPayload } from '../api.ts';
 import { EntryList } from '../components/EntryList.tsx';
 import { isFiltering, matchesEntry } from '../filters.ts';
-import { canFilter, say, usePageHead } from '../layout.tsx';
+import { canFilter, say, Toc, usePageHead } from '../layout.tsx';
 import { dayHref, docHref } from '../router.ts';
 import { days, getDoc, index, revision } from '../store.ts';
 import {
@@ -173,6 +173,7 @@ export function DayPage({ date }: { date: string }) {
         )}
       </div>
       <aside class="day-side">
+        <Toc inline />
         <section class="side-card">
           <h3>这一天</h3>
           <dl class="side-stats">
@@ -195,7 +196,12 @@ export function DayPage({ date }: { date: string }) {
             <>
               <div class="side-bar" role="img" aria-label="当天归属分布">
                 {domainRows.map(([key, n]) => (
-                  <span key={key} class={`seg dom-${key}`} style={{ flex: n }} />
+                  <span
+                    key={key}
+                    class={`seg dom-${key}`}
+                    style={{ flex: n }}
+                    title={`${domainLabel(key)} ${n} 条`}
+                  />
                 ))}
               </div>
               <div class="side-legend">
@@ -210,34 +216,47 @@ export function DayPage({ date }: { date: string }) {
             </>
           ) : null}
         </section>
-        <section class="side-card">
+        <section class={`side-card${weekReport || monthReport ? '' : ' is-empty'}`}>
           <h3>相关总结</h3>
           {weekReport || monthReport ? (
             <div class="side-links">
               {weekReport ? (
                 <a href={docHref(weekReport.path)}>
                   <span>本周</span>
-                  {weekReport.period}
+                  <b>{weekReport.period}</b>
+                  <i aria-hidden="true">›</i>
                 </a>
               ) : null}
               {monthReport ? (
                 <a href={docHref(monthReport.path)}>
                   <span>本月</span>
-                  {monthReport.period}
+                  <b>{monthReport.period}</b>
+                  <i aria-hidden="true">›</i>
                 </a>
               ) : null}
             </div>
           ) : (
-            <p class="side-none">这一天还没有归入总结</p>
+            <p class="side-none">本周和本月都还没有总结</p>
           )}
         </section>
         <section class="side-card side-tip">
           <h3>快捷键</h3>
-          <p>
-            <kbd>[</kbd> <kbd>]</kbd> 切换前后一天
-            <br />
-            <kbd>Ctrl</kbd> <kbd>K</kbd> 搜索全部内容
-          </p>
+          <dl class="side-keys">
+            <div>
+              <dt>
+                <kbd>[</kbd>
+                <kbd>]</kbd>
+              </dt>
+              <dd>切换前后一天</dd>
+            </div>
+            <div>
+              <dt>
+                <kbd>Ctrl</kbd>
+                <kbd>K</kbd>
+              </dt>
+              <dd>搜索全部内容</dd>
+            </div>
+          </dl>
         </section>
       </aside>
     </div>

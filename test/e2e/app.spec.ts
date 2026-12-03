@@ -60,6 +60,11 @@ test('某一天：整理与流水两个页签', async ({ page }) => {
   await page.goto('/#/day/2026-12-01');
   await expect(page.locator('.tabs button', { hasText: '整理' })).toHaveClass(/on/);
   await expect(page.locator('.summary h2', { hasText: '工作整理' })).toBeVisible();
+  // 标题不再带 markdown 前缀，目录并进右侧栏
+  await expect(page.locator('.summary h2').first()).toHaveText('工作整理');
+  const toc = page.locator('.day-side #toc');
+  await expect(toc).toBeVisible();
+  await expect(toc.locator('a').first()).toHaveText('工作整理');
   await page.locator('.tabs button', { hasText: '流水' }).click();
   await expect(page.locator('.entry').first()).toBeVisible();
   expect(errors).toEqual([]);

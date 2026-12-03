@@ -18,7 +18,7 @@ test('流水：标题、时间和树结构', () => {
   assert.equal(day.flat.length, 9);
   assert.equal(day.entries[0].time, '09:10');
   assert.equal(day.entries[0].children.length, 2);
-  assert.equal(day.entries[0].children[0].line, 14);
+  assert.equal(day.entries[0].children[0].line, 18);
 });
 
 test('流水：子要点继承归属和类型', () => {
@@ -37,8 +37,19 @@ test('流水：行内代码和色值不算标签', () => {
   assert.ok(all.includes('done'));
 });
 
-test('整理节只保留有内容的', () => {
-  assert.equal(day.summary.length, 1);
-  assert.match(day.summary[0].head, /工作整理/);
+test('整理节取节名和正文，丢掉没有正文的小节', () => {
+  assert.equal(day.summary.length, 2);
+  assert.equal(day.summary[0].head, '工作整理');
   assert.match(day.summary[0].body, /整理后的几句话/);
+  assert.equal(day.summary[1].head, '其他整理');
+
+  const small = parseDay(
+    '# 2026-01-01 周四\n\n## 工作整理\n\n有内容\n\n## 其他整理\n\n## 流水\n',
+    'daily/2026/2026-01-01.md',
+    config,
+  );
+  assert.deepEqual(
+    small.summary.map((s) => s.head),
+    ['工作整理'],
+  );
 });

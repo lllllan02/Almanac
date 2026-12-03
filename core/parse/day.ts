@@ -29,7 +29,7 @@ export function parseDay(md: string, filePath: string, config: Config): Day {
       .filter((l) => !l.trim().startsWith('<!--'))
       .join('\n')
       .trim();
-    if (body) summary.push({ head: section.heading, body });
+    if (body) summary.push({ head: section.name, body });
   }
 
   const flow = sectionsOf(text).find((s) => s.name.includes('流水'));
