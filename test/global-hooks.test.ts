@@ -11,6 +11,7 @@ const CHECK_DAILY = path.join(HOOKS, 'check-daily.sh');
 const STOP_CHECK = path.join(HOOKS, 'stop-check.sh');
 const GUARD_BASH = path.join(HOOKS, 'guard-bash.sh');
 const INJECT_TIME = path.join(HOOKS, 'inject-time.sh');
+const REMIND_CONVENTIONS = path.join(HOOKS, 'remind-conventions.sh');
 
 /** 全局 hook 是仓库外的副本，这里用真实输入验证它们的行为 */
 function run(hook: string, input: unknown, env: Record<string, string> = {}) {
@@ -186,4 +187,15 @@ test('全局 hook：每轮注入真实时间和今天的流水路径', {
   const context = payload.hookSpecificOutput?.additionalContext ?? '';
   assert.match(context, /当前时间 \d{2}:\d{2}/);
   assert.match(context, /\/daily\/\d{4}\/\d{4}-\d{2}-\d{2}\.md/);
+});
+
+test('全局 hook：用户纠正时提醒记规范，普通请求和长文本不提醒', {
+  skip: !existsSync(REMIND_CONVENTIONS),
+}, () => {
+  const remind = (prompt: string) => run(REMIND_CONVENTIONS, { prompt }).stdout.trim();
+
+  assert.match(remind('不对，你又漏了测试'), /conventions-record/);
+  assert.match(remind('别猜了，先看日志'), /conventions-record/);
+  assert.equal(remind('帮我加一个导出按钮'), '');
+  assert.equal(remind(`不对${'x'.repeat(600)}`), '');
 });
