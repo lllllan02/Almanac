@@ -1,0 +1,300 @@
+#!/usr/bin/env node
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { access, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadConfig } from './core/config.ts';
+import { parseFrontMatter, str } from './core/frontmatter.ts';
+import { lintDocs } from './core/lint/index.ts';
+import { diff, MIGRATIONS } from './core/migrate/index.ts';
+import type { Config } from './core/model.ts';
+import { listContentFiles, loadRepo } from './core/scan.ts';
+
+const WEB_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+function rootFromArgs(): string {
+  const args = process.argv.slice(2);
+  const eq = args.find((a) => a.startsWith('--dir='));
+  const i = args.indexOf('--dir');
+  const fromArg = eq ? eq.slice(6) : i > -1 ? args[i + 1] : '';
+  const cand = fromArg || process.env.LOG_ROOT || '';
+  if (cand) return path.resolve(cand);
+  // 从仓库根跑用当前目录；从 web/ 里跑（npm --prefix web）用上一级
+  const cwd = process.cwd();
+  return existsSync(path.join(cwd, 'log.config.yaml')) ? cwd : path.resolve(WEB_DIR, '..');
+}
+
+const ROOT = rootFromArgs();
+
+function hasFlag(name: string): boolean {
+  return process.argv.includes(name);
+}
+
+function out(line = ''): void {
+  process.stdout.write(`${line}\n`);
+}
+
+async function cmdLint(): Promise<number> {
+  const config = await loadConfig(ROOT);
+  let docs = await loadRepo(ROOT, config);
+  if (hasFlag('--changed')) {
+    const changed = changedFiles();
+    docs = docs.filter((d) => changed.has(d.path));
+  }
+  const problems = await lintDocs({ root: ROOT, config, docs });
+  const shown = hasFlag('--quiet') ? problems.filter((p) => p.level === 'error') : problems;
+  if (hasFlag('--json')) {
+    out(
+      JSON.stringify(
+        { problems: shown, errors: shown.filter((p) => p.level === 'error').length },
+        null,
+        2,
+      ),
+    );
+  } else {
+    for (const p of shown) out(`${p.file}:${p.line} ${p.level} ${p.rule} ${p.message}`);
+    const errors = problems.filter((p) => p.level === 'error').length;
+    const warns = problems.length - errors;
+    out(`\n${errors} error, ${warns} warn`);
+  }
+  return shown.some((p) => p.level === 'error') ? 1 : 0;
+}
+
+function changedFiles(): Set<string> {
+  const set = new Set<string>();
+  try {
+    const diffOut = execFileSync('git', ['diff', '--name-only', 'HEAD', '--'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+    for (const f of diffOut.split('\n')) if (f.endsWith('.md')) set.add(f);
+    const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+    for (const f of untracked.split('\n')) if (f.endsWith('.md')) set.add(f);
+  } catch {
+    /* 不是 git 仓库时全部检查 */
+    return new Set();
+  }
+  return set;
+}
+
+async function cmdMigrate(name: string): Promise<number> {
+  const migration = MIGRATIONS[name];
+  if (!migration) {
+    out(`用法：log migrate <${Object.keys(MIGRATIONS).join('|')}> [--write]`);
+    return 2;
+  }
+  const files = await listContentFiles(ROOT);
+  let changed = 0;
+  for (const file of files) {
+    const abs = path.join(ROOT, file);
+    const before = await readFile(abs, 'utf8');
+    const after = migration.apply(file, before);
+    if (after === null || after === before) continue;
+    changed++;
+    if (hasFlag('--write')) {
+      await writeFile(abs, after, 'utf8');
+      out(`改：${file}`);
+    } else {
+      out(diff(file, before, after));
+    }
+  }
+  out(`\n${changed} 个文件${hasFlag('--write') ? '已写入' : '有改动（加 --write 才写入）'}`);
+  return 0;
+}
+
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+function isoWeek(date: Date): { year: number; week: number } {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return { year: d.getUTCFullYear(), week };
+}
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function dateTime(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function today(): string {
+  return dateTime().slice(0, 10);
+}
+
+async function fillTemplate(name: string, values: Record<string, string>): Promise<string> {
+  let text: string;
+  try {
+    text = await readFile(path.join(ROOT, 'templates', name), 'utf8');
+  } catch {
+    throw new Error(`找不到模板 templates/${name}`);
+  }
+  return text.replace(/\{\{([A-Z]+)\}\}/g, (m, key: string) => values[key] ?? m);
+}
+
+async function exists(file: string): Promise<boolean> {
+  try {
+    await access(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function writeNew(rel: string, content: string): Promise<void> {
+  const abs = path.join(ROOT, rel);
+  await mkdir(path.dirname(abs), { recursive: true });
+  if (await exists(abs)) {
+    out(`${rel} 已存在，没有覆盖`);
+    return;
+  }
+  await writeFile(abs, content, 'utf8');
+  out(rel);
+}
+
+function checkSlug(slug: string): void {
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
+    throw new Error(`slug 只能用小写字母、数字和 -：${slug}`);
+  }
+}
+
+async function nextTaskId(): Promise<string> {
+  let max = 0;
+  try {
+    for (const f of await readdir(path.join(ROOT, 'tasks'))) {
+      if (!f.endsWith('.md')) continue;
+      const { meta } = parseFrontMatter(await readFile(path.join(ROOT, 'tasks', f), 'utf8'));
+      const m = str(meta, 'id').match(/^T-0*(\d+)$/);
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+  } catch {
+    /* 还没有任务 */
+  }
+  return `T-${String(max + 1).padStart(3, '0')}`;
+}
+
+async function cmdNew(kind: string, args: string[]): Promise<number> {
+  const now = dateTime();
+  const date = today();
+  if (kind === 'day' || !kind) {
+    const y = date.slice(0, 4);
+    const weekday = WEEKDAYS[new Date(`${date}T00:00:00`).getDay()];
+    await writeNew(
+      `daily/${y}/${date}.md`,
+      await fillTemplate('daily.md', { DATE: date, WEEKDAY: weekday }),
+    );
+    return 0;
+  }
+  if (kind === 'task') {
+    const [slug, ...rest] = args;
+    checkSlug(slug ?? '');
+    const title = rest.join(' ');
+    const id = await nextTaskId();
+    await writeNew(
+      `tasks/${slug}.md`,
+      await fillTemplate('task.md', { TITLE: title, ID: id, DATETIME: now, DATE: date }),
+    );
+    out(`编号：${id}`);
+    return 0;
+  }
+  if (kind === 'issue') {
+    const [slug, ...rest] = args;
+    checkSlug(slug ?? '');
+    await writeNew(
+      `issues/${date}-${slug}.md`,
+      await fillTemplate('issue.md', { TITLE: rest.join(' '), DATETIME: now }),
+    );
+    return 0;
+  }
+  if (kind === 'note') {
+    const [slug, ...rest] = args;
+    checkSlug(slug ?? '');
+    const topic = slug.split('-')[0] ?? '';
+    await writeNew(
+      `learning/notes/${slug}.md`,
+      await fillTemplate('note.md', {
+        TITLE: rest.join(' '),
+        DATETIME: now,
+        TOPIC: topic,
+        SOURCE: '',
+      }),
+    );
+    return 0;
+  }
+  if (kind === 'roadmap') {
+    const [topic, ...rest] = args;
+    checkSlug(topic ?? '');
+    await writeNew(
+      `learning/roadmaps/${topic}.md`,
+      await fillTemplate('roadmap.md', { TITLE: rest.join(' '), DATETIME: now }),
+    );
+    return 0;
+  }
+  if (kind === 'weekly') {
+    const d = new Date(`${date}T00:00:00`);
+    const { year, week } = isoWeek(d);
+    const label = `${year}-W${pad(week)}`;
+    const monday = new Date(d);
+    monday.setDate(monday.getDate() - ((d.getDay() + 6) % 7));
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    const range = `${pad(monday.getMonth() + 1)}-${pad(monday.getDate())} – ${pad(sunday.getMonth() + 1)}-${pad(sunday.getDate())}`;
+    await writeNew(
+      `learning/weekly/${label}.md`,
+      await fillTemplate('weekly.md', { WEEK: label, RANGE: range, DATETIME: now }),
+    );
+    return 0;
+  }
+  if (kind === 'report') {
+    const period = args[0] ?? '';
+    if (!period) {
+      out('用法：log new report <2026-W48 | 2026-11>');
+      return 2;
+    }
+    await writeNew(
+      `reports/${period}.md`,
+      await fillTemplate('report.md', { TITLE: period, PERIOD: period, DATETIME: now }),
+    );
+    return 0;
+  }
+  out('用法：log new [day|task|issue|note|roadmap|weekly|report] ...');
+  return 2;
+}
+
+async function cmdTasks(): Promise<number> {
+  const config: Config = await loadConfig(ROOT);
+  const docs = await loadRepo(ROOT, config);
+  const tasks = docs.filter((d) => d.kind === 'task');
+  for (const t of tasks) out(`${t.id || '-'}\t${t.status}\t${t.title}\t${t.path}`);
+  if (!tasks.length) out('还没有任务');
+  return 0;
+}
+
+async function main(): Promise<number> {
+  const [cmd, ...rest] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  if (cmd === 'lint') return cmdLint();
+  if (cmd === 'migrate') return cmdMigrate(rest[0] ?? '');
+  if (cmd === 'new') return cmdNew(rest[0] ?? 'day', rest.slice(1));
+  if (cmd === 'tasks') return cmdTasks();
+  out('用法：log <lint|migrate|new|tasks>');
+  out('  lint [--changed] [--quiet] [--json]');
+  out(`  migrate <${Object.keys(MIGRATIONS).join('|')}> [--write]`);
+  out('  new [day|task|issue|note|roadmap|weekly|report] ...');
+  out('  tasks');
+  return cmd ? 2 : 0;
+}
+
+main()
+  .then((code) => process.exit(code))
+  .catch((err: unknown) => {
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(1);
+  });

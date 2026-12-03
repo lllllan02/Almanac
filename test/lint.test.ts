@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { parseConfig } from '../core/config.ts';
+import { lintDocs } from '../core/lint/index.ts';
+import { loadRepo } from '../core/scan.ts';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures/repo');
+const config = parseConfig(await readFile(path.join(ROOT, 'log.config.yaml'), 'utf8'));
+const docs = await loadRepo(ROOT, config);
+const problems = await lintDocs({
+  root: ROOT,
+  config,
+  docs,
+  now: new Date('2026-12-03T12:00:00'),
+});
+const rules = problems.map((p) => p.rule);
+
+test('lint：缺归属、缺类型、时间倒序', () => {
+  const missing = problems.filter((p) => p.rule === 'entry-domain');
+  assert.equal(missing.length, 1);
+  assert.equal(problems.filter((p) => p.rule === 'entry-type').length, 2);
+  assert.equal(problems.filter((p) => p.rule === 'entry-order').length, 1);
+});
+
+test('lint：未知标签和废弃节点类型', () => {
+  assert.ok(rules.includes('entry-unknown-tag'));
+  assert.ok(rules.includes('task-node-type'));
+});
+
+test('lint：勾选叶子缺完成日期', () => {
+  const hit = problems.find((p) => p.rule === 'task-done-date');
+  assert.ok(hit);
+  assert.match(hit.message, /只勾了没写日期|导出接口/);
+});
+
+test('lint：总结缺 period、文档有一级标题', () => {
+  assert.ok(problems.some((p) => p.rule === 'meta-required' && p.file.includes('2026-W48')));
+  assert.ok(problems.some((p) => p.rule === 'doc-h1' && p.file.includes('old-style')));
+});
+
+test('lint：绝对路径和未登记附件', () => {
+  assert.ok(problems.some((p) => p.rule === 'link-absolute'));
+  assert.ok(
+    problems.some((p) => p.rule === 'attachment-unindexed' && p.message.includes('missing.png')),
+  );
+});
+
+test('lint：project 不在词表', () => {
+  assert.ok(!problems.some((p) => p.rule === 'task-project'));
+});

@@ -1,0 +1,22 @@
+import { docTitle, list, num, parseFrontMatter, str } from '../frontmatter.ts';
+import { linksOf } from '../links.ts';
+import type { Config, Note } from '../model.ts';
+
+export function parseNote(md: string, filePath: string, config: Config): Note {
+  const { meta, body, bodyLine } = parseFrontMatter(md);
+  return {
+    kind: 'note',
+    path: filePath,
+    title: docTitle(meta, body, filePath),
+    roadmap: str(meta, 'roadmap'),
+    step: num(meta, 'step'),
+    source: str(meta, 'source'),
+    author: str(meta, 'author'),
+    created: str(meta, 'created'),
+    updated: str(meta, 'updated'),
+    tags: list(meta, 'tags'),
+    links: linksOf(body, config, bodyLine),
+    frontmatter: meta,
+    body,
+  };
+}

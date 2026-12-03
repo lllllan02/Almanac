@@ -1,0 +1,23 @@
+domains:
+  work: { label: 工作, report: true }
+  study: { label: 学习 }
+  meta: { label: 本项目 }
+  personal: { label: 个人 }
+types:
+  done: 完成
+  bug: 问题
+  decision: 决定
+  meeting: 会议
+  learn: 学到
+  help: 协助
+  risk: 风险
+  idea: 想法
+  misc: 其他
+taskNodeTypes: [创建, 开始, 截止, 完成, 延期, 搁置, 恢复, 决定, 会议, 待决]
+status:
+  task: [未开始, 进行中, 已完成, 搁置]
+  issue: [进行中, 已解决, 搁置]
+  weekly: [进行中, 已完成, 未完成]
+projects: [配置审计平台, 本机服务与工具]
+repos:
+  audit-platform: ~/hik/audit-platform
