@@ -21,3 +21,4 @@ status:
 projects: [配置审计平台, 本机服务与工具]
 repos:
   audit-platform: ~/hik/audit-platform
+  demo: ./vendor/foreign

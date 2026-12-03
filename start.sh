@@ -9,4 +9,4 @@ if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
   shift
 fi
 export PORT
-exec node web/server.mjs "$@"
+exec node web/server/main.ts "$@"

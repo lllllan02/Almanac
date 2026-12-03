@@ -32,7 +32,7 @@ export function parseConfig(text: string): Config {
   return parsed.data;
 }
 
-/** 读仓库根的 log.config.yaml，repos 里的 ~ 展开成当前用户目录。 */
+/** 读仓库根的 log.config.yaml，repos 里的 ~ 展开成当前用户目录，相对路径按仓库根解析。 */
 export async function loadConfig(root: string): Promise<Config> {
   const file = path.join(root, CONFIG_FILE);
   let text: string;
@@ -45,7 +45,8 @@ export async function loadConfig(root: string): Promise<Config> {
   const home = process.env.HOME ?? '';
   const repos: Record<string, string> = {};
   for (const [name, target] of Object.entries(config.repos)) {
-    repos[name] = expandHome(target, home);
+    const expanded = expandHome(target, home);
+    repos[name] = path.isAbsolute(expanded) ? expanded : path.resolve(root, expanded);
   }
   return { ...config, repos };
 }

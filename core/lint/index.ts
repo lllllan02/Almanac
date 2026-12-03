@@ -83,7 +83,7 @@ export async function lintDocs(input: LintInput): Promise<Problem[]> {
   );
 
   for (const doc of docs) {
-    await fillExists(doc.links, root, config);
+    await fillExists(doc.links, root, config, doc.path);
   }
 
   for (const doc of docs) {

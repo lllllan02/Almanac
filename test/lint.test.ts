@@ -41,6 +41,10 @@ test('lint：总结缺 period、文档有一级标题', () => {
   assert.ok(problems.some((p) => p.rule === 'doc-h1' && p.file.includes('old-style')));
 });
 
+test('lint：附件索引里的文件名链接按附件算', () => {
+  assert.ok(!problems.some((p) => p.rule === 'link-missing' && p.file === 'attachments/README.md'));
+});
+
 test('lint：绝对路径和未登记附件', () => {
   assert.ok(problems.some((p) => p.rule === 'link-absolute'));
   assert.ok(

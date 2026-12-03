@@ -96,15 +96,35 @@ export async function linkExists(link: LinkRef, root: string, config: Config): P
   return false;
 }
 
-/** 批量补 exists，原地返回 */
+/**
+ * 批量补 exists，原地返回。
+ * 传了文档路径时，根目录相对路径找不到会再按文档所在目录试一次；
+ * 落在 attachments/ 下的算附件（附件索引里就写文件名）。
+ */
 export async function fillExists(
   links: LinkRef[],
   root: string,
   config: Config,
+  from?: string,
 ): Promise<LinkRef[]> {
   await Promise.all(
     links.map(async (link) => {
       link.exists = await linkExists(link, root, config);
+      if (link.exists || link.kind !== 'local' || !from) return;
+      const dir = path.posix.dirname(from);
+      if (dir === '.') return;
+      const joined = path.posix.normalize(path.posix.join(dir, link.path));
+      if (joined.startsWith('..')) return;
+      const candidate: LinkRef = { ...link, path: joined };
+      if (await linkExists(candidate, root, config)) {
+        link.exists = true;
+        if (joined.startsWith('attachments/')) {
+          link.kind = 'attachment';
+          link.path = joined.slice('attachments/'.length);
+        } else {
+          link.path = joined;
+        }
+      }
     }),
   );
   return links;
