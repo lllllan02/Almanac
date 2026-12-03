@@ -1,6 +1,7 @@
 /**
- * 给页面拍基线截图：node web/test/e2e/screenshots.mjs <输出目录> [地址]
- * 默认对 9 个页面各拍浅色 / 深色一张，宽 1440。产物不进 git，只做人工对比。
+ * 给页面拍截图：node web/test/e2e/screenshots.mjs [输出目录] [地址]
+ * 默认对 9 个页面各拍浅色 / 深色一张，宽 1440；默认连 `./web/start.sh` 的 8777。
+ * 产物不进 git，只做人工对比。
  */
 import { mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -14,8 +15,8 @@ if (existsSync(libs) && !(process.env.LD_LIBRARY_PATH ?? '').includes(libs)) {
   process.env.LD_LIBRARY_PATH = [libs, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
 }
 
-const out = process.argv[2] || 'web/test/e2e/baseline-old';
-const base = process.argv[3] || 'http://127.0.0.1:8799';
+const out = process.argv[2] || 'web/test/e2e/shots';
+const base = process.argv[3] || 'http://127.0.0.1:8777';
 const pages = [
   ['overview', '#/'],
   ['timeline', '#/timeline'],

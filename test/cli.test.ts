@@ -72,3 +72,34 @@ test('cli：lint 有 error 时退出码 1', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('cli：--baseline 忽略已知问题，仍报新问题', async () => {
+  const dir = await tempRepo();
+  try {
+    // 先跑一遍全量 lint，把结果当作“已知问题”的基线（命令本身会因 error 退出 1）
+    let baseline = '';
+    try {
+      run(['lint'], dir);
+    } catch (err: unknown) {
+      baseline = (err as { stdout?: string }).stdout ?? '';
+    }
+    assert.match(baseline, /entry-type/);
+    await writeFile(path.join(dir, 'baseline.txt'), baseline);
+
+    const clean = run(['lint', '--quiet', '--baseline', 'baseline.txt'], dir);
+    assert.match(clean, /0 error/);
+
+    // 在已有文件里新增一条缺类型的流水，基线之外的新问题仍应报出来
+    const day = path.join(dir, 'daily/2026/2026-12-01.md');
+    await writeFile(day, `${await readFile(day, 'utf8')}- 23:59 #work 新加的缺类型条目\n`);
+    assert.throws(
+      () => run(['lint', '--quiet', '--baseline', 'baseline.txt'], dir),
+      (err: unknown) => {
+        const e = err as { status?: number; stdout?: string };
+        return e.status === 1 && /entry-type/.test(e.stdout ?? '');
+      },
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './core/config.ts';
 import { parseFrontMatter, str } from './core/frontmatter.ts';
+import { filterBaseline, loadBaseline } from './core/lint/baseline.ts';
 import { lintDocs } from './core/lint/index.ts';
 import { diff, MIGRATIONS } from './core/migrate/index.ts';
 import type { Config } from './core/model.ts';
@@ -31,6 +32,15 @@ function hasFlag(name: string): boolean {
   return process.argv.includes(name);
 }
 
+/** 取 `--name value` 或 `--name=value` 的值 */
+function flagValue(name: string): string {
+  const args = process.argv.slice(2);
+  const eq = args.find((a) => a.startsWith(`${name}=`));
+  if (eq) return eq.slice(name.length + 1);
+  const i = args.indexOf(name);
+  return i > -1 ? (args[i + 1] ?? '') : '';
+}
+
 function out(line = ''): void {
   process.stdout.write(`${line}\n`);
 }
@@ -42,7 +52,12 @@ async function cmdLint(): Promise<number> {
     const changed = changedFiles();
     docs = docs.filter((d) => changed.has(d.path));
   }
-  const problems = await lintDocs({ root: ROOT, config, docs });
+  let problems = await lintDocs({ root: ROOT, config, docs });
+  const baselinePath = flagValue('--baseline');
+  if (baselinePath) {
+    const baseline = await loadBaseline(path.resolve(ROOT, baselinePath));
+    problems = filterBaseline(problems, baseline);
+  }
   const shown = hasFlag('--quiet') ? problems.filter((p) => p.level === 'error') : problems;
   if (hasFlag('--json')) {
     out(
@@ -285,7 +300,7 @@ async function main(): Promise<number> {
   if (cmd === 'new') return cmdNew(rest[0] ?? 'day', rest.slice(1));
   if (cmd === 'tasks') return cmdTasks();
   out('用法：log <lint|migrate|new|tasks>');
-  out('  lint [--changed] [--quiet] [--json]');
+  out('  lint [--changed] [--quiet] [--json] [--baseline <file>]');
   out(`  migrate <${Object.keys(MIGRATIONS).join('|')}> [--write]`);
   out('  new [day|task|issue|note|roadmap|weekly|report] ...');
   out('  tasks');
