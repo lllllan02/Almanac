@@ -173,7 +173,6 @@ export function DayPage({ date }: { date: string }) {
         )}
       </div>
       <aside class="day-side">
-        <Toc inline />
         <section class="side-card">
           <h3>这一天</h3>
           <dl class="side-stats">
@@ -258,6 +257,7 @@ export function DayPage({ date }: { date: string }) {
             </div>
           </dl>
         </section>
+        <Toc inline />
       </aside>
     </div>
   );

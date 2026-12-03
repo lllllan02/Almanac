@@ -65,6 +65,8 @@ test('某一天：整理与流水两个页签', async ({ page }) => {
   const toc = page.locator('.day-side #toc');
   await expect(toc).toBeVisible();
   await expect(toc.locator('a').first()).toHaveText('工作整理');
+  // 目录排在侧栏最后，吸附时不会压住上面的卡片
+  await expect(page.locator('.day-side > :last-child')).toHaveId('toc');
   await page.locator('.tabs button', { hasText: '流水' }).click();
   await expect(page.locator('.entry').first()).toBeVisible();
   expect(errors).toEqual([]);

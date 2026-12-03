@@ -4701,7 +4701,7 @@ a.stat:hover {
   top: calc(var(--topbar-h) + 80px);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 .side-card {
   background: var(--panel);
