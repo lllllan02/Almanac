@@ -3,16 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { docHref, roadmapHref, taskHref } from '../router.ts';
 import { index, problems } from '../store.ts';
-import {
-  Empty,
-  inlineHtml,
-  Meter,
-  pct,
-  shortDate,
-  stripTags,
-  TaskAxis,
-  todayKey,
-} from '../utils.tsx';
+import { Empty, inlineHtml, Meter, pct, shortDate, stripTags, todayKey } from '../utils.tsx';
 
 function dueText(due: string): string {
   if (!due) return '';
@@ -22,6 +13,17 @@ function dueText(due: string): string {
   if (Number.isNaN(b)) return '';
   const d = Math.round((b - a) / 86400000);
   return d > 0 ? `还剩 ${d} 天` : d === 0 ? '今天截止' : `已过 ${-d} 天`;
+}
+
+/** 流水开头常是任务自己的链接，卡片里不用再显示一遍 */
+function stripLeadingTaskLink(text: string, id: string): string {
+  if (!id) return text;
+  const prefix = `[${id}](`;
+  if (text.startsWith(prefix)) {
+    const end = text.indexOf(')', prefix.length);
+    if (end !== -1) return text.slice(end + 1).trim();
+  }
+  return text.startsWith(`${id} `) ? text.slice(id.length + 1).trim() : text;
 }
 
 function statusPill(status: string) {
@@ -88,63 +90,103 @@ export function TaskListPage() {
             <span>{list.length}</span>
           </div>
           <div class="task-cards">
-            {list.map((t) => (
-              <a class="task-row" href={taskHref(t.path)} key={t.path}>
-                <span class="task-line">
-                  {statusPill(t.status)}
-                  {t.id ? (
-                    <span class="copy-chip task-id" data-copy={t.id} title="点击复制编号">
-                      {t.id}
+            {list.map((t) => {
+              const today = todayKey();
+              const next = t.deadlines
+                .filter((d) => d.date >= today)
+                .sort((a, b) => a.date.localeCompare(b.date))[0];
+              const percent = t.progress.total ? pct(t.progress.done, t.progress.total) : 0;
+              const event = t.events[0];
+              const eventText = event ? stripLeadingTaskLink(stripTags(event.text), t.id) : '';
+              return (
+                <a class="task-row" href={taskHref(t.path)} key={t.path}>
+                  <div class="task-head">
+                    <div class="task-head-main">
+                      {statusPill(t.status)}
+                      {t.id ? (
+                        <span class="copy-chip task-id" data-copy={t.id} title="点击复制编号">
+                          {t.id}
+                        </span>
+                      ) : null}
+                      <span class="task-title">{t.title}</span>
+                    </div>
+                    <div class="task-head-meta">
+                      {t.project ? <span class="task-project">{t.project}</span> : null}
+                      {t.due ? (
+                        <span class={`due-badge${t.due < today ? ' overdue' : ''}`}>
+                          {`${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8, 10))}`}
+                          {dueText(t.due) ? ` · ${dueText(t.due)}` : ''}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div class="task-progress-line">
+                    <span class="task-progress-num">
+                      子任务{' '}
+                      {t.progress.total ? (
+                        <>
+                          <b>{t.progress.done}</b>/{t.progress.total}
+                        </>
+                      ) : (
+                        '未拆分'
+                      )}
                     </span>
+                    <Meter done={t.progress.done} total={t.progress.total} />
+                    <span class="task-progress-pct">{t.progress.total ? `${percent}%` : '—'}</span>
+                  </div>
+
+                  {t.subtasks.length ? (
+                    <div class="task-subs">
+                      {t.subtasks.slice(0, 5).map((sub, i) => (
+                        <div
+                          key={`${t.path}-${i}`}
+                          class={`sub-item${sub.complete ? ' done' : ''}`}
+                        >
+                          <span class="sub-mark" aria-hidden="true" />
+                          <span class="sub-text" title={stripTags(sub.text)}>
+                            {stripTags(sub.text)}
+                          </span>
+                          {sub.total > 0 ? (
+                            <span class="sub-count">
+                              {sub.done}/{sub.total}
+                            </span>
+                          ) : null}
+                        </div>
+                      ))}
+                      {t.subtasks.length > 5 ? (
+                        <div class="sub-more">还有 {t.subtasks.length - 5} 项</div>
+                      ) : null}
+                    </div>
                   ) : null}
-                  <span class="task-title">{t.title}</span>
-                  {t.project ? <span class="task-project">{t.project}</span> : null}
-                  {t.due ? (
-                    <span class={`due-badge${t.due < todayKey() ? ' overdue' : ''}`}>
-                      {`${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8, 10))}`}
-                      {dueText(t.due) ? ` · ${dueText(t.due)}` : ''}
-                    </span>
+
+                  {next || t.events.length ? (
+                    <div class="task-foot">
+                      {next ? (
+                        <span class="task-foot-item">
+                          <span class="task-foot-k">下一节点</span>
+                          <b>{shortDate(next.date)}</b>
+                          <span class="task-foot-text" title={next.text}>
+                            {next.text}
+                          </span>
+                        </span>
+                      ) : null}
+                      {event ? (
+                        <span class="task-foot-item">
+                          <span class="task-foot-k">最近</span>
+                          <b>{shortDate(event.date)}</b>
+                          <span
+                            class="task-foot-text"
+                            title={eventText}
+                            dangerouslySetInnerHTML={{ __html: inlineHtml(eventText) }}
+                          />
+                        </span>
+                      ) : null}
+                    </div>
                   ) : null}
-                  <span class="meter-num">
-                    子任务{' '}
-                    {t.progress.total
-                      ? `${t.progress.done}/${t.progress.total} · ${pct(t.progress.done, t.progress.total)}%`
-                      : '未拆分'}
-                  </span>
-                </span>
-                <Meter done={t.progress.done} total={t.progress.total} />
-                <TaskAxis task={t} today={todayKey()} />
-                {t.subtasks.length ? (
-                  <span class="task-subs">
-                    {t.subtasks.slice(0, 6).map((sub, i) => (
-                      <span
-                        key={`${t.path}-${i}`}
-                        class={`ts${sub.complete ? ' done' : ''}`}
-                        title={`${sub.text} ${sub.done}/${sub.total}`}
-                      >
-                        {stripTags(sub.text)}
-                        {sub.total > 1 ? (
-                          <b>
-                            {sub.done}/{sub.total}
-                          </b>
-                        ) : null}
-                      </span>
-                    ))}
-                    {t.subtasks.length > 6 ? (
-                      <span class="ts more">+{t.subtasks.length - 6}</span>
-                    ) : null}
-                  </span>
-                ) : null}
-                {t.events.length ? (
-                  <span class="task-last">
-                    <b>{shortDate(t.events[0].date)}</b>{' '}
-                    <span
-                      dangerouslySetInnerHTML={{ __html: inlineHtml(stripTags(t.events[0].text)) }}
-                    />
-                  </span>
-                ) : null}
-              </a>
-            ))}
+                </a>
+              );
+            })}
           </div>
         </section>
       ))}

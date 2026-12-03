@@ -294,47 +294,55 @@ export function OverviewPage() {
               <span class="card-sub">{todoTotal ? `${todoTotal} 项` : ''}</span>
             </div>
             {todoGroups.length ? (
-              todoGroups.map((group) => (
-                <div class="todo-group" key={group.task.path}>
-                  <a class="todo-group-head" href={taskHref(group.task.path)}>
-                    {group.task.id ? (
-                      // biome-ignore lint/a11y/useSemanticElements: 编号在链接卡片里，不能再放 button
-                      <span
-                        class="copy-chip task-id"
-                        data-copy={group.task.id}
-                        role="button"
-                        tabIndex={0}
-                      >
-                        {group.task.id}
-                        <span class="copy-ico" aria-hidden="true" />
-                      </span>
+              todoGroups.map((group) => {
+                const visible = group.items.slice(0, 3);
+                const parents = new Set(
+                  visible.map((item) => stripTags(item.parent)).filter(Boolean),
+                );
+                const commonParent = parents.size === 1 ? [...parents][0] : '';
+                return (
+                  <div class="todo-group" key={group.task.path}>
+                    <a class="todo-group-head" href={taskHref(group.task.path)}>
+                      {group.task.id ? (
+                        // biome-ignore lint/a11y/useSemanticElements: 编号在链接卡片里，不能再放 button
+                        <span
+                          class="copy-chip task-id"
+                          data-copy={group.task.id}
+                          role="button"
+                          tabIndex={0}
+                        >
+                          {group.task.id}
+                          <span class="copy-ico" aria-hidden="true" />
+                        </span>
+                      ) : null}
+                      <span class="todo-group-title">{group.task.title}</span>
+                      <b>{group.items.length}</b>
+                    </a>
+                    {commonParent ? <div class="todo-parent-label">{commonParent}</div> : null}
+                    <ul class="todo-list">
+                      {visible.map((item, i) => (
+                        <li key={`${group.task.path}-${i}`}>
+                          <a href={taskHref(group.task.path)}>
+                            <span class="todo-box" />
+                            <span class="todo-text">
+                              {!commonParent && item.parent ? (
+                                <span class="todo-parent">{stripTags(item.parent)}</span>
+                              ) : null}
+                              {stripTags(item.text)}
+                            </span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                    {group.items.length > 3 ? (
+                      <div class="todo-more">
+                        还有 {group.items.length - 3} 项，见
+                        <a href={taskHref(group.task.path)}>任务</a>
+                      </div>
                     ) : null}
-                    <span class="todo-group-title">{group.task.title}</span>
-                    <b>{group.items.length}</b>
-                  </a>
-                  <ul class="todo-list">
-                    {group.items.slice(0, 2).map((item, i) => (
-                      <li key={`${group.task.path}-${i}`}>
-                        <a href={taskHref(group.task.path)}>
-                          <span class="todo-box" />
-                          <span class="todo-text">
-                            {item.parent ? (
-                              <span class="todo-parent">{stripTags(item.parent)} ›</span>
-                            ) : null}{' '}
-                            {stripTags(item.text)}
-                          </span>
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                  {group.items.length > 2 ? (
-                    <div class="todo-more">
-                      还有 {group.items.length - 2} 项，见
-                      <a href={taskHref(group.task.path)}>任务</a>
-                    </div>
-                  ) : null}
-                </div>
-              ))
+                  </div>
+                );
+              })
             ) : (
               <div class="empty">任务里没有待做的子任务</div>
             )}
