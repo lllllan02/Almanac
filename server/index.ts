@@ -48,7 +48,10 @@ function splitSections(md: string): { lead: string; sections: { head: string; bo
 }
 
 function normalizeLocal(link: LinkRef): void {
-  if (link.kind === 'local' && !link.path.endsWith('.md')) link.path = `${link.path}.md`;
+  // 只给没有后缀的本地文档链接补 .md；附件和其它文件保留原后缀
+  if (link.kind === 'local' && path.posix.extname(link.path) === '') {
+    link.path = `${link.path}.md`;
+  }
 }
 
 /** 内存索引：结构化数据 + 渲染好的 HTML + 反向链接 + 搜索 */

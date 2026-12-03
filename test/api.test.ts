@@ -58,6 +58,13 @@ test('api：搜索和问题', async () => {
 
     const problems = await (await fetch(`${viewer.url}/api/problems`)).json();
     assert.ok(problems.problems.some((p: { rule: string }) => p.rule === 'entry-domain'));
+    // 附件索引里的非 Markdown 链接不能被补成 .md，否则会误报 link-missing
+    assert.ok(
+      !problems.problems.some(
+        (p: { rule: string; file: string }) =>
+          p.rule === 'link-missing' && p.file === 'attachments/README.md',
+      ),
+    );
   });
 });
 
