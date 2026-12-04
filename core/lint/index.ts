@@ -285,7 +285,7 @@ function lintDay(day: Day, config: Config, now: Date, add: Add): void {
         entry.line,
         'entry-order',
         LEVEL.error,
-        `时间倒序：${entry.time} 在 ${prev} 之后`,
+        `时间顺序：${entry.time} 应排在 ${prev} 之前（补记按时间插入，不追加到末尾）`,
       );
     }
     prev = entry.time;
