@@ -132,7 +132,11 @@ export function OverviewPage() {
 
       {untagged ? (
         <div class="dash-warn">
-          {untagged} 条流水缺少归属标签，写总结时不会算进去：补上 #work / #study / #personal 之一。
+          {untagged} 条流水缺少归属标签，写总结时不会算进去：补上{' '}
+          {Object.keys(idx?.config.domains ?? {})
+            .map((key) => `#${key}`)
+            .join(' / ') || '#work'}{' '}
+          之一。
           <a href="#/days">去日志</a>
         </div>
       ) : null}

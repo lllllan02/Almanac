@@ -87,6 +87,7 @@
   --dom-work: #2563eb;
   --dom-study: #d97706;
   --dom-personal: #7c3aed;
+  --dom-meta: #0d9488;
   --dom-other: #8b93a1;
 
   --c-done: #0f8a5f;
@@ -1058,6 +1059,12 @@ main {
 .cal-bar .dom-personal {
   background: var(--dom-personal);
 }
+.dom-meta.dom-dot,
+.sw.dom-meta,
+.seg.dom-meta,
+.cal-bar .dom-meta {
+  background: var(--dom-meta);
+}
 .dom-other.dom-dot,
 .sw.dom-other,
 .seg.dom-other,
@@ -1194,6 +1201,9 @@ main {
 }
 .doc-dots i.dom-personal {
   background: var(--dom-personal);
+}
+.doc-dots i.dom-meta {
+  background: var(--dom-meta);
 }
 .note-topic {
   padding: 0;
@@ -1656,6 +1666,9 @@ main {
 .cal-bar .dom-personal {
   background: var(--dom-personal);
 }
+.cal-bar .dom-meta {
+  background: var(--dom-meta);
+}
 .cal-bar .dom-other {
   background: var(--dom-other);
 }
@@ -1718,6 +1731,9 @@ main {
 }
 .dom-dot.dom-personal {
   background: var(--dom-personal);
+}
+.dom-dot.dom-meta {
+  background: var(--dom-meta);
 }
 .dom-dot.dom-other {
   background: transparent;

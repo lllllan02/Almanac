@@ -93,6 +93,7 @@ test('lint：只有根条目标题受 120 字限制，子要点不限', async ()
   const hits = got.filter((p) => p.rule === 'entry-long');
   assert.equal(hits.length, 1);
   assert.equal(hits[0].line, 9);
+  assert.equal(hits[0].level, 'error');
 });
 
 test('lint：附件索引里的文件名链接按附件算', () => {

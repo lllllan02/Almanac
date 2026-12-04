@@ -94,6 +94,7 @@ const FALLBACK_DOMAIN: Record<string, string> = {
   work: '工作',
   study: '学习',
   personal: '个人',
+  meta: '维护',
   other: '未分类',
 };
 

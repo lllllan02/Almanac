@@ -258,7 +258,7 @@ function lintDay(day: Day, config: Config, now: Date, add: Add): void {
         day.path,
         entry.line,
         'entry-long',
-        LEVEL.warn,
+        LEVEL.error,
         `标题行 ${entry.title.length} 字，超过 120`,
       );
     }
