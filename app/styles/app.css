@@ -1575,9 +1575,34 @@ main {
     transform 0.14s var(--ease),
     box-shadow 0.14s var(--ease);
 }
-.cal-cell.pad {
-  border-color: transparent;
+.cal-cell.other {
   background: none;
+  border-color: transparent;
+  color: var(--faint);
+}
+.cal-cell.other.has {
+  background: var(--panel-2);
+  border-color: var(--line-soft);
+}
+.cal-cell.other.has .cal-d {
+  color: var(--faint);
+  font-weight: 500;
+  opacity: 0.8;
+}
+.cal-cell.other .cal-c {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--faint);
+  opacity: 0.75;
+}
+.cal-cell.other.future .cal-d,
+.cal-cell.other.future .cal-c {
+  opacity: 0.35;
+}
+.cal-cell.other.has:hover {
+  border-color: var(--line);
+  transform: none;
+  box-shadow: none;
 }
 .cal-cell.none {
   background: none;
@@ -2935,10 +2960,14 @@ a.hm-cell:not(.future):hover,
 }
 .tp-axis-note {
   flex: 0 0 100%;
+  color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
 .tp-axis.compact {
   margin-top: 0;
+}
+.task-progress .tp-fill {
+  background: var(--accent-line);
 }
 .tp-axis.compact .tp-track {
   flex: 1 1 100%;

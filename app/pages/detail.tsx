@@ -15,6 +15,7 @@ import {
   Meter,
   pct,
   TagChip,
+  TaskAxis,
   todayKey,
 } from '../utils.tsx';
 
@@ -337,6 +338,7 @@ export function TaskPage({ path }: { path: string }) {
           </span>
         </div>
         <Meter done={task.progress.done} total={task.progress.total} />
+        {summaryTask ? <TaskAxis task={summaryTask} today={todayKey()} labels /> : null}
       </div>
       {task.background ? (
         <blockquote

@@ -227,7 +227,15 @@ export function linkHref(href: string): string {
 }
 
 /** 任务的时间轴：创建 → 截止，标出所有截止节点和今天 */
-export function TaskAxis({ task, today }: { task: TaskSummary; today: string }) {
+export function TaskAxis({
+  task,
+  today,
+  labels = false,
+}: {
+  task: TaskSummary;
+  today: string;
+  labels?: boolean;
+}) {
   const start = task.start;
   if (!start) return null;
   const dayNum = (value: string) => {
@@ -251,7 +259,8 @@ export function TaskAxis({ task, today }: { task: TaskSummary; today: string }) 
       pos: span ? (((dayNum(n.date) ?? 0) - (startNum ?? 0)) / span) * 100 : 0,
     }));
   return (
-    <div class="tp-axis compact">
+    <div class={`tp-axis${labels ? '' : ' compact'}`}>
+      {labels && start ? <span class="tp-axis-date">{start.slice(5, 10)}</span> : null}
       <span class="tp-track">
         <i class="tp-fill" style={{ width: `${leftPct}%` }} />
         {marks.map((mark) => (
@@ -264,6 +273,10 @@ export function TaskAxis({ task, today }: { task: TaskSummary; today: string }) 
         ))}
         <b class="tp-today" style={{ left: `${leftPct}%` }} />
       </span>
+      {labels && end ? <span class="tp-axis-date">{end.slice(5, 10)}</span> : null}
+      {labels ? (
+        <span class="tp-axis-note">时间轴：圆点为截止，竖线为今天</span>
+      ) : null}
     </div>
   );
 }
