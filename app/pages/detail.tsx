@@ -286,7 +286,9 @@ export function TaskPage({ path }: { path: string }) {
   if (!payload) return <Empty>加载中…</Empty>;
   if (!payload.exists || !task) return <Empty>任务不存在</Empty>;
 
-  const notesHtml = payload?.sections?.find((section) => section.head === '备注')?.html ?? '';
+  const notesHtml =
+    payload?.sections?.find((section) => section.head === '资料' || section.head === '备注')?.html ??
+    '';
   const overdue = Boolean(task.due && task.due < todayKey() && task.status !== '已完成');
   const dueLeft = task.due ? daysBetween(todayKey(), task.due) : null;
   const dueText =
@@ -305,7 +307,7 @@ export function TaskPage({ path }: { path: string }) {
     ['subtasks', `子任务 ${task.progress.done}/${task.progress.total}`],
     ['nodes', `节点 ${task.nodes.length}`],
     ['pending', `待决 ${task.pending.length}`],
-    ['notes', '备注'],
+    ['notes', '资料'],
     ['flow', `流水 ${events.length}`],
     ['issues', `相关问题 ${related.length}`],
   ] as const;
@@ -396,7 +398,7 @@ export function TaskPage({ path }: { path: string }) {
         notesHtml ? (
           <article class="md task-doc" dangerouslySetInnerHTML={{ __html: notesHtml }} />
         ) : (
-          <Empty>没有备注</Empty>
+          <Empty>没有资料</Empty>
         )
       ) : null}
       {tab === 'flow' ? (
