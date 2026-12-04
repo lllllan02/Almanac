@@ -19,11 +19,13 @@ const problems = await lintDocs({
 });
 const rules = problems.map((p) => p.rule);
 
-test('lint：缺归属、缺类型、时间倒序', () => {
+test('lint：缺归属、缺类型、时间倒序（warn，次日 tidy 排回）', () => {
   const missing = problems.filter((p) => p.rule === 'entry-domain');
   assert.equal(missing.length, 1);
   assert.equal(problems.filter((p) => p.rule === 'entry-type').length, 2);
-  assert.equal(problems.filter((p) => p.rule === 'entry-order').length, 1);
+  const order = problems.filter((p) => p.rule === 'entry-order');
+  assert.equal(order.length, 1);
+  assert.equal(order[0].level, 'warn');
 });
 
 test('lint：未知标签和废弃节点类型', () => {

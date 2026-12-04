@@ -11,6 +11,7 @@ import { lintDocs } from './core/lint/index.ts';
 import { diff, MIGRATIONS } from './core/migrate/index.ts';
 import type { Config } from './core/model.ts';
 import { listContentFiles, loadRepo } from './core/scan.ts';
+import { tidyDay } from './core/tidy.ts';
 
 const WEB_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -96,6 +97,35 @@ function changedFiles(): Set<string> {
   return set;
 }
 
+async function cmdTidy(date: string): Promise<number> {
+  const target = date || yesterday();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) {
+    out('用法：log tidy [YYYY-MM-DD] [--write]（不写日期默认前一天）');
+    return 2;
+  }
+  const rel = `daily/${target.slice(0, 4)}/${target}.md`;
+  let before: string;
+  try {
+    before = await readFile(path.join(ROOT, rel), 'utf8');
+  } catch {
+    out(`${rel} 不存在`);
+    return 1;
+  }
+  const result = tidyDay(before);
+  if (!result.changed) {
+    out(`${rel}：${result.skipped ?? '顺序已对'}`);
+    return 0;
+  }
+  if (hasFlag('--write')) {
+    await writeFile(path.join(ROOT, rel), result.text, 'utf8');
+    out(`改：${rel}（挪了 ${result.moved} 条）`);
+  } else {
+    out(diff(rel, before, result.text));
+    out(`\n${result.moved} 条顺序不对，加 --write 才写入`);
+  }
+  return 0;
+}
+
 async function cmdMigrate(name: string): Promise<number> {
   const migration = MIGRATIONS[name];
   if (!migration) {
@@ -143,6 +173,12 @@ function dateTime(): string {
 
 function today(): string {
   return dateTime().slice(0, 10);
+}
+
+function yesterday(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 async function fillTemplate(name: string, values: Record<string, string>): Promise<string> {
@@ -296,11 +332,13 @@ async function cmdTasks(): Promise<number> {
 async function main(): Promise<number> {
   const [cmd, ...rest] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   if (cmd === 'lint') return cmdLint();
+  if (cmd === 'tidy') return cmdTidy(rest[0] ?? '');
   if (cmd === 'migrate') return cmdMigrate(rest[0] ?? '');
   if (cmd === 'new') return cmdNew(rest[0] ?? 'day', rest.slice(1));
   if (cmd === 'tasks') return cmdTasks();
-  out('用法：log <lint|migrate|new|tasks>');
+  out('用法：log <lint|tidy|migrate|new|tasks>');
   out('  lint [--changed] [--quiet] [--json] [--baseline <file>]');
+  out('  tidy [YYYY-MM-DD] [--write]  流水按时间排回（默认前一天）');
   out(`  migrate <${Object.keys(MIGRATIONS).join('|')}> [--write]`);
   out('  new [day|task|issue|note|roadmap|weekly|report] ...');
   out('  tasks');

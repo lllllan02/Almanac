@@ -284,8 +284,8 @@ function lintDay(day: Day, config: Config, now: Date, add: Add): void {
         day.path,
         entry.line,
         'entry-order',
-        LEVEL.error,
-        `时间顺序：${entry.time} 应排在 ${prev} 之前（补记按时间插入，不追加到末尾）`,
+        LEVEL.warn,
+        `时间顺序：${entry.time} 应排在 ${prev} 之前（并行会话可能插错，跑 log tidy 排回）`,
       );
     }
     prev = entry.time;
