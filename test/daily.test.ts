@@ -29,6 +29,16 @@ test('流水：子要点继承归属和类型', () => {
   assert.deepEqual(decision.children[0].types, ['decision']);
 });
 
+test('流水：flat 按树顺序带层级，供查看器缩进', () => {
+  assert.deepEqual(
+    day.flat.map((e) => e.depth),
+    [0, 1, 1, 0, 1, 1, 0, 0, 0],
+  );
+  // 根条目和 flat 里的同一行层级一致
+  assert.equal(day.entries[0].depth, 0);
+  assert.equal(day.entries[0].children[0].depth, 1);
+});
+
 test('流水：行内代码和色值不算标签', () => {
   const all = day.flat.flatMap((e) => e.tags);
   assert.ok(!all.includes('3f51c7'));

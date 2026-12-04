@@ -55,6 +55,7 @@ export function parseDay(md: string, filePath: string, config: Config): Day {
         children: [],
         line,
         indent: m[1].replace(/\t/g, '    ').length,
+        depth: 0,
       };
       while (stack.length && stack[stack.length - 1].indent >= entry.indent) stack.pop();
       const parent = stack[stack.length - 1];
@@ -77,7 +78,9 @@ export function parseDay(md: string, filePath: string, config: Config): Day {
 
   const flatten = (list: Entry[], depth = 0) => {
     for (const e of list) {
-      flat.push({ ...e, children: e.children });
+      // 原始树和 flat 都带上层级，查看器按它缩进
+      e.depth = depth;
+      flat.push({ ...e });
       flatten(e.children, depth + 1);
     }
   };

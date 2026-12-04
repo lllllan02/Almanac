@@ -1780,15 +1780,30 @@ main {
   vertical-align: 1px;
   flex-wrap: wrap;
 }
+/* 子要点：缩进到父条目正文的起始处（12 + 圆点 7 + 间隙 12 + 时间 38 + 间隙 12），逐层加 50 */
 .entry.depth-1 {
-  padding-left: 50px;
+  padding-left: 64px;
 }
 .entry.depth-2 {
-  padding-left: 70px;
+  padding-left: 114px;
 }
 .entry.depth-3 {
-  padding-left: 90px;
+  padding-left: 164px;
 }
+.entry:not(.depth-0) .dom-dot {
+  width: 5px;
+  height: 5px;
+  flex-basis: 5px;
+  margin-top: 9px;
+  opacity: 0.55;
+}
+.entry:not(.depth-0) .entry-body {
+  font-size: 13.2px;
+}
+.entries.big .entry:not(.depth-0) .entry-body {
+  font-size: 13.8px;
+}
+
 .entries.big .entry {
   padding-top: 12px;
   padding-bottom: 12px;
@@ -1813,11 +1828,16 @@ main {
     border-color 0.12s,
     background 0.12s;
 }
-.entry-toggle:hover,
-.entry-toggle.on {
+.entry-toggle:hover {
   color: var(--accent-strong);
   border-color: var(--accent-line);
   background: var(--accent-soft);
+}
+.entry-caret {
+  display: inline-block;
+  margin-right: 3px;
+  font-size: 9px;
+  vertical-align: 0.5px;
 }
 .entry .refs {
   margin-top: 4px;
@@ -3763,13 +3783,13 @@ body.zoomed {
     display: none;
   }
   .entry.depth-1 {
-    padding-left: 30px;
+    padding-left: 48px;
   }
   .entry.depth-2 {
-    padding-left: 46px;
+    padding-left: 82px;
   }
   .entry.depth-3 {
-    padding-left: 62px;
+    padding-left: 116px;
   }
   .entry {
     gap: 9px;
@@ -5071,13 +5091,13 @@ a.stat:hover {
     padding: 8px 8px;
   }
   .entry.depth-1 {
-    padding-left: 26px;
+    padding-left: 40px;
   }
   .entry.depth-2 {
-    padding-left: 42px;
+    padding-left: 68px;
   }
   .entry.depth-3 {
-    padding-left: 56px;
+    padding-left: 96px;
   }
   .doc-row {
     padding: 13px 15px;

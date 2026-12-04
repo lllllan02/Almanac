@@ -48,6 +48,8 @@ export interface Entry {
   line: number;
   /** 缩进宽度，子要点默认 4 */
   indent: number;
+  /** 在流水里的层级：根条目 0，子要点逐层加一 */
+  depth: number;
 }
 
 export interface Day {
