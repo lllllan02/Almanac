@@ -20,9 +20,16 @@ function monthLabel(ym: string): string {
   return `${y}年${m}月`;
 }
 
-type Cell = { date: string; count: number; today: boolean; pad: boolean };
+type Cell = { date: string; count: number; today: boolean; other: boolean };
 
-/** 只排本月的格子，前后用空格补齐到整周 */
+function dateKey(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * 排本月的格子，前后补上邻月的真实日期凑满整周：格子不断档，周次也对得上。
+ * 邻月格子标 other，只用浅样式，不算进本月统计和分级。
+ */
 function calendarRows(month: string, counts: Map<string, number>): Cell[][] {
   const [y, m] = month.split('-').map(Number);
   const first = new Date(y, m - 1, 1);
@@ -30,13 +37,20 @@ function calendarRows(month: string, counts: Map<string, number>): Cell[][] {
   const lead = (first.getDay() + 6) % 7;
   const today = todayKey();
   const cells: Cell[] = [];
-  const keyOf = (day: number) => `${y}-${pad(m)}-${pad(day)}`;
-  for (let i = 0; i < lead; i++) cells.push({ date: '', count: 0, today: false, pad: true });
+  const other = (d: Date): Cell => ({
+    date: dateKey(d),
+    count: counts.get(dateKey(d)) ?? 0,
+    today: false,
+    other: true,
+  });
+  for (let i = lead; i > 0; i--) cells.push(other(new Date(y, m - 1, 1 - i)));
   for (let day = 1; day <= daysInMonth; day++) {
-    const key = keyOf(day);
-    cells.push({ date: key, count: counts.get(key) ?? 0, today: key === today, pad: false });
+    const key = `${y}-${pad(m)}-${pad(day)}`;
+    cells.push({ date: key, count: counts.get(key) ?? 0, today: key === today, other: false });
   }
-  while (cells.length % 7) cells.push({ date: '', count: 0, today: false, pad: true });
+  for (let day = daysInMonth + 1; cells.length % 7; day++) {
+    cells.push(other(new Date(y, m - 1, day)));
+  }
   const rows: Cell[][] = [];
   for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
   return rows;
@@ -54,7 +68,7 @@ export function DaysPage() {
   const scale = intensityScale(
     rows
       .flat()
-      .filter((c) => !c.pad)
+      .filter((c) => !c.other)
       .map((c) => c.count),
   );
   const monthDays = days.value.filter((d) => d.date.startsWith(month));
@@ -104,7 +118,9 @@ export function DaysPage() {
           ))}
           <span>多</span>
         </div>
-        <span class="days-note">点一天看当天的整理和流水，底色深浅表示条数（按本月分布分级）</span>
+        <span class="days-note">
+          点一天看当天的整理和流水，底色深浅表示条数（按本月分布分级），浅色格是邻月日期
+        </span>
       </div>
 
       <section class="cal-month">
@@ -130,19 +146,38 @@ export function DaysPage() {
           </div>
           <span class="cal-wsum-label">周报</span>
         </div>
-        {rows.map((row, i) => {
-          const rowStart = row.find((c) => c.date)?.date ?? monthDays[0]?.date ?? `${month}-01`;
+        {rows.map((row) => {
+          const rowStart = row.find((c) => c.date)?.date ?? `${month}-01`;
           const weekKey = isoWeekKey(rowStart);
           const week = reportsByWeek.get(weekKey);
           return (
             <div class="cal-week-row" key={weekKey}>
               <div class="cal-days">
-                {row.map((cell, j) => {
-                  if (cell.pad)
-                    return <span key={`pad-${i}-${j}`} class="cal-cell pad" aria-hidden="true" />;
+                {row.map((cell) => {
+                  const day = Number(cell.date.slice(8));
+                  const future = cell.date > todayKey();
+                  if (cell.other) {
+                    // 邻月日期只做视觉补齐，样式放浅，也不标今天
+                    const cls = `cal-cell other${cell.count ? ' has' : ''}${future ? ' future' : ''}`;
+                    const title = `${cell.date} · ${cell.count ? `${cell.count} 条` : '没有记录'}`;
+                    return cell.count ? (
+                      <a key={cell.date} class={cls} href={dayHref(cell.date)} title={title}>
+                        <span class="cal-d">{day}</span>
+                        <span class="cal-c">{cell.count}</span>
+                      </a>
+                    ) : (
+                      <span
+                        key={cell.date}
+                        class={cls}
+                        title={title}
+                        aria-hidden={future || undefined}
+                      >
+                        <span class="cal-d">{day}</span>
+                      </span>
+                    );
+                  }
                   const domains: Record<string, number> = byDomain.get(cell.date) ?? {};
                   const tone = scale.tone(cell.count);
-                  const future = cell.date > todayKey();
                   const cls = `cal-cell${cell.count ? ` has lv-${tone}` : ' none'}${cell.today ? ' is-today' : ''}${future ? ' future' : ''}`;
                   if (!cell.count) {
                     return (
@@ -152,7 +187,7 @@ export function DaysPage() {
                         title={`${cell.date} 还没有记录`}
                         aria-hidden={future || undefined}
                       >
-                        <span class="cal-d">{Number(cell.date.slice(8))}</span>
+                        <span class="cal-d">{day}</span>
                       </span>
                     );
                   }
@@ -163,7 +198,7 @@ export function DaysPage() {
                       href={dayHref(cell.date)}
                       title={`${cell.date} · ${cell.count} 条`}
                     >
-                      <span class="cal-d">{Number(cell.date.slice(8))}</span>
+                      <span class="cal-d">{day}</span>
                       <span class="cal-c">{cell.count}</span>
                       <span class="cal-bar" aria-hidden="true">
                         {Object.entries(domains).map(([key, n]) => (

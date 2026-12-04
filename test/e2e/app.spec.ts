@@ -45,6 +45,12 @@ test('日志：日历上直接看月报和周报', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/days');
   await expect(page.locator('.cal-month')).toBeVisible();
+  // 邻月日期补满整周，只用浅样式（不带分级底色），也不算本月统计
+  const nov30 = page.locator('.cal-cell.other', { hasText: /^30$/ }).first();
+  await expect(nov30).toBeVisible();
+  await expect(nov30.locator('.cal-d')).toHaveText('30');
+  await expect(nov30).not.toHaveClass(/lv-/);
+  await expect(page.locator('.cal-cell.pad')).toHaveCount(0);
   await expect(page.locator('.cal-sum')).toHaveAttribute('href', /reports%2F2026-12\.md/);
   await expect(page.locator('.cal-wsum.has').first()).toHaveAttribute('href', /reports%2F/);
   await page.locator('.cal-wsum.has').first().click();
