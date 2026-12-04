@@ -71,6 +71,9 @@
   --accent-ink: #1e3390;
   --accent-soft: #eef2ff;
   --accent-line: #ccd7ff;
+  /* 荧光笔：正文链接的标记底色 */
+  --mark: color-mix(in srgb, var(--accent) 16%, transparent);
+  --mark-hover: color-mix(in srgb, var(--accent) 28%, transparent);
 
   /* 语义色 */
   --ok: #0f8a5f;
@@ -3208,6 +3211,29 @@ a.hm-cell:not(.future):hover,
 .md strong {
   font-weight: 620;
   color: var(--fg);
+}
+.md a {
+  color: var(--accent-ink);
+  padding: 0.06em 0.24em;
+  margin: 0 -0.12em;
+  border-radius: 3px;
+  background-image: linear-gradient(to top, var(--mark) 0.56em, transparent 0.56em);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  overflow-wrap: anywhere;
+  transition: background-image 0.15s var(--ease), color 0.15s var(--ease);
+}
+.md a:hover {
+  color: var(--accent-strong);
+  background-image: linear-gradient(to top, var(--mark-hover) 0.56em, transparent 0.56em);
+}
+.md a:focus-visible {
+  outline-offset: 1px;
+}
+.md a:has(> img) {
+  padding: 0;
+  margin: 0;
+  background: none;
 }
 .md code {
   font-family: var(--font-mono);
