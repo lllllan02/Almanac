@@ -260,6 +260,7 @@ export function OverviewPage() {
                           data-copy={task.id}
                           role="button"
                           tabIndex={0}
+                          title={`点击复制 ${task.id}`}
                         >
                           {task.id}
                           <span class="copy-ico" aria-hidden="true" />
@@ -322,6 +323,7 @@ export function OverviewPage() {
                           data-copy={group.task.id}
                           role="button"
                           tabIndex={0}
+                          title={`点击复制 ${group.task.id}`}
                         >
                           {group.task.id}
                           <span class="copy-ico" aria-hidden="true" />

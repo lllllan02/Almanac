@@ -3,7 +3,7 @@ import type { Roadmap, Subtask, Task } from '../../core/model.ts';
 import type { DocPayload } from '../api.ts';
 import { EntryList } from '../components/EntryList.tsx';
 import { isFiltering, matchesEntry } from '../filters.ts';
-import { canFilter, say, Toc, usePageHead } from '../layout.tsx';
+import { canFilter, Toc, usePageHead } from '../layout.tsx';
 import { dayHref, docHref } from '../router.ts';
 import { days, getDoc, index, revision } from '../store.ts';
 import type { TaskTrackTab } from '../utils.tsx';
@@ -320,7 +320,14 @@ export function TaskPage({ path }: { path: string }) {
             {task.status || '未开始'}
           </span>
           {task.id ? (
-            <span class="copy-chip task-id" data-copy={task.id}>
+            // biome-ignore lint/a11y/useSemanticElements: 编号只是复制触发器，保持行内布局
+            <span
+              class="copy-chip task-id"
+              data-copy={task.id}
+              role="button"
+              tabIndex={0}
+              title={`点击复制 ${task.id}`}
+            >
               {task.id}
             </span>
           ) : null}
@@ -665,34 +672,6 @@ export function DocPage({ path }: { path: string }) {
     ),
     [payload?.title],
   );
-
-  useEffect(() => {
-    const root = document.querySelector('#content .md');
-    if (!root) return;
-    for (const pre of root.querySelectorAll('pre')) {
-      if (pre.querySelector('.copy-code')) continue;
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'copy-code';
-      button.textContent = '复制';
-      button.addEventListener('click', () => {
-        const code = pre.querySelector('code');
-        let text = code?.textContent ?? pre.textContent ?? '';
-        // 命令块的 `$ ` 只是提示符，复制时去掉才能直接粘贴执行
-        if (code?.classList.contains('language-console')) {
-          text = text
-            .split('\n')
-            .map((line) => line.replace(/^\$ /, ''))
-            .join('\n');
-        }
-        navigator.clipboard.writeText(text).then(
-          () => say('已复制代码'),
-          () => say('复制失败'),
-        );
-      });
-      pre.append(button);
-    }
-  }, [payload?.html]);
 
   if (error) return <Empty>{error}</Empty>;
   if (!payload) return <Empty>加载中…</Empty>;

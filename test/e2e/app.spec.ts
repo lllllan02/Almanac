@@ -108,6 +108,26 @@ test('任务：列表与详情页签', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('任务：点编号复制有反馈，且不会离开列表', async ({ page, context }) => {
+  const errors = watchErrors(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/#/tasks');
+
+  const chip = page.locator('.task-row .copy-chip').first();
+  await expect(chip).toHaveText('T-001');
+  await chip.click();
+
+  // 按钮自己先变成「已复制」，右上角再给一条提示
+  await expect(chip).toHaveText('已复制');
+  await expect(chip).toHaveClass(/is-copied/);
+  await expect(page.locator('.toast.show')).toContainText('已复制 T-001');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe('T-001');
+  // 编号在任务卡片链接里，复制不能顺手打开任务
+  await expect(page).toHaveURL(/#\/tasks$/);
+  expect(errors).toEqual([]);
+});
+
 test('问题、学习、内容检查', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/issues');
@@ -163,9 +183,14 @@ test('文档页：命令块可复制，执行结果默认折叠', async ({ page,
   await expect(out.locator('pre code')).toHaveText('synced 3 items');
 
   // 复制命令时去掉 `$ ` 提示符
-  await cmd.locator('.copy-code').click();
+  const copyButton = cmd.locator('.copy-code');
+  await copyButton.click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe('cmdbctl sync --all\n');
+  // 按钮临时变成「已复制」，右上角同时给提示
+  await expect(copyButton).toHaveText('已复制');
+  await expect(copyButton).toHaveClass(/is-copied/);
+  await expect(page.locator('.toast.show')).toContainText('已复制代码');
   expect(errors).toEqual([]);
 });
 

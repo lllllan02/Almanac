@@ -104,7 +104,14 @@ export function TaskListPage() {
                     <div class="task-head-main">
                       {statusPill(t.status)}
                       {t.id ? (
-                        <span class="copy-chip task-id" data-copy={t.id} title="点击复制编号">
+                        // biome-ignore lint/a11y/useSemanticElements: 编号在链接卡片里，不能再放 button
+                        <span
+                          class="copy-chip task-id"
+                          data-copy={t.id}
+                          role="button"
+                          tabIndex={0}
+                          title={`点击复制 ${t.id}`}
+                        >
                           {t.id}
                         </span>
                       ) : null}

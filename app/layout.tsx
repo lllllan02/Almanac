@@ -13,7 +13,7 @@ import {
   toggleTag,
 } from './filters.ts';
 import { dayHref, docHref, navigate, route } from './router.ts';
-import { clearDocCache, index, loadAll, loading, revision } from './store.ts';
+import { clearDocCache, error, index, loadAll, loading, revision } from './store.ts';
 import { esc, Icon, tagLabel } from './utils.tsx';
 
 export const pageHead = signal<ComponentChildren>(null);
@@ -60,7 +60,20 @@ function navMeta(): Record<string, string> {
 
 function Topbar() {
   const meta = navMeta();
+  const [refreshing, setRefreshing] = useState(false);
   const todayLine = `${new Date().getMonth() + 1}月${new Date().getDate()}日 周${'日一二三四五六'[new Date().getDay()]}`;
+  const refresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    clearDocCache();
+    try {
+      await loadAll();
+      if (error.value) say('刷新失败，请检查服务是否在运行', 'error');
+      else say('数据已刷新');
+    } finally {
+      setRefreshing(false);
+    }
+  };
   return (
     <header id="topbar">
       <div class="topbar-in">
@@ -114,13 +127,12 @@ function Topbar() {
           </button>
           <button
             type="button"
-            class="icon-btn"
+            class={`icon-btn${refreshing ? ' is-spinning' : ''}`}
             title="刷新数据"
             aria-label="刷新数据"
-            onClick={() => {
-              clearDocCache();
-              void loadAll();
-            }}
+            aria-busy={refreshing}
+            disabled={refreshing}
+            onClick={() => void refresh()}
           >
             <Icon name="refresh" size={15} />
           </button>
@@ -543,6 +555,14 @@ function Lightbox() {
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
   }, []);
+  useEffect(() => {
+    if (!src) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSrc('');
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [src]);
   if (!src) return null;
   return (
     <div class="lightbox" role="dialog" aria-modal="true">
@@ -555,7 +575,9 @@ function Lightbox() {
       >
         ×
       </button>
-      <img alt="" src={src} />
+      <button class="lightbox-img" type="button" aria-label="关闭图片" onClick={() => setSrc('')}>
+        <img alt="" src={src} />
+      </button>
     </div>
   );
 }
@@ -643,6 +665,26 @@ function Keyboard() {
 }
 
 export function Layout({ children }: { children: ComponentChildren }) {
+  // 给正文里所有代码块补上复制按钮；整理片段、笔记、任务资料都走这里
+  useEffect(() => {
+    const root = document.getElementById('content');
+    if (!root) return;
+    const decorate = () => {
+      for (const pre of root.querySelectorAll('pre')) {
+        if (pre.querySelector('.copy-code') || !pre.querySelector('code')) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'copy-code';
+        button.textContent = '复制';
+        button.setAttribute('aria-label', '复制这段代码');
+        pre.append(button);
+      }
+    };
+    decorate();
+    const observer = new MutationObserver(decorate);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [route.value, revision.value]);
   return (
     <>
       <a class="skip" href="#content">
@@ -692,43 +734,137 @@ export function Layout({ children }: { children: ComponentChildren }) {
   );
 }
 
-const toast = signal('');
+type ToastKind = 'ok' | 'error';
+const toast = signal<{ text: string; kind: ToastKind } | null>(null);
+const toastOpen = signal(false);
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 function CopyToast() {
-  if (!toast.value) return null;
-  return <div class="toast">{toast.value}</div>;
+  const current = toast.value;
+  return (
+    <div
+      class={`toast${toastOpen.value ? ' show' : ''}${current?.kind === 'error' ? ' error' : ''}`}
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      {toastOpen.value && current ? (
+        <>
+          <Icon name={current.kind === 'error' ? 'issues' : 'check'} size={14} />
+          <span>{current.text}</span>
+        </>
+      ) : null}
+    </div>
+  );
 }
 
-export function say(text: string): void {
-  toast.value = text;
-  setTimeout(() => {
-    if (toast.value === text) toast.value = '';
+export function say(text: string, kind: ToastKind = 'ok'): void {
+  toast.value = { text, kind };
+  toastOpen.value = true;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastOpen.value = false;
+    toastTimer = null;
+  }, 1800);
+}
+
+const copyTimers = new WeakMap<
+  HTMLElement,
+  { timer: ReturnType<typeof setTimeout>; html: string }
+>();
+
+/** 复制成功后让按钮自己短暂显示「已复制」，失败则标红 */
+function flashCopied(target: HTMLElement, ok: boolean): void {
+  const previous = copyTimers.get(target);
+  if (previous) clearTimeout(previous.timer);
+  const html = previous?.html ?? target.innerHTML;
+  target.classList.toggle('is-copied', ok);
+  target.classList.toggle('is-copy-error', !ok);
+  target.textContent = ok ? '已复制' : '复制失败';
+  const timer = setTimeout(() => {
+    target.innerHTML = html;
+    target.classList.remove('is-copied', 'is-copy-error');
+    copyTimers.delete(target);
   }, 1600);
+  copyTimers.set(target, { timer, html });
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // 非安全上下文或权限被拒时退回 execCommand
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '-1000px';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    area.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function codeText(pre: Element): string {
+  const code = pre.querySelector('code');
+  let text = code?.textContent ?? pre.textContent ?? '';
+  // 命令块的 `$ ` 只是提示符，复制时去掉才能直接粘贴执行
+  if (code?.classList.contains('language-console')) {
+    text = text
+      .split('\n')
+      .map((line) => line.replace(/^\$ /, ''))
+      .join('\n');
+  }
+  return text;
 }
 
 /** 复制编号、代码块和普通文本 */
 export function installCopyHandler(): void {
   const copy = async (target: HTMLElement) => {
-    const text = target.dataset.copy ?? '';
-    try {
-      await navigator.clipboard.writeText(text);
-      say(`已复制 ${text}`);
-    } catch {
-      say('复制失败，请手动选择');
+    const isCode = target.classList.contains('copy-code');
+    const pre = isCode ? target.closest('pre') : null;
+    const text = isCode ? (pre ? codeText(pre) : '') : (target.dataset.copy ?? '');
+    if (!text) {
+      say('没有可复制的内容', 'error');
+      return;
     }
+    const ok = await copyText(text);
+    flashCopied(target, ok);
+    if (!ok) {
+      say('复制失败，请手动选择', 'error');
+      return;
+    }
+    if (isCode) say('已复制代码');
+    else say(text.length > 24 ? '已复制' : `已复制 ${text}`);
   };
-  document.addEventListener('click', async (e) => {
-    const target = (e.target as HTMLElement).closest('[data-copy]') as HTMLElement | null;
+  const findTarget = (node: EventTarget | null): HTMLElement | null =>
+    node instanceof Element
+      ? (node.closest('[data-copy], .copy-code') as HTMLElement | null)
+      : null;
+  document.addEventListener('click', (e) => {
+    const target = findTarget(e.target);
     if (!target) return;
     e.preventDefault();
-    await copy(target);
+    void copy(target);
   });
-  document.addEventListener('keydown', async (e) => {
+  document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    const target = (e.target as HTMLElement).closest('[data-copy]') as HTMLElement | null;
-    if (!target) return;
+    const target = findTarget(e.target);
+    // 代码块按钮是原生 button，交给 click 处理，避免回车触发两次
+    if (!target || target.classList.contains('copy-code')) return;
     e.preventDefault();
-    await copy(target);
+    void copy(target);
   });
 }
 

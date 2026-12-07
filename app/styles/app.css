@@ -156,6 +156,24 @@ button {
   font-family: inherit;
   color: inherit;
 }
+/* 可点元素按下时轻微下沉，给鼠标和触屏一个即时反馈 */
+:is(
+  .icon-btn,
+  .top-search,
+  .chip,
+  .tabs button,
+  .learn-nav,
+  .month-nav button,
+  .entry-toggle,
+  .copy-chip,
+  .copy-code,
+  .to-top,
+  .daynav a,
+  .boot button,
+  .lightbox-close
+):active:not(:disabled) {
+  transform: translateY(1px);
+}
 input,
 textarea,
 select {
@@ -453,6 +471,14 @@ mark.hit {
 }
 .icon-btn.menu {
   display: none;
+}
+.icon-btn.is-spinning .svg-icon {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .sb-ico {
   display: grid;
@@ -932,6 +958,18 @@ main {
   background: var(--accent-soft);
   outline: none;
 }
+.copy-chip.is-copied {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+  font-family: var(--font-sans);
+}
+.copy-chip.is-copy-error {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  font-family: var(--font-sans);
+}
 .copy-ico {
   width: 8px;
   height: 8px;
@@ -980,16 +1018,21 @@ main {
 
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: 28px;
-  transform: translate(-50%, 10px);
+  top: calc(var(--topbar-h) + 14px);
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 32px));
   background: var(--fg);
   color: var(--panel);
   font-size: 12.5px;
-  padding: 9px 17px;
+  line-height: 1.5;
+  padding: 9px 15px;
   border-radius: 9px;
   opacity: 0;
   pointer-events: none;
+  transform: translateY(-8px);
   transition:
     opacity 0.16s,
     transform 0.16s;
@@ -997,8 +1040,16 @@ main {
   box-shadow: var(--shadow-lg);
 }
 .toast.show {
-  opacity: 0.96;
-  transform: translate(-50%, 0);
+  opacity: 0.97;
+  transform: translateY(0);
+}
+.toast.error {
+  background: var(--danger);
+  color: #fff;
+}
+.toast .svg-icon {
+  flex: none;
+  opacity: 0.9;
 }
 
 .to-top {
@@ -3690,6 +3741,15 @@ a.text-link:has(> img)::after,
   cursor: zoom-out;
   animation: pop 0.18s var(--ease);
 }
+.lightbox-img {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-out;
+}
 .lightbox-close {
   position: absolute;
   top: 16px;
@@ -5136,6 +5196,18 @@ a.stat:hover {
   color: var(--fg);
   border-color: var(--line-strong);
 }
+.md pre .copy-code.is-copied {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+  opacity: 1;
+}
+.md pre .copy-code.is-copy-error {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  opacity: 1;
+}
 
 /* ---- 宽屏目录：与正文同栏，见上方 #toc ---- */
 
@@ -5334,6 +5406,17 @@ a.stat:hover {
   }
 }
 
+/* 窄屏时提示横向占满，避免遮挡顶栏按钮 */
+@media (max-width: 700px) {
+  .toast {
+    left: 12px;
+    right: 12px;
+    top: calc(var(--topbar-h) + 10px);
+    max-width: none;
+    justify-content: center;
+  }
+}
+
 /* 窄屏日历：7 列 + 周报列放不下，收紧格子 */
 @media (max-width: 700px) {
   .cal-month {
@@ -5374,3 +5457,4 @@ a.stat:hover {
     height: 2px;
   }
 }
+
