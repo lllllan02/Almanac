@@ -186,11 +186,12 @@ export function inlineHtml(source: string): string {
       `<img class="thumb" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" data-zoom="${esc(src)}">`,
     );
   });
-  text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label: string, href: string) =>
-    keep(
-      `<a href="${esc(linkHref(href))}"${isExternal(href) ? ' target="_blank" rel="noopener"' : ''}>${inlineHtml(label)}</a>`,
-    ),
-  );
+  text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label: string, href: string) => {
+    const external = isExternal(href);
+    return keep(
+      `<a href="${esc(linkHref(href))}" class="text-link${external ? ' ext' : ''}"${external ? ' target="_blank" rel="noopener"' : ''}>${inlineHtml(label)}</a>`,
+    );
+  });
   text = text.replace(/\*\*([^*]+)\*\*/g, (_m, bold: string) =>
     keep(`<strong>${esc(bold)}</strong>`),
   );
@@ -204,7 +205,7 @@ export function inlineHtml(source: string): string {
 }
 
 function isExternal(href: string): boolean {
-  return /^(?:https?:)?\/\//i.test(href);
+  return /^(?:(?:https?:)?\/\/|mailto:)/i.test(href);
 }
 
 function attachmentSrc(href: string): string {
@@ -274,9 +275,7 @@ export function TaskAxis({
         <b class="tp-today" style={{ left: `${leftPct}%` }} />
       </span>
       {labels && end ? <span class="tp-axis-date">{end.slice(5, 10)}</span> : null}
-      {labels ? (
-        <span class="tp-axis-note">时间轴：圆点为截止，竖线为今天</span>
-      ) : null}
+      {labels ? <span class="tp-axis-note">时间轴：圆点为截止，竖线为今天</span> : null}
     </div>
   );
 }

@@ -288,8 +288,8 @@ export function TaskPage({ path }: { path: string }) {
   if (!payload.exists || !task) return <Empty>任务不存在</Empty>;
 
   const notesHtml =
-    payload?.sections?.find((section) => section.head === '资料' || section.head === '备注')?.html ??
-    '';
+    payload?.sections?.find((section) => section.head === '资料' || section.head === '备注')
+      ?.html ?? '';
   const overdue = Boolean(task.due && task.due < todayKey() && task.status !== '已完成');
   const dueLeft = task.due ? daysBetween(todayKey(), task.due) : null;
   const dueText =

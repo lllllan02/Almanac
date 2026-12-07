@@ -137,7 +137,9 @@ export function OverviewPage() {
             .map((key) => `#${key}`)
             .join(' / ') || '#work'}{' '}
           之一。
-          <a href="#/days">去日志</a>
+          <a class="text-link" href="#/days">
+            去日志
+          </a>
         </div>
       ) : null}
 
@@ -145,7 +147,9 @@ export function OverviewPage() {
         <div class="dash-warn">
           内容检查发现 {problemCount} 个问题（
           {problems.value.filter((p) => p.level === 'error').length} 个错误）。
-          <a href="#/problems">去看看</a>
+          <a class="text-link" href="#/problems">
+            去看看
+          </a>
         </div>
       ) : null}
 
@@ -154,13 +158,15 @@ export function OverviewPage() {
           <section class="card recent-board">
             <div class="card-head">
               <h2>最近记录</h2>
-              <a href="#/days">全部日志 →</a>
+              <a class="text-link" href="#/days">
+                全部日志
+              </a>
             </div>
             {recentGroups.length ? (
               recentGroups.map(({ day, items }) => (
                 <div class="recent-group" key={day.date}>
                   <div class="recent-day">
-                    <a href={dayHref(day.date)}>
+                    <a class="text-link" href={dayHref(day.date)}>
                       {shortDate(day.date)} {day.weekday}
                     </a>
                     <span>共 {day.flat.length} 条</span>
@@ -235,7 +241,9 @@ export function OverviewPage() {
                     : ''}
                 </span>
               </h2>
-              <a href="#/tasks">全部 →</a>
+              <a class="text-link" href="#/tasks">
+                全部
+              </a>
             </div>
             {openTasks.length ? (
               <div class="tb-list">
@@ -341,7 +349,9 @@ export function OverviewPage() {
                     {group.items.length > 3 ? (
                       <div class="todo-more">
                         还有 {group.items.length - 3} 项，见
-                        <a href={taskHref(group.task.path)}>任务</a>
+                        <a class="text-link" href={taskHref(group.task.path)}>
+                          任务
+                        </a>
                       </div>
                     ) : null}
                   </div>
@@ -355,7 +365,9 @@ export function OverviewPage() {
           <section class="card ov-learn">
             <div class="card-head">
               <h2>学习</h2>
-              <a href={docHref('learning/plan.md')}>计划 →</a>
+              <a class="text-link" href={docHref('learning/plan.md')}>
+                计划
+              </a>
             </div>
             {currentWeekly ? (
               <div class="learn-block">
@@ -425,7 +437,9 @@ export function OverviewPage() {
             {idx?.learning.notes.length ? (
               <div class="learn-foot">
                 笔记 {idx.learning.notes.length} 篇 · 最新{' '}
-                <a href={docHref(idx.learning.notes[0].path)}>{idx.learning.notes[0].title}</a>
+                <a class="text-link" href={docHref(idx.learning.notes[0].path)}>
+                  {idx.learning.notes[0].title}
+                </a>
               </div>
             ) : null}
           </section>

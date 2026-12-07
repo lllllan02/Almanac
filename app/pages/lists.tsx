@@ -501,7 +501,9 @@ export function ProblemsPage() {
       {[...groups.entries()].map(([file, items]) => (
         <section class="doc-group" key={file}>
           <div class="doc-group-head">
-            <a href={docHref(file)}>{file}</a>
+            <a class="text-link" href={docHref(file)}>
+              {file}
+            </a>
             <span>
               {items.filter((i) => i.level === 'error').length} 错误 ·{' '}
               {items.filter((i) => i.level === 'warn').length} 提醒

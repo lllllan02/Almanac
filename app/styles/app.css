@@ -804,7 +804,6 @@ main {
 }
 .card-head a:hover {
   color: var(--accent-strong);
-  background: var(--accent-soft);
 }
 .card-sub {
   font-size: 11px;
@@ -3241,8 +3240,11 @@ a.hm-cell:not(.future):hover,
   font-weight: 620;
   color: var(--fg);
 }
+/* ---------- 文字链接：荧光笔标记，站内 →，站外 ↗ ---------- */
+a.text-link,
 .md a {
   color: var(--accent-ink);
+  text-decoration: none;
   padding: 0.06em 0.24em;
   margin: 0 -0.12em;
   border-radius: 3px;
@@ -3250,19 +3252,48 @@ a.hm-cell:not(.future):hover,
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   overflow-wrap: anywhere;
-  transition: background-image 0.15s var(--ease), color 0.15s var(--ease);
+  transition:
+    background-image 0.15s var(--ease),
+    color 0.15s var(--ease);
 }
+a.text-link:hover,
 .md a:hover {
   color: var(--accent-strong);
+  text-decoration: none;
   background-image: linear-gradient(to top, var(--mark-hover) 0.56em, transparent 0.56em);
 }
+a.text-link::after,
+.md a::after {
+  content: "→";
+  display: inline-block;
+  margin-left: 0.24em;
+  font-size: 0.8em;
+  font-weight: 400;
+  line-height: 1;
+  color: color-mix(in srgb, currentColor 62%, transparent);
+  transition: transform 0.15s var(--ease);
+}
+a.text-link.ext::after,
+.md a.ext::after {
+  content: "↗";
+}
+a.text-link:hover::after,
+.md a:hover::after {
+  transform: translate(1px, -1px);
+}
+a.text-link:focus-visible,
 .md a:focus-visible {
   outline-offset: 1px;
 }
+a.text-link:has(> img),
 .md a:has(> img) {
   padding: 0;
   margin: 0;
   background: none;
+}
+a.text-link:has(> img)::after,
+.md a:has(> img)::after {
+  content: none;
 }
 .md code {
   font-family: var(--font-mono);
@@ -3393,46 +3424,6 @@ a.hm-cell:not(.future):hover,
 .md .zoom:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-}
-.md .md-link {
-  color: var(--accent-ink);
-  padding: 1px 5px;
-  margin: 0 -1px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-  transition: background 0.14s;
-  font-weight: 500;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
-  text-underline-offset: 2px;
-}
-.md .md-link:hover {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-}
-.md .md-link .lk-ico {
-  display: inline-block;
-  margin-left: 4px;
-  font-size: 0.85em;
-  line-height: 1;
-  opacity: 0.8;
-  vertical-align: 1px;
-  transition:
-    opacity 0.14s,
-    transform 0.14s;
-}
-.md .md-link:hover .lk-ico {
-  opacity: 1;
-  transform: translate(1px, -1px);
-}
-.md .md-link.wikilink {
-  border-bottom: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: 5px 5px 3px 3px;
-}
-.md .md-link.ext {
-  font-weight: 500;
 }
 .md .tag {
   cursor: default;
@@ -4177,7 +4168,7 @@ details.rm-note > summary:hover {
   content: "↳ 资料：";
   color: var(--faint);
 }
-.rm-note li .md-link {
+.rm-note li a.text-link {
   font-weight: 500;
 }
 .rm-step.locked .rm-note {
@@ -4304,34 +4295,10 @@ button.rm-text:hover {
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
-/* 资料行：链接和说明文字区分——链接用强调色 + 下划线，说明降一级用灰色 */
+/* 资料行：链接统一用荧光笔样式，说明文字降一级用灰色 */
 .rm-res li > span:last-child {
   color: var(--muted);
   line-height: 1.6;
-}
-.rm-res .md-link {
-  color: var(--accent);
-  font-weight: 600;
-  padding: 0 2px;
-  border-radius: 4px;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-  text-decoration-color: color-mix(in srgb, var(--accent) 50%, transparent);
-  transition: background 0.14s;
-}
-.rm-res .md-link:hover {
-  background: var(--accent-soft);
-  text-decoration-color: var(--accent);
-}
-.rm-res .md-link .lk-ico {
-  margin-left: 2px;
-  font-size: 0.8em;
-  opacity: 0.8;
-}
-.rm-res li.done .md-link {
-  color: color-mix(in srgb, var(--accent) 70%, var(--muted));
-  font-weight: 500;
 }
 .rm-res li.done > span:last-child {
   color: var(--muted);

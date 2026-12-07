@@ -26,6 +26,20 @@ test('渲染：跨仓库链接指向 #/doc/仓库:路径', () => {
   assert.match(html, /href="#\/doc\/audit-platform%3Adocs%2Fx\.md"/);
 });
 
+test('渲染：站内链接标 text-link，站外链接额外标 ext 并新开标签页', () => {
+  const html = renderMarkdown(
+    '[内](tasks/audit-collection.md) [外](https://example.com/a) [信](mailto:a@b.c)',
+    { config },
+  );
+  assert.match(
+    html,
+    /href="#\/doc\/tasks%2Faudit-collection\.md" class="md-link text-link wikilink"/,
+  );
+  assert.doesNotMatch(html, /wikilink[^>]*target="_blank"/);
+  assert.match(html, /class="md-link text-link ext" target="_blank" rel="noopener"/);
+  assert.match(html, /href="mailto:a@b\.c" class="md-link text-link ext"/);
+});
+
 test('渲染：附件图片走 /attachments 并带灯箱标记', () => {
   const html = renderMarkdown('![图](attachments/2026-11-25-flow.png)', { config });
   assert.match(html, /src="\/attachments\/2026-11-25-flow.png"/);

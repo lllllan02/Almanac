@@ -68,39 +68,46 @@ export function remarkTaskRefs() {
   };
 }
 
+/** 站外链接：带协议的、协议相对的和 mailto */
+const EXTERNAL_RE = /^(?:https?:|mailto:|\/\/)/i;
+
 /** 链接按 4.7 改写：本仓库 → #/doc/…；跨仓库 → #/doc/仓库:路径；附件图片 → /attachments/… */
 export function remarkLinks(config: Config) {
   return (tree: Root) => {
+    const mark = (node: Link, className: string[], extra?: Properties) => {
+      node.data = {
+        ...node.data,
+        hProperties: {
+          className: ['md-link', 'text-link', ...className],
+          ...extra,
+        } as Properties,
+      };
+    };
     visit(tree, 'link', (node: Link) => {
       const href = node.url.trim();
-      if (!href || href.startsWith('#') || /^(?:https?:|mailto:)/i.test(href)) return;
+      if (!href) return;
+      if (EXTERNAL_RE.test(href)) {
+        mark(node, ['ext'], { target: '_blank', rel: ['noopener'] });
+        return;
+      }
+      if (href.startsWith('#')) {
+        mark(node, []);
+        return;
+      }
       const repo = href.match(/^([a-z0-9][a-z0-9-]*):(.+)$/i);
       const att = href.match(/^(?:\.{1,2}\/)*attachments\/(.+)$/i);
       if (att) {
         node.url = `/attachments/${encodeURI(att[1])}`;
-        node.data = {
-          ...node.data,
-          hProperties: {
-            className: ['md-link'],
-            target: '_blank',
-            rel: ['noopener'],
-          } as Properties,
-        };
+        mark(node, [], { target: '_blank', rel: ['noopener'] });
         return;
       }
       if (repo && Object.hasOwn(config.repos, repo[1])) {
         node.url = `#/doc/${encodeURIComponent(`${repo[1]}:${repo[2]}`)}`;
-        node.data = {
-          ...node.data,
-          hProperties: { className: ['md-link', 'repo-link'] } as Properties,
-        };
+        mark(node, ['repo-link']);
         return;
       }
       node.url = `#/doc/${encodeURIComponent(href.replace(/^\.?\//, ''))}`;
-      node.data = {
-        ...node.data,
-        hProperties: { className: ['md-link', 'wikilink'] } as Properties,
-      };
+      mark(node, ['wikilink']);
     });
     visit(tree, 'image', (node: Image) => {
       const att = node.url.match(/^(?:\.{1,2}\/)*attachments\/(.+)$/i);
@@ -140,7 +147,15 @@ const schema = {
       'title',
     ],
     img: [...(defaultSchema.attributes?.img ?? []), 'className', 'dataZoom', 'loading'],
-    a: [...(defaultSchema.attributes?.a ?? []), 'className', 'target', 'rel'],
+    a: [
+      // 默认 schema 把 a 的 className 限死成脚注类，先去掉再放开
+      ...(defaultSchema.attributes?.a ?? []).filter(
+        (attr) => !Array.isArray(attr) || attr[0] !== 'className',
+      ),
+      'className',
+      'target',
+      'rel',
+    ],
   },
 };
 
