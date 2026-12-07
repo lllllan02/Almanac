@@ -240,7 +240,30 @@ function locate(body: string, quote: string, before: string, after: string): Hit
   if (insideHighlight(body, start, end)) {
     throw new AnnotationError('这段已经有批注了');
   }
+  // 选区只是蹭到已有批注（高亮或脚注引用）的一部分时，插进去会把原来的标记拆坏
+  const clash = existingSpans(body).find((span) => span.start < end && start < span.end);
+  if (clash) {
+    throw new AnnotationError('选区里有已经存在的批注，先删掉那条再试');
+  }
   return { start, end };
+}
+
+/** 每一行里已有的高亮和脚注引用，按原文偏移给出区间 */
+function existingSpans(body: string): Span[] {
+  const out: Span[] = [];
+  let offset = 0;
+  for (const line of body.split('\n')) {
+    for (const m of line.matchAll(/==[^=\n]+?==/g)) {
+      const at = offset + (m.index ?? 0);
+      out.push({ start: at, end: at + m[0].length });
+    }
+    for (const m of line.matchAll(/\[\^[^\]\s]+\]/g)) {
+      const at = offset + (m.index ?? 0);
+      out.push({ start: at, end: at + m[0].length });
+    }
+    offset += line.length + 1;
+  }
+  return out;
 }
 
 interface Projection {
@@ -295,6 +318,11 @@ function projectLine(line: string): Projection {
         i += link[0].length;
         continue;
       }
+    }
+    if (ch === '=' && line[i + 1] === '=') {
+      // 已有批注的高亮标记，投影时去掉，选中相邻文字还能定位
+      i += 2;
+      continue;
     }
     if (ch === '_' && /\w/.test(line[i - 1] ?? '') && /\w/.test(line[i + 1] ?? '')) {
       push(ch, i);

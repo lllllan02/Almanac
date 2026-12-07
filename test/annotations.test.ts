@@ -107,3 +107,17 @@ test('批注：只选中加粗文字时扩到整组标记', () => {
   const out = addAnnotation(md, { quote: '重点', note: '标一下', before: '这是 ', after: ' 内容' });
   assert.match(out.text, /==\*\*重点\*\*==\[\^1\]/);
 });
+
+test('批注：选区跨过已有批注时提示先删旧的', () => {
+  const one = addAnnotation(BASE, { quote: '第一段', note: 'x' });
+  assert.throws(
+    () => addAnnotation(one.text, { quote: '第一段提到 docker 层。', note: 'y' }),
+    /已经存在的批注/,
+  );
+});
+
+test('批注：紧挨着已有批注后面的句子仍可批注', () => {
+  const one = addAnnotation(BASE, { quote: 'docker 层', note: 'x', before: '第一段提到 ' });
+  const two = addAnnotation(one.text, { quote: '第二段也提到', note: 'y' });
+  assert.match(two.text, /==第二段也提到==\[\^2\]/);
+});

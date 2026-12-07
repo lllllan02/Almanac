@@ -29,10 +29,24 @@ interface ComposerState {
   rect: DOMRect;
 }
 
+const BLOCK = 'p, li, h1, h2, h3, h4, td, th, dd, blockquote';
+
 function cleanText(el: Element): string {
   const clone = el.cloneNode(true) as Element;
   for (const junk of clone.querySelectorAll('.annot-ref, .annot-store, .copy-code')) junk.remove();
   return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** 选区里的纯文字：去掉批注数字和复制按钮，否则原文里永远对不上 */
+function rangeText(range: Range): string {
+  const holder = document.createElement('div');
+  holder.appendChild(range.cloneContents());
+  return cleanText(holder);
+}
+
+function blockOf(node: Node): Element | null {
+  const el = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element);
+  return el?.closest(BLOCK) ?? null;
 }
 
 function collect(article: HTMLElement): NoteItem[] {
@@ -134,17 +148,18 @@ export function Annotations({
         setPick(null);
         return;
       }
-      const quote = selection.toString().replace(/\s+/g, ' ').trim();
+      const block = blockOf(range.startContainer);
+      // 一条批注只锚一段话：跨段落 / 跨列表项时不给入口
+      if (!block || block !== blockOf(range.endContainer)) {
+        setPick(null);
+        return;
+      }
+      const quote = rangeText(range);
       if (!quote || quote.length > 160) {
         setPick(null);
         return;
       }
-      const node = range.startContainer;
-      const block =
-        (node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element))?.closest(
-          'p, li, h1, h2, h3, h4, td, th, dd, blockquote',
-        ) ?? null;
-      const text = block ? cleanText(block) : '';
+      const text = cleanText(block);
       const at = text.indexOf(quote);
       const before = at >= 0 ? text.slice(Math.max(0, at - 40), at) : '';
       const after = at >= 0 ? text.slice(at + quote.length, at + quote.length + 40) : '';
