@@ -4320,7 +4320,6 @@ button.rm-text:hover {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
 }
 .rm-more {
-  display: none;
   margin: 6px 0 4px;
   padding: 8px 12px;
   max-width: 640px;
@@ -4331,9 +4330,6 @@ button.rm-text:hover {
   font-size: 12.5px;
   color: var(--muted);
   line-height: 1.7;
-}
-.rm-leaf.open .rm-more {
-  display: block;
 }
 .rm-more > .md ul {
   list-style: none;
@@ -4488,7 +4484,8 @@ button.rm-text:hover {
 }
 
 details.rm-leaf-res {
-  display: inline;
+  display: inline-block;
+  max-width: 100%;
 }
 details.rm-leaf-res > summary {
   list-style: none;
@@ -4496,6 +4493,18 @@ details.rm-leaf-res > summary {
 }
 details.rm-leaf-res > summary::-webkit-details-marker {
   display: none;
+}
+details.rm-leaf-res > summary::after {
+  content: "▾";
+  display: inline-block;
+  margin-left: 7px;
+  font-size: 0.78em;
+  color: var(--faint);
+  transition: transform 0.15s;
+}
+details.rm-leaf-res[open] > summary::after {
+  transform: rotate(180deg);
+  color: var(--accent);
 }
 details.rm-leaf-res[open] > summary.rm-text {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));

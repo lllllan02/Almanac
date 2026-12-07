@@ -128,6 +128,13 @@ test('学习路线：步骤、知识点和本步笔记', async ({ page }) => {
   await expect(page.locator('.rm-track .rm-step')).toHaveCount(2);
   await expect(page.locator('.rm-leaf').first()).toBeVisible();
   await expect(page.locator('.step-notes a', { hasText: '边界' })).toBeVisible();
+
+  // 知识点默认收起，点开要能看到挂了哪些资料
+  const leaf = page.locator('.rm-leaf').first();
+  await expect(leaf.locator('.rm-more')).toBeHidden();
+  await leaf.locator('summary.rm-text').click();
+  await expect(leaf.locator('.rm-more')).toBeVisible();
+  await expect(leaf.locator('.rm-res li', { hasText: '维基' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
