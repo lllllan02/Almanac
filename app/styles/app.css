@@ -3266,20 +3266,43 @@ a.text-link::after,
 .md a::after {
   content: "→";
   display: inline-block;
-  margin-left: 0.24em;
-  font-size: 0.8em;
-  font-weight: 400;
+  margin-left: 0.26em;
+  font-size: 1.02em;
+  font-weight: 600;
   line-height: 1;
-  color: color-mix(in srgb, currentColor 62%, transparent);
+  color: var(--accent);
+  vertical-align: 0.02em;
   transition: transform 0.15s var(--ease);
 }
+/* 站外：方向朝右上，外加方框，和站内一眼分开 */
 a.text-link.ext::after,
 .md a.ext::after {
   content: "↗";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 1.45em;
+  height: 1.45em;
+  margin-left: 0.22em;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent-ink);
+  font-size: 0.78em;
+  vertical-align: 0.14em;
+  transition:
+    transform 0.15s var(--ease),
+    background 0.15s var(--ease);
 }
 a.text-link:hover::after,
 .md a:hover::after {
+  transform: translateX(2px);
+}
+a.text-link.ext:hover::after,
+.md a.ext:hover::after {
   transform: translate(1px, -1px);
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
 }
 a.text-link:focus-visible,
 .md a:focus-visible {
