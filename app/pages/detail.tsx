@@ -6,6 +6,7 @@ import { isFiltering, matchesEntry } from '../filters.ts';
 import { canFilter, say, Toc, usePageHead } from '../layout.tsx';
 import { dayHref, docHref } from '../router.ts';
 import { days, getDoc, index, revision } from '../store.ts';
+import type { TaskTrackTab } from '../utils.tsx';
 import {
   domainLabel,
   Empty,
@@ -15,7 +16,7 @@ import {
   Meter,
   pct,
   TagChip,
-  TaskAxis,
+  TaskTimeline,
   todayKey,
 } from '../utils.tsx';
 
@@ -272,9 +273,7 @@ export function TaskPage({ path }: { path: string }) {
   const full = path.endsWith('.md') ? path : `${path}.md`;
   const { payload, error } = useDoc(full);
   const task = payload?.data as Task | undefined;
-  const [tab, setTab] = useState<'subtasks' | 'nodes' | 'pending' | 'notes' | 'flow' | 'issues'>(
-    'subtasks',
-  );
+  const [tab, setTab] = useState<TaskTrackTab>('subtasks');
   usePageHead(
     () => (
       <>
@@ -337,8 +336,7 @@ export function TaskPage({ path }: { path: string }) {
             {pct(task.progress.done, task.progress.total)}%
           </span>
         </div>
-        <Meter done={task.progress.done} total={task.progress.total} />
-        {summaryTask ? <TaskAxis task={summaryTask} today={todayKey()} labels /> : null}
+        <TaskTimeline task={task} tab={tab} today={todayKey()} />
       </div>
       {task.background ? (
         <blockquote

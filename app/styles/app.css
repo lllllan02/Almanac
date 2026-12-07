@@ -2975,6 +2975,91 @@ a.hm-cell:not(.future):hover,
   margin-top: 0;
 }
 
+/* 任务详情：完成度和时间节点合并成一条 */
+.tp-timeline {
+  margin-top: 14px;
+}
+.tp-timeline .tp-track {
+  flex: none;
+  width: 100%;
+  height: 9px;
+  margin: 0;
+  overflow: visible;
+}
+.tp-timeline .tp-fill {
+  background: linear-gradient(
+    90deg,
+    var(--accent-line),
+    color-mix(in srgb, var(--accent-line) 55%, var(--panel))
+  );
+}
+.tp-timeline .tp-today {
+  height: 19px;
+  z-index: 3;
+  box-shadow: 0 0 0 1px var(--panel);
+}
+.tp-tick {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 13px;
+  background: var(--faint);
+  border-radius: 1px;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+.tp-tick.past {
+  opacity: 0.38;
+}
+.tp-dot {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px var(--panel);
+  z-index: 2;
+}
+.tp-dot.done {
+  background: var(--accent);
+  border: 2px solid var(--accent);
+}
+.tp-dot.open {
+  background: var(--panel);
+  border: 2px solid var(--accent);
+}
+.tp-dot:hover {
+  transform: translate(-50%, -50%) scale(1.2);
+}
+.tp-scale {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 9px;
+  font-size: 10px;
+  color: var(--faint);
+}
+.tp-scale .tp-axis-note {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+}
+.tp-scale .tp-axis-date:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+@media (max-width: 700px) {
+  .tp-scale {
+    flex-wrap: wrap;
+  }
+  .tp-scale .tp-axis-note {
+    order: 3;
+    flex-basis: 100%;
+    text-align: left;
+  }
+}
+
 /* 任务正文与页签内容 */
 .task-background {
   margin: 0 0 22px;

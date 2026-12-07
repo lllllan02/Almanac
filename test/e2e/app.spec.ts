@@ -98,6 +98,9 @@ test('任务：列表与详情页签', async ({ page }) => {
   await expect(page.locator('.task-row')).toHaveCount(1);
   await page.locator('.task-row').first().click();
   await expect(page.locator('.task-progress')).toBeVisible();
+  // 完成度和时间节点合并成一条，任务头不再单独放 Meter
+  await expect(page.locator('.task-progress .meter')).toHaveCount(0);
+  await expect(page.locator('.tp-timeline .tp-dot').first()).toBeVisible();
   await page.locator('.tabs button', { hasText: '待决' }).click();
   await expect(page.locator('.pending-list', { hasText: 'Q25' })).toBeVisible();
   await page.locator('.tabs button', { hasText: '子任务' }).click();

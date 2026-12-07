@@ -1,4 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact';
+import type { Subtask, Task } from '../core/model.ts';
 import type { TaskSummary } from './api.ts';
 import { docHref } from './router.ts';
 import { index } from './store.ts';
@@ -276,6 +277,197 @@ export function TaskAxis({
       </span>
       {labels && end ? <span class="tp-axis-date">{end.slice(5, 10)}</span> : null}
       {labels ? <span class="tp-axis-note">时间轴：圆点为截止，竖线为今天</span> : null}
+    </div>
+  );
+}
+
+export type TaskTrackTab = 'subtasks' | 'nodes' | 'pending' | 'notes' | 'flow' | 'issues';
+
+const DAY_MS = 86400000;
+
+function dayValue(value: string | undefined | null): number | null {
+  const date = value?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!date) return null;
+  const ms = Date.UTC(Number(date[1]), Number(date[2]) - 1, Number(date[3]));
+  return Number.isNaN(ms) ? null : ms / DAY_MS;
+}
+
+function isoDay(value: number): string {
+  return new Date(value * DAY_MS).toISOString().slice(0, 10);
+}
+
+function leafSubtasks(nodes: Subtask[]): Subtask[] {
+  const out: Subtask[] = [];
+  for (const node of nodes) {
+    if (node.children.length) out.push(...leafSubtasks(node.children));
+    else out.push(node);
+  }
+  return out;
+}
+
+type TrackDot = {
+  key: string;
+  at: number;
+  state: 'done' | 'open';
+  title: string;
+};
+
+/**
+ * 任务详情页的唯一进度条：填充是子任务完成度，节点按时间落点。
+ * 子任务页签显示完成 / 待完成的子任务，节点页签显示节点事件，
+ * 其他页签只保留截止和今天，避免无关信息堆在轴上。
+ */
+export function TaskTimeline({
+  task,
+  tab,
+  today,
+}: {
+  task: Task;
+  tab: TaskTrackTab;
+  today: string;
+}) {
+  const now = dayValue(today);
+  if (now === null) return null;
+
+  const leaves = leafSubtasks(task.subtasks);
+  const done = leaves.filter((node) => node.checkbox);
+  const open = leaves.filter((node) => !node.checkbox);
+  const undatedDone = done.filter((node) => dayValue(node.doneAt) === null).length;
+  const deadlines = task.nodes.filter((node) => node.type === '截止');
+  const dated = [task.created, task.due, ...task.nodes.map((node) => node.date)]
+    .map(dayValue)
+    .filter((value): value is number => value !== null);
+  for (const node of done) {
+    const value = dayValue(node.doneAt);
+    if (value !== null) dated.push(value);
+  }
+  dated.push(now);
+
+  let start = Math.min(...dated);
+  let end = Math.max(...dated);
+  const anchors = [task.due, ...deadlines.map((node) => node.date)]
+    .map(dayValue)
+    .filter((value): value is number => value !== null && value >= now)
+    .sort((a, b) => a - b);
+  const anchor = anchors[0] ?? null;
+  // 没有未来截止时，给待完成子任务留出一段「未排期」的展示区
+  if (open.length && (anchor === null || anchor <= now)) end = Math.max(end, now + 14);
+  if (start === end) {
+    start -= 7;
+    end += 7;
+  }
+  const span = Math.max(end - start, 1);
+  const pos = (value: number) => Math.min(99, Math.max(1, ((value - start) / span) * 100));
+  const fill = task.progress.total ? (task.progress.done / task.progress.total) * 100 : 0;
+
+  const dots: TrackDot[] = [];
+  if (tab === 'subtasks') {
+    done.forEach((node, i) => {
+      const at = dayValue(node.doneAt);
+      if (at === null) return;
+      dots.push({
+        key: `done-${i}`,
+        at,
+        state: 'done',
+        title: `${node.doneAt.slice(0, 10)} 完成：${node.text}`,
+      });
+    });
+    const until = anchor && anchor > now ? anchor : now + 14;
+    open.forEach((node, i) => {
+      dots.push({
+        key: `open-${i}`,
+        at: now + ((i + 1) / (open.length + 1)) * (until - now),
+        state: 'open',
+        title: `待完成：${node.text}（${
+          anchor && anchor > now ? `计划排到 ${isoDay(anchor)} 前` : '未排期，按未来两周排布'
+        }）`,
+      });
+    });
+  } else if (tab === 'nodes') {
+    task.nodes.forEach((node, i) => {
+      const at = dayValue(node.date) ?? now;
+      dots.push({
+        key: `node-${i}`,
+        at,
+        state: node.type === '完成' || at <= now ? 'done' : 'open',
+        title: `${node.date} ${node.time ? `${node.time} ` : ''}${node.type ? `${node.type}：` : ''}${node.text}`,
+      });
+    });
+  }
+
+  // 同一天的节点并排错开，避免完全叠住
+  const groups = new Map<number, TrackDot[]>();
+  for (const dot of [...dots].sort((a, b) => a.at - b.at)) {
+    const key = Math.round(dot.at * 10) / 10;
+    const group = groups.get(key);
+    if (group) group.push(dot);
+    else groups.set(key, [dot]);
+  }
+  const placed = [...groups.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .flatMap(([, group]) =>
+      group.map((dot, i) => ({
+        ...dot,
+        left: `calc(${pos(dot.at)}% + ${(i - (group.length - 1) / 2) * 9}px)`,
+      })),
+    );
+
+  const ticks = new Map<number, { key: string; at: number; past: boolean; title: string }>();
+  for (const node of deadlines) {
+    const at = dayValue(node.date);
+    if (at !== null)
+      ticks.set(at, {
+        key: `d-${at}`,
+        at,
+        past: at < now,
+        title: `${node.date} 截止：${node.text}`,
+      });
+  }
+  const dueAt = dayValue(task.due);
+  if (dueAt !== null && !ticks.has(dueAt)) {
+    ticks.set(dueAt, {
+      key: `due-${dueAt}`,
+      at: dueAt,
+      past: dueAt < now,
+      title: `${task.due} 任务截止`,
+    });
+  }
+
+  let note =
+    tab === 'subtasks'
+      ? '填充＝完成度 · 实心＝已完成 · 空心＝待完成 · 竖点＝截止 · 竖线＝今天'
+      : tab === 'nodes'
+        ? '填充＝完成度 · 实心＝已发生 · 空心＝未到 · 竖点＝截止 · 竖线＝今天'
+        : '填充＝完成度 · 竖点＝截止 · 竖线＝今天';
+  if (tab === 'subtasks' && undatedDone) note += ` · 另有 ${undatedDone} 项完成未记日期`;
+
+  return (
+    <div class="tp-timeline">
+      <div class="tp-track">
+        <i class="tp-fill" style={{ width: `${fill}%` }} />
+        {[...ticks.values()].map((tick) => (
+          <i
+            key={tick.key}
+            class={`tp-tick${tick.past ? ' past' : ''}`}
+            style={{ left: `${pos(tick.at)}%` }}
+            title={tick.title}
+          />
+        ))}
+        {placed.map((dot) => (
+          <i
+            key={dot.key}
+            class={`tp-dot ${dot.state}`}
+            style={{ left: dot.left }}
+            title={dot.title}
+          />
+        ))}
+        <b class="tp-today" style={{ left: `${pos(now)}%` }} title={`今天 ${today}`} />
+      </div>
+      <div class="tp-scale">
+        <span class="tp-axis-date">{isoDay(start).slice(5)}</span>
+        <span class="tp-axis-note">{note}</span>
+        <span class="tp-axis-date">{isoDay(end).slice(5)}</span>
+      </div>
     </div>
   );
 }
