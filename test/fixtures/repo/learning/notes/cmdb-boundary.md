@@ -18,3 +18,13 @@ tags: [cmdb]
 ## 要点
 
 - 监控看状态，CMDB 看配置。
+
+## 命令示例
+
+```console
+$ cmdbctl sync --all
+```
+
+```output
+synced 3 items
+```

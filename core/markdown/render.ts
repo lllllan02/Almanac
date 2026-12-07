@@ -1,5 +1,5 @@
 import type { Properties } from 'hast';
-import type { Html, Image, Link, Root, Text } from 'mdast';
+import type { Code, Html, Image, Link, Root, Text } from 'mdast';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import rehypeSlug from 'rehype-slug';
@@ -64,6 +64,27 @@ export function remarkTaskRefs() {
       parts.push({ type: 'text', value: value.slice(last) });
       parent.children.splice(index, 1, ...parts.filter((p) => p.type !== 'text' || p.value));
       return [SKIP, index + 1];
+    });
+  };
+}
+
+/** 会带 `$` 提示符的命令块语言；它们的输出折叠在命令下面 */
+const COMMAND_LANGS = new Set(['console', 'shell', 'sh', 'bash', 'zsh']);
+
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** ```console 紧跟 ```output：命令单独成块可复制，结果折成「执行结果」 */
+export function remarkTerminalOutput() {
+  return (tree: Root) => {
+    visit(tree, 'code', (node: Code, index, parent) => {
+      if (!parent || index === null || index === undefined) return;
+      if (!node.lang || !COMMAND_LANGS.has(node.lang)) return;
+      const next = parent.children[index + 1];
+      if (next?.type !== 'code' || next.lang !== 'output') return;
+      parent.children[index + 1] = html(
+        `<details class="term-out"><summary>执行结果</summary><pre><code class="language-output">${escapeHtml(next.value)}</code></pre></details>`,
+      );
     });
   };
 }
@@ -147,6 +168,7 @@ const schema = {
       'title',
     ],
     img: [...(defaultSchema.attributes?.img ?? []), 'className', 'dataZoom', 'loading'],
+    details: [...(defaultSchema.attributes?.details ?? []), 'className'],
     a: [
       // 默认 schema 把 a 的 className 限死成脚注类，先去掉再放开
       ...(defaultSchema.attributes?.a ?? []).filter(
@@ -172,6 +194,7 @@ export function renderMarkdown(md: string, options: RenderOptions): string {
     .use(remarkGfm)
     .use(remarkTags)
     .use(remarkTaskRefs)
+    .use(remarkTerminalOutput)
     .use(remarkLinks, options.config)
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeRaw)

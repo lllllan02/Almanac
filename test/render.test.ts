@@ -57,3 +57,39 @@ test('渲染：正文开头和标题相同的一级标题去掉', () => {
   assert.doesNotMatch(html, /<h1/);
   assert.match(html, /正文/);
 });
+
+test('渲染：console 命令后面的 output 折成「执行结果」', () => {
+  const html = renderMarkdown(
+    '```console\n$ docker build -t app .\n```\n\n```output\n[+] Building 0.1s\n```',
+    { config },
+  );
+  assert.match(
+    html,
+    /<pre><code class="language-console">\$ docker build -t app \.\n<\/code><\/pre>/,
+  );
+  assert.match(
+    html,
+    /<details class="term-out"><summary>执行结果<\/summary><pre><code class="language-output">\[\+\] Building 0\.1s<\/code><\/pre><\/details>/,
+  );
+});
+
+test('渲染：输出里的 HTML 被转义，不会注入', () => {
+  const html = renderMarkdown(
+    '```console\n$ cat x\n```\n\n```output\n<img src=x onerror=alert(1)>\n```',
+    { config },
+  );
+  assert.doesNotMatch(html, /<img src=x/);
+  assert.match(html, /(?:&#x3C;|&lt;)img src=x onerror=alert\(1\)>/);
+});
+
+test('渲染：output 前面不是命令块时保持为普通代码块', () => {
+  const html = renderMarkdown('```output\n单独的输出\n```', { config });
+  assert.doesNotMatch(html, /<details/);
+  assert.match(html, /<code class="language-output">单独的输出/);
+});
+
+test('渲染：命令块后面不是 output 时不折叠', () => {
+  const html = renderMarkdown('```console\n$ ls\n```\n\n```text\n普通文本\n```', { config });
+  assert.doesNotMatch(html, /<details/);
+  assert.match(html, /<code class="language-text">普通文本/);
+});

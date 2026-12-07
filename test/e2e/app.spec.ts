@@ -147,6 +147,28 @@ test('文档页：笔记正文和标题', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('文档页：命令块可复制，执行结果默认折叠', async ({ page, context }) => {
+  const errors = watchErrors(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/#/doc/learning%2Fnotes%2Fcmdb-boundary.md');
+
+  const cmd = page.locator('article.md pre').filter({ hasText: '$ cmdbctl sync --all' });
+  await expect(cmd).toBeVisible();
+
+  // 结果折在命令下面，点开才看得到
+  const out = page.locator('article.md details.term-out');
+  await expect(out.locator('summary')).toHaveText('执行结果');
+  await expect(out.locator('pre code')).toBeHidden();
+  await out.locator('summary').click();
+  await expect(out.locator('pre code')).toHaveText('synced 3 items');
+
+  // 复制命令时去掉 `$ ` 提示符
+  await cmd.locator('.copy-code').click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe('cmdbctl sync --all\n');
+  expect(errors).toEqual([]);
+});
+
 test('文档页：被引用链接回到来源那一天的流水', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/doc/issues%2F2026-11-24-demo.md');

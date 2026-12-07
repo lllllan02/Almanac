@@ -676,7 +676,15 @@ export function DocPage({ path }: { path: string }) {
       button.className = 'copy-code';
       button.textContent = '复制';
       button.addEventListener('click', () => {
-        const text = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
+        const code = pre.querySelector('code');
+        let text = code?.textContent ?? pre.textContent ?? '';
+        // 命令块的 `$ ` 只是提示符，复制时去掉才能直接粘贴执行
+        if (code?.classList.contains('language-console')) {
+          text = text
+            .split('\n')
+            .map((line) => line.replace(/^\$ /, ''))
+            .join('\n');
+        }
         navigator.clipboard.writeText(text).then(
           () => say('已复制代码'),
           () => say('复制失败'),
