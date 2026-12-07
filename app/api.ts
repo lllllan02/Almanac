@@ -104,3 +104,25 @@ export const api = {
     getJson<{ results: SearchResult[] }>(`/api/search?q=${encodeURIComponent(q)}`),
   problems: () => getJson<{ problems: Problem[] }>('/api/problems'),
 };
+
+export interface AnnotationSave {
+  path: string;
+  op: 'add' | 'update' | 'remove';
+  id?: string;
+  quote?: string;
+  note?: string;
+  before?: string;
+  after?: string;
+}
+
+/** 批注是查看器唯一的写操作，只允许 learning/ 下的文档 */
+export async function saveAnnotation(input: AnnotationSave): Promise<{ id: string }> {
+  const res = await fetch('/api/annotations', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+  if (!res.ok) throw new Error(data.error || `保存失败（${res.status}）`);
+  return { id: data.id ?? input.id ?? '' };
+}

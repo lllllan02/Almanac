@@ -145,3 +145,71 @@ test('api：改文件后 SSE 推送新版本', async () => {
     assert.equal(viewer.store.days().find((d) => d.date === '2026-12-02')?.flat.length, 3);
   });
 });
+
+test('api：新增、更新、删除学习笔记的批注', async () => {
+  await withViewer(async (viewer, root) => {
+    const file = path.join(root, 'learning/notes/cmdb-boundary.md');
+    const post = (body: Record<string, unknown>) =>
+      fetch(`${viewer.url}/api/annotations`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+    const added = await post({
+      path: 'learning/notes/cmdb-boundary.md',
+      op: 'add',
+      quote: '是否描述配置',
+      note: '这句的判断标准是什么？',
+      before: '边界在于',
+      after: '。',
+    });
+    assert.equal(added.status, 200);
+    const { id } = (await added.json()) as { id: string };
+    assert.equal(id, '1');
+
+    let text = await readFile(file, 'utf8');
+    assert.match(text, /==是否描述配置==\[\^1\]/);
+    assert.match(text, /\[\^1\]: 这句的判断标准是什么？/);
+
+    const docBody = await (await doc(viewer, 'learning/notes/cmdb-boundary.md')).json();
+    assert.match(docBody.html, /<mark class="annot-mark" data-note="1">/);
+    assert.match(docBody.html, /class="annot-ref" data-note="1"/);
+
+    const updated = await post({
+      path: 'learning/notes/cmdb-boundary.md',
+      op: 'update',
+      id,
+      note: '改成新的说明',
+    });
+    assert.equal(updated.status, 200);
+    text = await readFile(file, 'utf8');
+    assert.match(text, /\[\^1\]: 改成新的说明/);
+
+    const removed = await post({
+      path: 'learning/notes/cmdb-boundary.md',
+      op: 'remove',
+      id,
+    });
+    assert.equal(removed.status, 200);
+    text = await readFile(file, 'utf8');
+    assert.doesNotMatch(text, /\[\^1\]/);
+    assert.match(text, /边界在于是否描述配置。/);
+  });
+});
+
+test('api：批注只写 learning/ 下的文档', async () => {
+  await withViewer(async (viewer) => {
+    const res = await fetch(`${viewer.url}/api/annotations`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        path: 'daily/2026/2026-12-01.md',
+        op: 'add',
+        quote: 'x',
+        note: 'y',
+      }),
+    });
+    assert.equal(res.status, 403);
+  });
+});

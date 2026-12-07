@@ -93,3 +93,34 @@ test('渲染：命令块后面不是 output 时不折叠', () => {
   assert.doesNotMatch(html, /<details/);
   assert.match(html, /<code class="language-text">普通文本/);
 });
+
+test('渲染：==高亮==[^1] 变成旁注数字，脚注正文挪进隐藏区', () => {
+  const html = renderMarkdown('内容按 ==digest==[^1] 存储。\n\n[^1]: 想问 **digest** 是什么。', {
+    config,
+  });
+  assert.match(html, /<mark class="annot-mark" data-note="1">digest<button/);
+  assert.match(html, /class="annot-ref" data-note="1"/);
+  assert.match(html, /aria-label="查看批注 1"/);
+  assert.doesNotMatch(html, /<section data-footnotes/);
+  assert.doesNotMatch(html, /data-footnote-backref/);
+  assert.match(html, /class="annot-store" hidden/);
+  assert.match(html, /data-note="1"><\/?|<div class="annot-note" data-note="1">/);
+  assert.match(html, /想问 <strong>digest<\/strong> 是什么/);
+});
+
+test('渲染：高亮可以包住行内代码', () => {
+  const html = renderMarkdown('复用 ==`node:22` 那几层==[^2]。\n\n[^2]: 说明', { config });
+  assert.match(html, /<mark class="annot-mark" data-note="2"><code>node:22<\/code>/);
+});
+
+test('渲染：落单的 == 原样保留', () => {
+  const html = renderMarkdown('这里只有一个 == 符号。', { config });
+  assert.match(html, /这里只有一个 == 符号。/);
+  assert.doesNotMatch(html, /annot-mark/);
+});
+
+test('渲染：没有高亮的脚注也显示数字，正文不被脚注占用', () => {
+  const html = renderMarkdown('一句话[^a]。\n\n[^a]: 备注', { config });
+  assert.match(html, /<button type="button" class="annot-ref" data-note="a"/);
+  assert.doesNotMatch(html, /class="footnotes"/);
+});

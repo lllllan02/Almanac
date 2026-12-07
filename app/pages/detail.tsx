@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Roadmap, Subtask, Task } from '../../core/model.ts';
 import type { DocPayload } from '../api.ts';
+import { Annotations } from '../components/Annotations.tsx';
 import { EntryList } from '../components/EntryList.tsx';
 import { isFiltering, matchesEntry } from '../filters.ts';
 import { canFilter, Toc, usePageHead } from '../layout.tsx';
@@ -685,7 +686,11 @@ export function DocPage({ path }: { path: string }) {
 
   return (
     <div>
-      <article class="md" dangerouslySetInnerHTML={{ __html: payload.html ?? '' }} />
+      <Annotations
+        path={path}
+        html={payload.html ?? ''}
+        writable={!payload.foreign && path.startsWith('learning/')}
+      />
       {payload.backlinks?.length ? (
         <section class="doc-group backlinks">
           <div class="doc-group-head">

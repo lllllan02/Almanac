@@ -10,6 +10,7 @@ import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { SKIP, visit } from 'unist-util-visit';
 import type { Config } from '../model.ts';
+import { rehypeAnnotations, remarkHighlights } from './annotations.ts';
 
 const TAG_RE = /(?:^|[\s(（])#([\p{L}\p{N}_-]+)/gu;
 const HEX_RE = /^[0-9a-f]{3,8}$/i;
@@ -156,8 +157,11 @@ export function stripTitleFrom(tree: Root, title: string) {
 
 const schema = {
   ...defaultSchema,
+  tagNames: [...(defaultSchema.tagNames ?? []), 'mark', 'button'],
   attributes: {
     ...defaultSchema.attributes,
+    mark: ['className', 'dataNote'],
+    button: ['type', 'className', 'dataNote', 'ariaLabel', 'disabled'],
     span: [
       ...(defaultSchema.attributes?.span ?? []),
       'className',
@@ -167,6 +171,7 @@ const schema = {
       'tabIndex',
       'title',
     ],
+    div: [...(defaultSchema.attributes?.div ?? []), 'className', 'dataNote', 'hidden'],
     img: [...(defaultSchema.attributes?.img ?? []), 'className', 'dataZoom', 'loading'],
     details: [...(defaultSchema.attributes?.details ?? []), 'className'],
     a: [
@@ -192,12 +197,14 @@ export function renderMarkdown(md: string, options: RenderOptions): string {
   const processor = unified()
     .use(remarkParse)
     .use(remarkGfm)
+    .use(remarkHighlights)
     .use(remarkTags)
     .use(remarkTaskRefs)
     .use(remarkTerminalOutput)
     .use(remarkLinks, options.config)
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeRaw)
+    .use(rehypeAnnotations)
     .use(rehypeSlug)
     .use(rehypeSanitize, schema)
     .use(rehypeStringify, { allowDangerousHtml: true });

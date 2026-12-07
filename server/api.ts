@@ -1,11 +1,18 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import {
+  AnnotationError,
+  addAnnotation,
+  removeAnnotation,
+  updateAnnotation,
+} from '../core/annotations.ts';
 import type { Store } from './index.ts';
 import { Repo } from './repo.ts';
 
 export interface EventHub {
   subscribe(res: ServerResponse): void;
+  broadcast(data: Record<string, unknown>): void;
 }
 
 const MIME: Record<string, string> = {
@@ -67,6 +74,87 @@ async function serveAttachment(res: ServerResponse, root: string, name: string):
     'x-content-type-options': 'nosniff',
   });
   res.end(await readFile(abs));
+}
+
+/** 解析 JSON 请求体，超过上限直接拒绝 */
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buf.length;
+    if (size > 256 * 1024) throw new AnnotationError('请求体太大');
+    chunks.push(buf);
+  }
+  try {
+    const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+    return parsed as Record<string, unknown>;
+  } catch {
+    throw new AnnotationError('请求格式不对');
+  }
+}
+
+function stamp(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+const str = (value: unknown) => (typeof value === 'string' ? value : '');
+
+/**
+ * 批注写入：查看器唯一的写入口。
+ *
+ * 只接受 `learning/` 下的 Markdown，只增删改批注标记和文末脚注，其他内容原样保留。
+ */
+async function saveAnnotation(
+  req: IncomingMessage,
+  res: ServerResponse,
+  store: Store,
+  events: EventHub,
+): Promise<void> {
+  try {
+    const body = await readJson(req);
+    const rel = str(body.path);
+    if (!rel.startsWith('learning/') || !rel.endsWith('.md')) {
+      return json(res, 403, { error: '只支持学习文档（learning/ 下的 .md）' });
+    }
+    const abs = await store.repo.safePath(rel);
+    if (!abs) return json(res, 404, { error: '文档不存在' });
+    const note = str(body.note);
+    if (note.length > 4000) return json(res, 400, { error: '批注太长了' });
+
+    const text = await readFile(abs, 'utf8');
+    const now = stamp();
+    const op = str(body.op);
+    let next: string;
+    let id = str(body.id);
+    if (op === 'add') {
+      const out = addAnnotation(text, {
+        quote: str(body.quote),
+        note,
+        before: str(body.before),
+        after: str(body.after),
+        now,
+      });
+      next = out.text;
+      id = out.id;
+    } else if (op === 'update') {
+      next = updateAnnotation(text, id, note, now);
+    } else if (op === 'remove') {
+      next = removeAnnotation(text, id, now);
+    } else {
+      return json(res, 400, { error: '不认识的批注操作' });
+    }
+    await writeFile(abs, next, 'utf8');
+    await store.rebuildFile(rel);
+    events.broadcast({ file: rel });
+    return json(res, 200, { ok: true, id });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return json(res, err instanceof AnnotationError ? 400 : 500, { error: message });
+  }
 }
 
 /** 文档接口：本仓库或 repos 里登记的仓库，路径检查在 Store / Repo 里做 */
@@ -155,6 +243,9 @@ export async function handle(
   }
   if (p === '/api/problems') return json(res, 200, { problems: await store.problems() });
   if (p === '/api/events') return opts.events.subscribe(res);
+  if (p === '/api/annotations' && req.method === 'POST') {
+    return saveAnnotation(req, res, store, opts.events);
+  }
 
   if (p.startsWith('/api/')) return json(res, 404, { error: 'unknown api' });
   if (p.startsWith('/attachments/')) {

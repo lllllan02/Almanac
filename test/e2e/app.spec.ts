@@ -245,3 +245,24 @@ test('搜索面板和快捷键', async ({ page }) => {
   await expect(page).toHaveURL(/#\/days$/);
   expect(errors).toEqual([]);
 });
+
+test('文档页：批注数字点开显示旁注，侧栏列出全部', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/doc/learning%2Fnotes%2Fannotated.md');
+
+  const mark = page.locator('mark.annot-mark');
+  await expect(mark).toContainText('digest');
+  const ref = page.locator('.annot-ref');
+  await expect(ref).toHaveText('1');
+
+  // 脚注正文不占阅读流，点数字才出现
+  await expect(page.locator('section.footnotes')).toHaveCount(0);
+  await ref.click();
+  await expect(page.locator('.annot-view .annot-body')).toContainText('已经写好的批注');
+
+  // 右上角入口打开侧栏
+  await page.locator('.annot-open').click();
+  await expect(page.locator('.annot-drawer li')).toHaveCount(1);
+  await expect(page.locator('.annot-drawer li')).toContainText('已经写好的批注');
+  expect(errors).toEqual([]);
+});
