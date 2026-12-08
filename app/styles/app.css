@@ -5439,11 +5439,18 @@ a.stat:hover {
   background: var(--accent-strong);
 }
 .annot-bar {
+  /* 吸在顶栏下面，滚到哪儿都能点开批注列表 */
+  position: sticky;
+  top: calc(var(--topbar-h) + 10px);
+  z-index: 40;
   display: flex;
   justify-content: flex-end;
   margin: 0 0 8px;
+  /* 吸顶后整行会盖住正文，只有按钮本身接收点击 */
+  pointer-events: none;
 }
 .annot-open {
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -5454,6 +5461,7 @@ a.stat:hover {
   color: var(--muted);
   font-size: 11px;
   cursor: pointer;
+  box-shadow: var(--shadow-sm);
 }
 .annot-open span {
   font-family: var(--font-mono);

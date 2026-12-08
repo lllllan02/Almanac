@@ -295,6 +295,35 @@ test('文档页：批注数字点开显示旁注，侧栏列出全部', async ({
   expect(errors).toEqual([]);
 });
 
+test('文档页：批注入口滚动时吸附在顶栏下面', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/doc/learning%2Fnotes%2Fannotated.md');
+  const open = page.locator('.annot-open');
+  await expect(open).toBeVisible();
+
+  // 笔记本身太短，补几段让页面能真正滚起来
+  await page.evaluate(() => {
+    const article = document.querySelector('article.md');
+    for (let i = 0; i < 40; i += 1) {
+      const p = document.createElement('p');
+      p.textContent = `滚动占位 ${i}`;
+      article?.append(p);
+    }
+  });
+  const topbar = (await page.locator('#topbar').boundingBox())!;
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(600);
+
+  // 滚动后仍挂在顶栏下沿，而不是跟着正文滚走
+  const box = (await open.boundingBox())!;
+  expect(box.y).toBeGreaterThan(topbar.height - 2);
+  expect(box.y).toBeLessThan(topbar.height + 40);
+
+  await open.click();
+  await expect(page.locator('.annot-drawer')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('文档页：选中跨过批注数字时，引用的原文不带数字', async ({ page }) => {
   await page.goto('/#/doc/learning%2Fnotes%2Fannotated.md');
   await expect(page.locator('mark.annot-mark')).toContainText('digest');
