@@ -664,6 +664,14 @@ function Keyboard() {
   return null;
 }
 
+/** 代码块复制按钮的图形：复制、已复制、失败 */
+const COPY_GLYPH =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const CHECK_GLYPH =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg>';
+const CROSS_GLYPH =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+
 export function Layout({ children }: { children: ComponentChildren }) {
   // 给正文里所有代码块补上复制按钮；整理片段、笔记、任务资料都走这里
   useEffect(() => {
@@ -675,7 +683,8 @@ export function Layout({ children }: { children: ComponentChildren }) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'copy-code';
-        button.textContent = '复制';
+        button.innerHTML = COPY_GLYPH;
+        button.title = '复制';
         button.setAttribute('aria-label', '复制这段代码');
         pre.append(button);
       }
@@ -780,7 +789,11 @@ function flashCopied(target: HTMLElement, ok: boolean): void {
   const html = previous?.html ?? target.innerHTML;
   target.classList.toggle('is-copied', ok);
   target.classList.toggle('is-copy-error', !ok);
-  target.textContent = ok ? '已复制' : '复制失败';
+  if (target.classList.contains('copy-code')) {
+    target.innerHTML = ok ? CHECK_GLYPH : CROSS_GLYPH;
+  } else {
+    target.textContent = ok ? '已复制' : '复制失败';
+  }
   const timer = setTimeout(() => {
     target.innerHTML = html;
     target.classList.remove('is-copied', 'is-copy-error');

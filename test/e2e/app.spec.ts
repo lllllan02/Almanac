@@ -184,12 +184,14 @@ test('文档页：命令块可复制，执行结果默认折叠', async ({ page,
 
   // 复制命令时去掉 `$ ` 提示符
   const copyButton = cmd.locator('.copy-code');
+  await expect(copyButton).toHaveAttribute('aria-label', '复制这段代码');
+  await expect(copyButton.locator('svg')).toBeVisible();
   await copyButton.click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe('cmdbctl sync --all\n');
-  // 按钮临时变成「已复制」，右上角同时给提示
-  await expect(copyButton).toHaveText('已复制');
+  // 按钮图形临时变成勾，右上角同时给提示
   await expect(copyButton).toHaveClass(/is-copied/);
+  await expect(copyButton.locator('svg path')).toHaveAttribute('d', 'm20 6-11 11-5-5');
   await expect(page.locator('.toast.show')).toContainText('已复制代码');
   expect(errors).toEqual([]);
 });

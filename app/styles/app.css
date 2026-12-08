@@ -3485,15 +3485,26 @@ a.text-link:has(> img)::after,
   position: absolute;
   top: 8px;
   right: 8px;
-  font-size: 10.5px;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border-radius: 6px;
   border: 1px solid #3d382e;
   background: #262319;
   color: #b0a894;
   cursor: pointer;
   opacity: 0.55;
-  transition: opacity 0.12s;
+  transition:
+    opacity 0.12s,
+    color 0.12s,
+    border-color 0.12s;
+}
+.md pre .copy-code svg {
+  width: 13px;
+  height: 13px;
 }
 .md pre:hover .copy-code,
 .md pre .copy-code:focus-visible {
