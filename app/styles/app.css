@@ -2166,7 +2166,7 @@ a.stat:hover {
   font-size: 12.8px;
 }
 
-/* 当前任务 */
+/* 任务：任务概览和待做子任务合并在一张卡片里 */
 .tasks-board {
   padding: 20px 24px 22px;
 }
@@ -2180,9 +2180,9 @@ a.stat:hover {
 .tb-row {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 8px;
   min-width: 0;
-  padding: 15px 10px 15px 14px;
+  padding: 14px 10px 14px 14px;
   margin: 0 -10px 0 -14px;
   border-radius: 10px;
   border-top: 1px solid var(--line-soft);
@@ -2190,11 +2190,10 @@ a.stat:hover {
 }
 .tb-row:first-child {
   border-top: 0;
-  padding-top: 5px;
+  padding-top: 4px;
 }
 .tb-row:hover {
   background: var(--panel-2);
-  color: var(--fg);
 }
 .tb-row:hover .tb-title {
   color: var(--accent-strong);
@@ -2202,59 +2201,40 @@ a.stat:hover {
 .tb-head {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
   flex-wrap: wrap;
 }
 .tb-title {
-  flex: 1 1 auto;
-  min-width: 150px;
+  display: block;
+  min-width: 0;
+  color: var(--fg);
   font-weight: 600;
-  font-size: 15.5px;
+  font-size: 15px;
   letter-spacing: -0.012em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* 待做 */
-.todo-group + .todo-group {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line-soft);
+.tb-due {
+  margin-left: auto;
 }
-.todo-group-head {
+.tb-meta {
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin-bottom: 4px;
-  font-size: 12.5px;
-  color: var(--fg-2);
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
 }
-.todo-group-head:hover .todo-group-title {
+.tb-todo-n {
   color: var(--accent-strong);
-}
-.todo-group-title {
-  flex: 1;
-  min-width: 0;
-  font-weight: 550;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.todo-group-head b {
-  flex: none;
-  font-family: var(--font-mono);
-  font-weight: 400;
-  font-size: 9.5px;
-  color: var(--faint);
-  background: var(--panel-3);
-  border-radius: 999px;
-  padding: 1px 7px;
   font-variant-numeric: tabular-nums;
 }
+
+/* 待做子任务 */
 .todo-parent-label {
-  margin: 0 0 7px 2px;
+  margin: 2px 0 4px 2px;
   font-size: 10.5px;
   color: var(--faint);
   overflow: hidden;
@@ -2269,7 +2249,7 @@ a.stat:hover {
 .todo-more {
   font-size: 10.5px;
   color: var(--faint);
-  padding: 7px 0 0 22px;
+  padding: 5px 0 0 22px;
 }
 .todo-more a {
   color: var(--accent-strong);
@@ -2315,7 +2295,7 @@ a.stat:hover {
     color 0.12s var(--ease);
 }
 .todo-list li > a:hover {
-  background: var(--panel-2);
+  background: var(--panel-3);
   color: var(--fg);
 }
 .todo-list li > a:hover .todo-box {
@@ -4846,28 +4826,8 @@ a.stat:hover {
   padding: 18px 20px 18px;
 }
 .tb-row {
-  gap: 9px;
   padding: 13px 10px 13px 12px;
   margin: 0 -10px 0 -12px;
-  border-radius: 10px;
-}
-.tb-row:first-child {
-  padding-top: 4px;
-}
-.tb-head {
-  gap: 8px;
-}
-.tb-title {
-  font-size: 14.5px;
-  font-weight: 600;
-}
-.tb-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--muted);
 }
 .todo-list li {
   font-size: 12.8px;

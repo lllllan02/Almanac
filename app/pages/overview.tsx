@@ -32,6 +32,18 @@ function isActive(task: TaskSummary): boolean {
   return task.status === '进行中' || task.status === '未开始';
 }
 
+/** 进行中排在前面；同状态按截止日由近到远，没有截止的排最后，再按更新时间新的在前 */
+function taskOrder(a: TaskSummary, b: TaskSummary): number {
+  const rank = (t: TaskSummary) => (t.status === '进行中' ? 0 : 1);
+  if (rank(a) !== rank(b)) return rank(a) - rank(b);
+  if (a.due !== b.due) {
+    if (!a.due) return 1;
+    if (!b.due) return -1;
+    return a.due.localeCompare(b.due);
+  }
+  return b.updated.localeCompare(a.updated);
+}
+
 function dueText(due: string): string {
   if (!due) return '';
   const today = todayKey();
@@ -77,10 +89,8 @@ export function OverviewPage() {
 
   const domains = Object.entries(idx?.domainCounts ?? {}).filter(([, n]) => n > 0);
   const domainTotal = domains.reduce((n, [, c]) => n + c, 0);
-  const todoGroups = openTasks
-    .map((task) => ({ task, items: task.next ?? [] }))
-    .filter((group) => group.items.length);
-  const todoTotal = todoGroups.reduce((n, group) => n + group.items.length, 0);
+  const shelvedCount = (idx?.tasks ?? []).filter((t) => t.status === '搁置').length;
+  const todoTotal = openTasks.reduce((n, task) => n + (task.next?.length ?? 0), 0);
   const problemCount = problems.value.length;
   const untagged = list.reduce((n, d) => n + d.flat.filter((e) => e.domain === 'other').length, 0);
   const currentWeekly = [...(idx?.learning.weekly ?? [])].sort((a, b) =>
@@ -121,7 +131,9 @@ export function OverviewPage() {
         <a class="stat" href="#/tasks">
           <span class="stat-k">待做子任务</span>
           <span class="stat-v">{openSubtasks}</span>
-          <span class="stat-sub">{openSubtasks ? '来自进行中的任务' : ''}</span>
+          <span class="stat-sub">
+            {openTasks.length ? `来自 ${openTasks.length} 个未完成任务` : ''}
+          </span>
         </a>
         <a class="stat" href="#/issues">
           <span class="stat-k">进行中问题</span>
@@ -234,11 +246,10 @@ export function OverviewPage() {
           <section class="card tasks-board">
             <div class="card-head">
               <h2>
-                当前任务
+                任务
                 <span class="card-sub">
-                  {(idx?.tasks ?? []).some((t) => t.status === '搁置')
-                    ? `搁置 ${(idx?.tasks ?? []).filter((t) => t.status === '搁置').length}`
-                    : ''}
+                  进行中 {activeTasks.length} · 待做 {todoTotal}
+                  {shelvedCount ? ` · 搁置 ${shelvedCount}` : ''}
                 </span>
               </h2>
               <a class="text-link" href="#/tasks">
@@ -247,50 +258,93 @@ export function OverviewPage() {
             </div>
             {openTasks.length ? (
               <div class="tb-list">
-                {openTasks.map((task) => (
-                  <a class="tb-row" href={taskHref(task.path)} key={task.path}>
-                    <span class="tb-head">
-                      <span class={`status-pill ${task.status === '进行中' ? 's-open' : 's-new'}`}>
-                        {task.status}
-                      </span>
-                      {task.id ? (
-                        // biome-ignore lint/a11y/useSemanticElements: 编号在链接卡片里，不能再放 button
+                {[...openTasks].sort(taskOrder).map((task) => {
+                  const todo = task.next ?? [];
+                  const visible = todo.slice(0, 3);
+                  const parents = new Set(
+                    visible.map((item) => stripTags(item.parent)).filter(Boolean),
+                  );
+                  const commonParent = parents.size === 1 ? [...parents][0] : '';
+                  return (
+                    <div class="tb-row" key={task.path}>
+                      <div class="tb-head">
                         <span
-                          class="copy-chip task-id"
-                          data-copy={task.id}
-                          role="button"
-                          tabIndex={0}
-                          title={`点击复制 ${task.id}`}
+                          class={`status-pill ${task.status === '进行中' ? 's-open' : 's-new'}`}
                         >
-                          {task.id}
-                          <span class="copy-ico" aria-hidden="true" />
+                          {task.status}
                         </span>
-                      ) : null}
-                      <span class="tb-title">{task.title}</span>
-                    </span>
-                    <span class="tb-meta">
-                      {task.project ? <span class="task-project">{task.project}</span> : null}
-                      <span class="meter-num">
-                        {task.progress.total
-                          ? `${task.progress.done}/${task.progress.total} · ${pct(task.progress.done, task.progress.total)}%`
-                          : '未拆分'}
+                        {task.id ? (
+                          // biome-ignore lint/a11y/useSemanticElements: 编号在链接卡片里，不能再放 button
+                          <span
+                            class="copy-chip task-id"
+                            data-copy={task.id}
+                            role="button"
+                            tabIndex={0}
+                            title={`点击复制 ${task.id}`}
+                          >
+                            {task.id}
+                            <span class="copy-ico" aria-hidden="true" />
+                          </span>
+                        ) : null}
+                        {task.due ? (
+                          <span class={`tb-due due-badge${task.due < today ? ' overdue' : ''}`}>
+                            {dueText(task.due)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <a class="tb-title" href={taskHref(task.path)}>
+                        {task.title}
+                      </a>
+                      <div class="tb-meta">
+                        {task.project ? <span class="task-project">{task.project}</span> : null}
+                        <span class="meter-num">
+                          {task.progress.total
+                            ? `${task.progress.done}/${task.progress.total} · ${pct(task.progress.done, task.progress.total)}%`
+                            : '未拆分'}
+                        </span>
+                        {todo.length ? <span class="tb-todo-n">待做 {todo.length}</span> : null}
+                      </div>
+                      <span class="meter">
+                        <i
+                          style={{
+                            width: `${task.progress.total ? pct(task.progress.done, task.progress.total) : 0}%`,
+                          }}
+                        />
                       </span>
-                      {task.due ? (
-                        <span class={`due-badge${task.due < today ? ' overdue' : ''}`}>
-                          {dueText(task.due)}
-                        </span>
+                      <TaskAxis task={task} today={today} />
+                      {todo.length ? (
+                        <>
+                          {commonParent ? (
+                            <div class="todo-parent-label">{commonParent}</div>
+                          ) : null}
+                          <ul class="todo-list">
+                            {visible.map((item, i) => (
+                              <li key={`${task.path}-${i}`}>
+                                <a href={taskHref(task.path)}>
+                                  <span class="todo-box" />
+                                  <span class="todo-text">
+                                    {!commonParent && item.parent ? (
+                                      <span class="todo-parent">{stripTags(item.parent)}</span>
+                                    ) : null}
+                                    {stripTags(item.text)}
+                                  </span>
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                          {todo.length > 3 ? (
+                            <div class="todo-more">
+                              还有 {todo.length - 3} 项，见
+                              <a class="text-link" href={taskHref(task.path)}>
+                                任务
+                              </a>
+                            </div>
+                          ) : null}
+                        </>
                       ) : null}
-                    </span>
-                    <span class="meter">
-                      <i
-                        style={{
-                          width: `${task.progress.total ? pct(task.progress.done, task.progress.total) : 0}%`,
-                        }}
-                      />
-                    </span>
-                    <TaskAxis task={task} today={today} />
-                  </a>
-                ))}
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <div class="empty">
@@ -298,69 +352,6 @@ export function OverviewPage() {
                   ? '没有进行中的任务'
                   : '还没有任务。跟 Claude 说「新建任务：xxx，拆成 a、b、c」就行'}
               </div>
-            )}
-          </section>
-
-          <section class="card ov-todo">
-            <div class="card-head">
-              <h2>待做</h2>
-              <span class="card-sub">{todoTotal ? `${todoTotal} 项` : ''}</span>
-            </div>
-            {todoGroups.length ? (
-              todoGroups.map((group) => {
-                const visible = group.items.slice(0, 3);
-                const parents = new Set(
-                  visible.map((item) => stripTags(item.parent)).filter(Boolean),
-                );
-                const commonParent = parents.size === 1 ? [...parents][0] : '';
-                return (
-                  <div class="todo-group" key={group.task.path}>
-                    <a class="todo-group-head" href={taskHref(group.task.path)}>
-                      {group.task.id ? (
-                        // biome-ignore lint/a11y/useSemanticElements: 编号在链接卡片里，不能再放 button
-                        <span
-                          class="copy-chip task-id"
-                          data-copy={group.task.id}
-                          role="button"
-                          tabIndex={0}
-                          title={`点击复制 ${group.task.id}`}
-                        >
-                          {group.task.id}
-                          <span class="copy-ico" aria-hidden="true" />
-                        </span>
-                      ) : null}
-                      <span class="todo-group-title">{group.task.title}</span>
-                      <b>{group.items.length}</b>
-                    </a>
-                    {commonParent ? <div class="todo-parent-label">{commonParent}</div> : null}
-                    <ul class="todo-list">
-                      {visible.map((item, i) => (
-                        <li key={`${group.task.path}-${i}`}>
-                          <a href={taskHref(group.task.path)}>
-                            <span class="todo-box" />
-                            <span class="todo-text">
-                              {!commonParent && item.parent ? (
-                                <span class="todo-parent">{stripTags(item.parent)}</span>
-                              ) : null}
-                              {stripTags(item.text)}
-                            </span>
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                    {group.items.length > 3 ? (
-                      <div class="todo-more">
-                        还有 {group.items.length - 3} 项，见
-                        <a class="text-link" href={taskHref(group.task.path)}>
-                          任务
-                        </a>
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })
-            ) : (
-              <div class="empty">任务里没有待做的子任务</div>
             )}
           </section>
 

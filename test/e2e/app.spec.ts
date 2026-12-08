@@ -16,8 +16,29 @@ test('概览：导航、统计和卡片', async ({ page }) => {
   await expect(page.locator('#nav .nav-item')).toHaveCount(4);
   await expect(page.locator('.stats .stat')).toHaveCount(4);
   await expect(page.locator('#pagehead h1')).toHaveText(/夜深了|早上好|中午好|下午好|晚上好/);
-  await expect(page.locator('.card.tasks-board')).toBeVisible();
+  const board = page.locator('.card.tasks-board');
+  await expect(board).toBeVisible();
+  // 任务和待做合并成一张卡片：任务下面直接列出没勾的子任务
+  await expect(board.locator('h2')).toContainText('任务');
+  await expect(page.locator('.card.ov-todo')).toHaveCount(0);
+  await expect(board.locator('.tb-title')).toHaveText('配置审计平台：采集');
+  await expect(board.locator('.tb-todo-n')).toHaveText('待做 1');
+  await expect(board.locator('.todo-parent-label')).toHaveText('接口开发');
+  await expect(board.locator('.todo-list')).toContainText('导出接口');
   await expect(page.locator('.heatmap .hm-cell').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('概览：任务卡里的任务和待做都能进任务详情', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/');
+  const board = page.locator('.card.tasks-board');
+  await board.locator('.todo-list a').first().click();
+  await expect(page).toHaveURL(/#\/tasks\/audit$/);
+  await expect(page.locator('#pagehead h1')).toContainText('配置审计平台：采集');
+  await page.goto('/#/');
+  await board.locator('.tb-title').click();
+  await expect(page).toHaveURL(/#\/tasks\/audit$/);
   expect(errors).toEqual([]);
 });
 
