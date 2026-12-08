@@ -229,59 +229,6 @@ export function linkHref(href: string): string {
   return docHref(withMd);
 }
 
-/** 任务的时间轴：创建 → 截止，标出所有截止节点和今天 */
-export function TaskAxis({
-  task,
-  today,
-  labels = false,
-}: {
-  task: TaskSummary;
-  today: string;
-  labels?: boolean;
-}) {
-  const start = task.start;
-  if (!start) return null;
-  const dayNum = (value: string) => {
-    const date = new Date(`${value.slice(0, 10)}T00:00:00Z`);
-    return Number.isNaN(date.getTime()) ? null : Math.floor(date.getTime() / 86400000);
-  };
-  const startNum = dayNum(start);
-  const dates = [today, task.due, ...task.deadlines.map((n) => n.date)].filter(Boolean).sort();
-  const end = dates[dates.length - 1] ?? '';
-  const endNum = dayNum(end);
-  const span = startNum !== null && endNum !== null ? endNum - startNum : null;
-  const elapsed = Math.max(0, Math.min((dayNum(today) ?? 0) - (startNum ?? 0), span ?? 0));
-  const leftPct = span ? (elapsed / span) * 100 : 100;
-  const marks = task.deadlines
-    .filter((n) => {
-      const num = dayNum(n.date);
-      return startNum !== null && span && num !== null && num >= startNum && num <= (endNum ?? 0);
-    })
-    .map((n) => ({
-      ...n,
-      pos: span ? (((dayNum(n.date) ?? 0) - (startNum ?? 0)) / span) * 100 : 0,
-    }));
-  return (
-    <div class={`tp-axis${labels ? '' : ' compact'}`}>
-      {labels && start ? <span class="tp-axis-date">{start.slice(5, 10)}</span> : null}
-      <span class="tp-track">
-        <i class="tp-fill" style={{ width: `${leftPct}%` }} />
-        {marks.map((mark) => (
-          <i
-            key={`${mark.date}-${mark.text}`}
-            class={`tp-mark${mark.date < today ? ' past' : ''}`}
-            style={{ left: `${mark.pos}%` }}
-            title={`${mark.date} 截止：${mark.text}`}
-          />
-        ))}
-        <b class="tp-today" style={{ left: `${leftPct}%` }} />
-      </span>
-      {labels && end ? <span class="tp-axis-date">{end.slice(5, 10)}</span> : null}
-      {labels ? <span class="tp-axis-note">时间轴：圆点为截止，竖线为今天</span> : null}
-    </div>
-  );
-}
-
 export type TaskTrackTab = 'subtasks' | 'nodes' | 'pending' | 'notes' | 'flow' | 'issues';
 
 const DAY_MS = 86400000;
@@ -313,6 +260,28 @@ type TrackDot = {
   title: string;
 };
 
+/** 详情页和概览共用的任务数据：叶子子任务、截止节点，以及节点页签要的原始节点 */
+type TrackData = {
+  leaves: { text: string; complete: boolean; doneAt: string }[];
+  deadlines: { date: string; text: string }[];
+  nodes: { date: string; time?: string; type?: string; text: string }[];
+};
+
+function trackData(task: Task | TaskSummary): TrackData {
+  if ('leaves' in task) {
+    return { leaves: task.leaves, deadlines: task.deadlines, nodes: [] };
+  }
+  return {
+    leaves: leafSubtasks(task.subtasks).map((node) => ({
+      text: node.text,
+      complete: node.checkbox,
+      doneAt: node.doneAt,
+    })),
+    deadlines: task.nodes.filter((node) => node.type === '截止'),
+    nodes: task.nodes,
+  };
+}
+
 /**
  * 任务详情页的唯一进度条：填充是子任务完成度，节点按时间落点。
  * 子任务页签显示完成 / 待完成的子任务，节点页签显示节点事件，
@@ -322,20 +291,23 @@ export function TaskTimeline({
   task,
   tab,
   today,
+  compact = false,
 }: {
-  task: Task;
+  task: Task | TaskSummary;
   tab: TaskTrackTab;
   today: string;
+  compact?: boolean;
 }) {
   const now = dayValue(today);
   if (now === null) return null;
 
-  const leaves = leafSubtasks(task.subtasks);
-  const done = leaves.filter((node) => node.checkbox);
-  const open = leaves.filter((node) => !node.checkbox);
+  const { leaves, deadlines, nodes } = trackData(task);
+  // 概览只带 start，详情带节点日期；用 start 对齐两边的起点
+  const origin = 'start' in task ? task.start || task.created : task.created;
+  const done = leaves.filter((node) => node.complete);
+  const open = leaves.filter((node) => !node.complete);
   const undatedDone = done.filter((node) => dayValue(node.doneAt) === null).length;
-  const deadlines = task.nodes.filter((node) => node.type === '截止');
-  const dated = [task.created, task.due, ...task.nodes.map((node) => node.date)]
+  const dated = [origin, task.due, ...nodes.map((node) => node.date)]
     .map(dayValue)
     .filter((value): value is number => value !== null);
   for (const node of done) {
@@ -385,7 +357,7 @@ export function TaskTimeline({
       });
     });
   } else if (tab === 'nodes') {
-    task.nodes.forEach((node, i) => {
+    nodes.forEach((node, i) => {
       const at = dayValue(node.date) ?? now;
       dots.push({
         key: `node-${i}`,
@@ -443,7 +415,7 @@ export function TaskTimeline({
   if (tab === 'subtasks' && undatedDone) note += ` · 另有 ${undatedDone} 项完成未记日期`;
 
   return (
-    <div class="tp-timeline">
+    <div class={`tp-timeline${compact ? ' compact' : ''}`}>
       <div class="tp-track">
         <i class="tp-fill" style={{ width: `${fill}%` }} />
         {[...ticks.values()].map((tick) => (
@@ -466,7 +438,7 @@ export function TaskTimeline({
       </div>
       <div class="tp-scale">
         <span class="tp-axis-date">{isoDay(start).slice(5)}</span>
-        <span class="tp-axis-note">{note}</span>
+        {compact ? null : <span class="tp-axis-note">{note}</span>}
         <span class="tp-axis-date">{isoDay(end).slice(5)}</span>
       </div>
     </div>

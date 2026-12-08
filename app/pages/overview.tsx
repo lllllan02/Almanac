@@ -11,7 +11,7 @@ import {
   pct,
   shortDate,
   stripTags,
-  TaskAxis,
+  TaskTimeline,
   todayKey,
 } from '../utils.tsx';
 
@@ -304,14 +304,7 @@ export function OverviewPage() {
                         </span>
                         {todo.length ? <span class="tb-todo-n">待做 {todo.length}</span> : null}
                       </div>
-                      <span class="meter">
-                        <i
-                          style={{
-                            width: `${task.progress.total ? pct(task.progress.done, task.progress.total) : 0}%`,
-                          }}
-                        />
-                      </span>
-                      <TaskAxis task={task} today={today} />
+                      <TaskTimeline task={task} tab="subtasks" today={today} compact />
                       {todo.length ? (
                         <>
                           {commonParent ? (

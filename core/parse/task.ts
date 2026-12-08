@@ -144,6 +144,11 @@ export function openLeaves(nodes: Subtask[], parent = ''): { text: string; paren
   return out;
 }
 
+/** 只取最底层的子任务，父子任务的进度和时间轴都按叶子算 */
+export function leafNodes(nodes: Subtask[]): Subtask[] {
+  return nodes.flatMap((n) => (n.children.length ? leafNodes(n.children) : [n]));
+}
+
 export function parseTask(md: string, filePath: string, config: Config): Task {
   const { meta, body, bodyLine } = parseFrontMatter(md);
   const subtasks = parseSubtasks(body, bodyLine);

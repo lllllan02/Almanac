@@ -22,6 +22,7 @@ export interface TaskSummary {
   start: string;
   deadlines: { date: string; text: string }[];
   subtasks: { text: string; complete: boolean; done: number; total: number }[];
+  leaves: { text: string; complete: boolean; doneAt: string }[];
   next: { text: string; parent: string }[];
   events: { date: string; time: string; text: string; domain: string }[];
 }

@@ -8,6 +8,7 @@ import { renderMarkdown } from '../core/markdown/render.ts';
 import type { Config, Day, LinkRef, Note, ParsedDoc, Problem, Task } from '../core/model.ts';
 import { weekdayOf } from '../core/parse/day.ts';
 import { parseDoc } from '../core/parse/doc.ts';
+import { leafNodes } from '../core/parse/task.ts';
 import { Repo } from './repo.ts';
 
 interface Backlink {
@@ -328,6 +329,11 @@ export class Store {
           complete: sub.complete,
           done: sub.done,
           total: sub.total,
+        })),
+        leaves: leafNodes(t.subtasks).map((sub) => ({
+          text: sub.text,
+          complete: sub.checkbox,
+          doneAt: sub.doneAt,
         })),
         next: t.next,
         events: taskEvents.get(t.path) ?? [],

@@ -2935,15 +2935,6 @@ a.hm-cell:not(.future):hover,
   color: var(--faint);
   font-weight: 400;
 }
-.tp-axis {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-  font-size: 11px;
-  color: var(--muted);
-}
 .tp-axis-date {
   flex: 0 0 auto;
   font-family: var(--font-mono);
@@ -2974,20 +2965,6 @@ a.hm-cell:not(.future):hover,
   border-radius: 1px;
   transform: translate(-1px, -50%);
 }
-.tp-mark {
-  position: absolute;
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--panel);
-  border: 2px solid var(--accent);
-  transform: translate(-50%, -50%);
-}
-.tp-mark.past {
-  border-color: var(--muted);
-  opacity: 0.65;
-}
 .tp-axis-note {
   flex: 0 0 100%;
   color: var(--faint);
@@ -2999,16 +2976,16 @@ a.hm-cell:not(.future):hover,
 .task-progress .tp-fill {
   background: var(--accent-line);
 }
-.tp-axis.compact .tp-track {
-  flex: 1 1 100%;
-}
-.tb-row .tp-axis {
-  margin-top: 0;
-}
 
 /* 任务详情：完成度和时间节点合并成一条 */
 .tp-timeline {
   margin-top: 14px;
+}
+.tp-timeline.compact {
+  margin-top: 0;
+}
+.tp-timeline.compact .tp-scale {
+  margin-top: 6px;
 }
 .tp-timeline .tp-track {
   flex: none;

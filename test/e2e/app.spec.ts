@@ -25,6 +25,11 @@ test('概览：导航、统计和卡片', async ({ page }) => {
   await expect(board.locator('.tb-todo-n')).toHaveText('待做 1');
   await expect(board.locator('.todo-parent-label')).toHaveText('接口开发');
   await expect(board.locator('.todo-list')).toContainText('导出接口');
+  // 进度只保留详情页那一条时间轴，不再另画一个进度条
+  await expect(board.locator('.tp-timeline')).toHaveCount(1);
+  await expect(board.locator('.meter')).toHaveCount(0);
+  await expect(board.locator('.tp-timeline .tp-fill')).toHaveAttribute('style', /width: 75%/);
+  await expect(board.locator('.tp-dot.open')).toHaveCount(1);
   await expect(page.locator('.heatmap .hm-cell').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
