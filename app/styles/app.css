@@ -2489,11 +2489,16 @@ a.stat:hover {
 .heat-wrap {
   display: flex;
   align-items: flex-start;
-  gap: 44px;
+  gap: 24px 32px;
   flex-wrap: wrap;
 }
+/* 热力图吃掉左侧剩余宽度，格子随之放大，右边不再留空 */
+.heat-wrap > div:first-child {
+  flex: 1 1 440px;
+  min-width: 0;
+}
 .heat-side {
-  flex: 1 1 250px;
+  flex: 1 1 230px;
   min-width: 0;
   padding-top: 14px;
 }
@@ -2503,12 +2508,13 @@ a.stat:hover {
 .heatmap {
   padding: 2px 0;
   overflow-x: auto;
+  width: 100%;
   max-width: 100%;
 }
 .hm-months {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 15px;
+  grid-auto-columns: minmax(0, 1fr);
   column-gap: 3px;
   margin-left: 24px;
   height: 17px;
@@ -2520,31 +2526,42 @@ a.stat:hover {
   white-space: nowrap;
   line-height: 17px;
 }
+/* 最后一个月份贴近右边界，避免文字溢出触发横向滚动 */
+.hm-months span:last-child {
+  justify-self: end;
+}
 .hm-body {
   display: flex;
   gap: 8px;
 }
 .hm-days {
   display: grid;
-  grid-template-rows: repeat(7, 15px);
+  grid-template-rows: repeat(7, 1fr);
   gap: 3px;
   width: 16px;
   font-size: 8.5px;
-  line-height: 15px;
+  line-height: 1;
   color: var(--faint);
-  text-align: right;
+}
+.hm-days span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
 }
 .hm-grid {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: repeat(7, 15px);
-  grid-auto-columns: 15px;
+  grid-template-rows: repeat(7, auto);
+  grid-auto-columns: minmax(0, 1fr);
   gap: 3px;
 }
 .hm-cell {
   display: block;
-  width: 15px;
-  height: 15px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
   border-radius: 3px;
   background: var(--panel-3);
   transition:
@@ -4816,7 +4833,7 @@ a.stat:hover {
   font-size: 9.5px;
 }
 .heat-wrap {
-  gap: 32px;
+  gap: 24px 32px;
 }
 .tasks-board {
   padding: 18px 20px 18px;

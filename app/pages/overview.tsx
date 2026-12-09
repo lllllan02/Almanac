@@ -491,10 +491,7 @@ function Heatmap({ days: list }: { days: typeof days.value }) {
     <div class="heatmap">
       <div class="hm-months">
         {months.map((month) => (
-          <span
-            key={`${month.label}-${month.col}`}
-            style={{ gridColumn: `${month.col + 1} / span 4` }}
-          >
+          <span key={`${month.label}-${month.col}`} style={{ gridColumn: month.col + 1 }}>
             {month.label}
           </span>
         ))}
