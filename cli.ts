@@ -5,6 +5,7 @@ import { access, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './core/config.ts';
+import { fixDay } from './core/fix.ts';
 import { parseFrontMatter, str } from './core/frontmatter.ts';
 import { filterBaseline, loadBaseline } from './core/lint/baseline.ts';
 import { lintDocs } from './core/lint/index.ts';
@@ -122,6 +123,37 @@ async function cmdTidy(date: string): Promise<number> {
   } else {
     out(diff(rel, before, result.text));
     out(`\n${result.moved} 条顺序不对，加 --write 才写入`);
+  }
+  return 0;
+}
+
+async function cmdFix(date: string): Promise<number> {
+  const target = date || yesterday();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) {
+    out('用法：log fix [YYYY-MM-DD] [--write]（不写日期默认前一天）');
+    return 2;
+  }
+  const rel = `daily/${target.slice(0, 4)}/${target}.md`;
+  let before: string;
+  try {
+    before = await readFile(path.join(ROOT, rel), 'utf8');
+  } catch {
+    out(`${rel} 不存在`);
+    return 1;
+  }
+  const result = fixDay(before);
+  if (result.stuck.length)
+    out(`${rel}：第 ${result.stuck.join('、')} 行找不到可切的标点，留着没动`);
+  if (!result.split) {
+    if (!result.stuck.length) out(`${rel}：没有超过 120 字的根条目`);
+    return 0;
+  }
+  if (hasFlag('--write')) {
+    await writeFile(path.join(ROOT, rel), result.text, 'utf8');
+    out(`改：${rel}（拆了 ${result.split} 条）`);
+  } else {
+    out(diff(rel, before, result.text));
+    out(`\n${result.split} 条超长，加 --write 才写入`);
   }
   return 0;
 }
@@ -333,12 +365,14 @@ async function main(): Promise<number> {
   const [cmd, ...rest] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   if (cmd === 'lint') return cmdLint();
   if (cmd === 'tidy') return cmdTidy(rest[0] ?? '');
+  if (cmd === 'fix') return cmdFix(rest[0] ?? '');
   if (cmd === 'migrate') return cmdMigrate(rest[0] ?? '');
   if (cmd === 'new') return cmdNew(rest[0] ?? 'day', rest.slice(1));
   if (cmd === 'tasks') return cmdTasks();
-  out('用法：log <lint|tidy|migrate|new|tasks>');
+  out('用法：log <lint|tidy|fix|migrate|new|tasks>');
   out('  lint [--changed] [--quiet] [--json] [--baseline <file>]');
   out('  tidy [YYYY-MM-DD] [--write]  流水按时间排回（默认前一天）');
+  out('  fix [YYYY-MM-DD] [--write]   超 120 字的标题拆成子要点（默认前一天）');
   out(`  migrate <${Object.keys(MIGRATIONS).join('|')}> [--write]`);
   out('  new [day|task|issue|note|roadmap|weekly|report] ...');
   out('  tasks');

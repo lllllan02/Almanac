@@ -43,3 +43,23 @@ export function tagsFromText(text: string, baseLine = 1): TagHit[] {
 export function tagList(text: string): string[] {
   return [...new Set(tagsFromText(text).map((t) => t.tag))];
 }
+
+/** 行首一个标签：后面必须是空白或结尾，否则不算（`#id` 这种正文片段不误判） */
+const LEADING_TAG_RE = /^#([\p{L}\p{N}_-]+)(?=\s|$)/u;
+
+/**
+ * 流水条目的元数据标签只认行首连续的一段。
+ * 正文里的 `#id`（轮次）、`#4`（计划号）不是标签；行内代码和链接也不会出现在行首这一段里。
+ */
+export function leadingTags(text: string): string[] {
+  const out: string[] = [];
+  let rest = text;
+  while (true) {
+    const m = rest.match(LEADING_TAG_RE);
+    if (!m) break;
+    const tag = tagOf(m[1]);
+    if (tag) out.push(tag);
+    rest = rest.slice(m[0].length).replace(/^\s+/, '');
+  }
+  return [...new Set(out)];
+}

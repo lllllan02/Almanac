@@ -259,7 +259,7 @@ function lintDay(day: Day, config: Config, now: Date, add: Add): void {
         entry.line,
         'entry-long',
         LEVEL.error,
-        `标题行 ${entry.title.length} 字，超过 120`,
+        `标题行 ${entry.title.length} 字，超过 120；可跑 log fix ${day.date} --write 自动拆`,
       );
     }
     if (entry.time && day.date) {

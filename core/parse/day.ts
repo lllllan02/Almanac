@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { linksOf } from '../links.ts';
 import { sectionsOf } from '../markdown/sections.ts';
-import { tagList } from '../markdown/tags.ts';
+import { leadingTags } from '../markdown/tags.ts';
 import type { Config, Day, Entry, SummarySection } from '../model.ts';
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
@@ -45,7 +45,7 @@ export function parseDay(md: string, filePath: string, config: Config): Day {
       const entryTitle = m[4].trim();
       if (!entryTitle) continue;
       const line = flow.line + 1 + i;
-      const tags = tagList(entryTitle);
+      const tags = leadingTags(entryTitle);
       const entry: Entry = {
         time: m[3] ?? '',
         title: entryTitle,

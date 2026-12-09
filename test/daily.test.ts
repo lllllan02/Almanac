@@ -47,6 +47,23 @@ test('流水：行内代码和色值不算标签', () => {
   assert.ok(all.includes('done'));
 });
 
+test('流水：标签只认行首，正文里的 #id / #4 不算', () => {
+  const md2 = [
+    '# 2026-01-02 周五',
+    '',
+    '## 流水',
+    '',
+    '- 09:00 #work #done 最近一轮压成一行 #id + 状态',
+    '    - 停用后仍显示 #4 和 20 个任务',
+    '',
+  ].join('\n');
+  const d = parseDay(md2, 'daily/2026/2026-01-02.md', config);
+  assert.deepEqual(d.entries[0].tags, ['work', 'done']);
+  assert.deepEqual(d.entries[0].children[0].tags, []);
+  assert.equal(d.entries[0].children[0].domain, 'work');
+  assert.deepEqual(d.entries[0].children[0].types, ['done']);
+});
+
 test('整理节取节名和正文，丢掉没有正文的小节', () => {
   assert.equal(day.summary.length, 2);
   assert.equal(day.summary[0].head, '工作整理');
