@@ -171,7 +171,8 @@ export async function startViewer(options: ViewerOptions = {}): Promise<Viewer> 
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  startViewer()
+  // HOST 由调用方决定：默认只听回环，设成 0.0.0.0 才开放到局域网。
+  startViewer({ host: process.env.HOST })
     .then((viewer) => {
       process.stdout.write(`Almanac: ${viewer.url}\n`);
       const shutdown = () => {
