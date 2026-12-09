@@ -2,7 +2,7 @@
   "name": "hik-log-viewer",
   "version": "0.3.0",
   "private": true,
-  "description": "本地工作日志查看器与内容检查（默认读本仓库，可用 --dir / LOG_ROOT 指向其他日志目录）",
+  "description": "本地工作日志查看器与内容检查（默认读同级 content/，可用 --dir / LOG_ROOT 指向其他日志目录）",
   "type": "module",
   "scripts": {
     "start": "node server/main.ts",

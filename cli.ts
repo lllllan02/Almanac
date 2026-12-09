@@ -23,9 +23,14 @@ function rootFromArgs(): string {
   const fromArg = eq ? eq.slice(6) : i > -1 ? args[i + 1] : '';
   const cand = fromArg || process.env.LOG_ROOT || '';
   if (cand) return path.resolve(cand);
-  // 从仓库根跑用当前目录；从 web/ 里跑（npm --prefix web）用上一级
+  // 内容目录里跑用当前目录；工具仓库里跑用同级的 content/
   const cwd = process.cwd();
-  return existsSync(path.join(cwd, 'log.config.yaml')) ? cwd : path.resolve(WEB_DIR, '..');
+  if (existsSync(path.join(cwd, 'log.config.yaml'))) return cwd;
+  const sibling = path.resolve(WEB_DIR, '..', 'content');
+  if (existsSync(path.join(sibling, 'log.config.yaml'))) return sibling;
+  throw new Error(
+    '找不到日志仓库：用 --dir <目录> 或 LOG_ROOT 指定，或在含 log.config.yaml 的目录里运行',
+  );
 }
 
 const ROOT = rootFromArgs();
@@ -49,12 +54,10 @@ function out(line = ''): void {
 
 async function cmdLint(): Promise<number> {
   const config = await loadConfig(ROOT);
-  let docs = await loadRepo(ROOT, config);
-  if (hasFlag('--changed')) {
-    const changed = changedFiles();
-    docs = docs.filter((d) => changed.has(d.path));
-  }
+  const docs = await loadRepo(ROOT, config);
+  const changed = hasFlag('--changed') ? changedFiles() : null;
   let problems = await lintDocs({ root: ROOT, config, docs });
+  if (changed) problems = problems.filter((p) => changed.has(p.file));
   const baselinePath = flagValue('--baseline');
   if (baselinePath) {
     const baseline = await loadBaseline(path.resolve(ROOT, baselinePath));
@@ -78,7 +81,7 @@ async function cmdLint(): Promise<number> {
   return shown.some((p) => p.level === 'error') ? 1 : 0;
 }
 
-function changedFiles(): Set<string> {
+function changedFiles(): Set<string> | null {
   const set = new Set<string>();
   try {
     const diffOut = execFileSync('git', ['diff', '--name-only', 'HEAD', '--'], {
@@ -93,7 +96,7 @@ function changedFiles(): Set<string> {
     for (const f of untracked.split('\n')) if (f.endsWith('.md')) set.add(f);
   } catch {
     /* 不是 git 仓库时全部检查 */
-    return new Set();
+    return null;
   }
   return set;
 }
@@ -362,7 +365,17 @@ async function cmdTasks(): Promise<number> {
 }
 
 async function main(): Promise<number> {
-  const [cmd, ...rest] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  // 跳过 --dir 及其取值；其余 flag 的值留在数组里也不影响命令分发
+  const raw = process.argv.slice(2);
+  const args: string[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    if (raw[i] === '--dir') {
+      i += 1;
+      continue;
+    }
+    if (!raw[i].startsWith('--')) args.push(raw[i]);
+  }
+  const [cmd, ...rest] = args;
   if (cmd === 'lint') return cmdLint();
   if (cmd === 'tidy') return cmdTidy(rest[0] ?? '');
   if (cmd === 'fix') return cmdFix(rest[0] ?? '');

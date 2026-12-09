@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+test/e2e/baseline-old/
+test/e2e/shot-old/
+test/e2e/shot-new/
+test/e2e/shots/
+test/e2e/*.png
+*.log
+.DS_Store

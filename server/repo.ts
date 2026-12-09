@@ -1,4 +1,4 @@
-import { type FSWatcher, watch } from 'node:fs';
+import { existsSync, type FSWatcher, watch } from 'node:fs';
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +6,7 @@ import { listContentFiles } from '../core/scan.ts';
 
 const WEB_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
+/** 内容仓库根：--dir > LOG_ROOT > 当前目录 > 同级的 content/ */
 export function resolveRoot(): string {
   const argv = process.argv.slice(2);
   const eq = argv.find((a) => a.startsWith('--dir='));
@@ -13,7 +14,13 @@ export function resolveRoot(): string {
   const fromArg = eq ? eq.slice(6) : i > -1 ? argv[i + 1] : '';
   const cand = fromArg || process.env.LOG_ROOT || '';
   if (cand) return path.resolve(cand);
-  return path.resolve(WEB_DIR, '..');
+  const cwd = process.cwd();
+  if (existsSync(path.join(cwd, 'log.config.yaml'))) return cwd;
+  const sibling = path.resolve(WEB_DIR, '..', 'content');
+  if (existsSync(path.join(sibling, 'log.config.yaml'))) return sibling;
+  throw new Error(
+    '找不到日志仓库：用 --dir <目录> 或 LOG_ROOT 指定，或在含 log.config.yaml 的目录里运行',
+  );
 }
 
 export const ROOT = resolveRoot();

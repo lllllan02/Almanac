@@ -73,6 +73,30 @@ test('cli：lint 有 error 时退出码 1', async () => {
   }
 });
 
+test('cli：--changed 只过滤结果，不把没改的路线从上下文里删掉', async () => {
+  const dir = await tempRepo();
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: dir });
+    execFileSync('git', ['add', '-A'], { cwd: dir });
+    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init'], {
+      cwd: dir,
+    });
+
+    const note = path.join(dir, 'learning/notes/cmdb-boundary.md');
+    await writeFile(note, `${await readFile(note, 'utf8')}\n`);
+
+    let out = '';
+    try {
+      out = run(['lint', '--changed'], dir);
+    } catch (err: unknown) {
+      out = (err as { stdout?: string }).stdout ?? '';
+    }
+    assert.doesNotMatch(out, /note-roadmap/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('cli：--baseline 忽略已知问题，仍报新问题', async () => {
   const dir = await tempRepo();
   try {
