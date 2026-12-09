@@ -31,3 +31,7 @@ test('路线：进度不含资料和附录', () => {
   assert.equal(roadmap.progress.done, 1);
   assert.equal(roadmap.extras.length, 1);
 });
+
+test('路线：步骤说明去掉引用块标记', () => {
+  assert.equal(roadmap.steps[1].notes, '范围：CI 模型。');
+});

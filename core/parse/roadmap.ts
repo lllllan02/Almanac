@@ -5,6 +5,14 @@ import type { Config, Knowledge, Roadmap, RoadmapStep } from '../model.ts';
 const STEP_HEAD = /^(?:第\s*(\d+)\s*步|步骤\s*(\d+)|阶段\s*(\d+))\s*[:：、.．\-—]?\s*(.*)$/;
 const CHECK_RE = /^(\s*)[-*]\s+\[([ xX-])\]\s+(.*)$/;
 
+/** 步骤说明按模板写成 `> 范围：…`，渲染前去掉引用块标记 */
+function unquote(text: string): string {
+  return text
+    .split('\n')
+    .map((l) => l.replace(/^\s*>\s?/, ''))
+    .join('\n');
+}
+
 function dedent(text: string): string {
   const lines = String(text).replace(/\s+$/, '').split('\n');
   const indents = lines.filter((l) => l.trim()).map((l) => (l.match(/^\s*/) ?? [''])[0].length);
@@ -111,7 +119,7 @@ export function parseRoadmap(md: string, filePath: string, config: Config): Road
 
   for (const s of draft) {
     for (const n of s.nodes) n.notes = dedent((noteLines.get(n) ?? []).join('\n'));
-    s.notes = dedent(s.notesRaw.join('\n'));
+    s.notes = dedent(unquote(s.notesRaw.join('\n')));
   }
   const steps = stepStates(draft);
 
