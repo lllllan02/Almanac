@@ -4776,7 +4776,7 @@ a.stat:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 336px;
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 .ov-main,
 .ov-side {
@@ -4784,6 +4784,11 @@ a.stat:hover {
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+}
+/* 两栏内容不等长时，让各自最后一张卡补足高度，底部对齐 */
+.ov-main > .card:last-child,
+.ov-side > .card:last-child {
+  flex: 1 1 auto;
 }
 .card {
   border-color: var(--line);
@@ -5210,12 +5215,30 @@ a.stat:hover {
     border-top: 1px solid var(--line);
   }
   .ov-grid {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
   }
+  /* 单列时按重要性重排：任务紧跟最近记录，问题放最后 */
+  .ov-main,
   .ov-side {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+    display: contents;
+  }
+  .recent-board {
+    order: 1;
+  }
+  .tasks-board {
+    order: 2;
+  }
+  .heat-card {
+    order: 3;
+  }
+  .ov-learn {
+    order: 4;
+  }
+  .ov-issues {
+    order: 5;
   }
   .day-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -5282,9 +5305,6 @@ a.stat:hover {
 @media (max-width: 700px) {
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .ov-side {
-    grid-template-columns: minmax(0, 1fr);
   }
   .page-head h1 {
     font-size: 26px;

@@ -220,6 +220,31 @@ export function OverviewPage() {
               ) : null}
             </div>
           </section>
+
+          <section class="card ov-issues">
+            <div class="card-head">
+              <h2>问题</h2>
+              <span class="card-sub">
+                {idx?.issues.length ? `${openIssues.length} 个进行中` : ''}
+              </span>
+            </div>
+            {idx?.issues.length ? (
+              [...idx.issues]
+                .sort((a, b) => (a.status === '进行中' ? 0 : 1) - (b.status === '进行中' ? 0 : 1))
+                .slice(0, 4)
+                .map((issue) => (
+                  <a class="issue-row" href={docHref(issue.path)} key={issue.path}>
+                    <span class={`status-pill ${issue.status === '进行中' ? 's-open' : 's-done'}`}>
+                      {issue.status || '进行中'}
+                    </span>
+                    <span class="issue-title">{issue.title}</span>
+                    <span class="issue-date">{issue.date}</span>
+                  </a>
+                ))
+            ) : (
+              <div class="empty">还没有单独记录的问题</div>
+            )}
+          </section>
         </div>
 
         <aside class="ov-side">
@@ -407,31 +432,6 @@ export function OverviewPage() {
                 </a>
               </div>
             ) : null}
-          </section>
-
-          <section class="card ov-issues">
-            <div class="card-head">
-              <h2>问题</h2>
-              <span class="card-sub">
-                {idx?.issues.length ? `${openIssues.length} 个进行中` : ''}
-              </span>
-            </div>
-            {idx?.issues.length ? (
-              [...idx.issues]
-                .sort((a, b) => (a.status === '进行中' ? 0 : 1) - (b.status === '进行中' ? 0 : 1))
-                .slice(0, 4)
-                .map((issue) => (
-                  <a class="issue-row" href={docHref(issue.path)} key={issue.path}>
-                    <span class={`status-pill ${issue.status === '进行中' ? 's-open' : 's-done'}`}>
-                      {issue.status || '进行中'}
-                    </span>
-                    <span class="issue-title">{issue.title}</span>
-                    <span class="issue-date">{issue.date}</span>
-                  </a>
-                ))
-            ) : (
-              <div class="empty">还没有单独记录的问题</div>
-            )}
           </section>
         </aside>
       </div>

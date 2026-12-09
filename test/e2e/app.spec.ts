@@ -33,6 +33,16 @@ test('概览：导航、统计和卡片', async ({ page }) => {
   await expect(board.locator('.tp-timeline .tp-fill')).toHaveAttribute('style', /width: 75%/);
   await expect(board.locator('.tp-dot.open')).toHaveCount(1);
   await expect(page.locator('.heatmap .hm-cell').first()).toBeVisible();
+  // 左右两栏最后一张卡的底边对齐，不出现一边早早结束、另一边还在往下延伸
+  const mainBottom = await page
+    .locator('.ov-main > .card')
+    .last()
+    .evaluate((el) => el.getBoundingClientRect().bottom);
+  const sideBottom = await page
+    .locator('.ov-side > .card')
+    .last()
+    .evaluate((el) => el.getBoundingClientRect().bottom);
+  expect(Math.abs(mainBottom - sideBottom)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });
 
