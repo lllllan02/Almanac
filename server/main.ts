@@ -59,26 +59,49 @@ export interface ViewerOptions {
 /** 监听仓库内容变化，更新索引并推送事件 */
 function watchRepo(store: Store, events: EventHub) {
   let timer: NodeJS.Timeout | null = null;
-  const watcher = store.repo.watchContent(async (file, event) => {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(async () => {
-      timer = null;
-      try {
-        if (file === 'log.config.yaml') {
-          store.config = await loadConfig(store.repo.root);
-          await store.build();
-        } else if (event === 'remove') {
-          store.removeFile(file);
-        } else {
-          await store.rebuildFile(file);
+  /**
+   * 200ms 内的变化合成一批。每个文件都要处理：只留最后一个的话，
+   * 同时新建多个文件（比如新建笔记顺手写当天流水）只有后一个进索引，
+   * 前一个要等重启才能看到。
+   */
+  const pending = new Map<string, 'change' | 'remove'>();
+  const flush = async () => {
+    timer = null;
+    const batch = [...pending];
+    pending.clear();
+    const touched: string[] = [];
+    let event: 'change' | 'remove' = 'change';
+    const configChanged = batch.some(([file]) => file === 'log.config.yaml');
+    try {
+      if (configChanged) {
+        store.config = await loadConfig(store.repo.root);
+        await store.build();
+        touched.push('log.config.yaml');
+      } else {
+        for (const [file, kind] of batch) {
+          try {
+            if (kind === 'remove') store.removeFile(file);
+            else await store.rebuildFile(file);
+            touched.push(file);
+            event = kind;
+          } catch (err) {
+            process.stderr.write(
+              `重建索引失败 ${file}: ${err instanceof Error ? err.message : String(err)}\n`,
+            );
+          }
         }
-        events.broadcast({ rev: store.rev, path: file, event });
-      } catch (err) {
-        process.stderr.write(
-          `重建索引失败 ${file}: ${err instanceof Error ? err.message : String(err)}\n`,
-        );
       }
-    }, 200);
+      events.broadcast({ rev: store.rev, path: touched.at(-1) ?? '', files: touched, event });
+    } catch (err) {
+      process.stderr.write(
+        `重建索引失败 ${batch.map(([file]) => file).join(', ')}: ${err instanceof Error ? err.message : String(err)}\n`,
+      );
+    }
+  };
+  const watcher = store.repo.watchContent((file, event) => {
+    pending.set(file, event);
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => void flush(), 200);
   });
   return () => {
     if (timer) clearTimeout(timer);

@@ -146,6 +146,47 @@ test('api：改文件后 SSE 推送新版本', async () => {
   });
 });
 
+test('api：同一批新建的多个文件都进索引，不用重启', async () => {
+  await withViewer(async (viewer, root) => {
+    // 新建笔记和问题经常连着写，200ms 的防抖窗口里会有多条变化
+    await Promise.all([
+      writeFile(
+        path.join(root, 'issues/2026-12-09-probe.md'),
+        '---\ntitle: 同批新建的问题\ntype: issue\nstatus: 进行中\ncreated: 2026-12-09 10:00:00\nupdated: 2026-12-09 10:00:00\ntags: []\n---\n\n## 现象\n\n探针。\n',
+        'utf8',
+      ),
+      writeFile(
+        path.join(root, 'learning/notes/probe.md'),
+        '---\ntitle: 同批新建的笔记\ntype: note\ncreated: 2026-12-09 10:00:00\nupdated: 2026-12-09 10:00:00\ntags: []\n---\n\n## 一句话\n\n探针。\n',
+        'utf8',
+      ),
+    ]);
+
+    const issuePath = 'issues/2026-12-09-probe.md';
+    const notePath = 'learning/notes/probe.md';
+    const deadline = Date.now() + 8000;
+    let index = await (await fetch(`${viewer.url}/api/index`)).json();
+    while (
+      Date.now() < deadline &&
+      !(viewer.store.docs.has(issuePath) && viewer.store.docs.has(notePath))
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      index = await (await fetch(`${viewer.url}/api/index`)).json();
+    }
+
+    assert.ok(
+      index.issues.some((i: { path: string }) => i.path === issuePath),
+      '新建的问题没有进索引',
+    );
+    assert.ok(
+      index.learning.notes.some((n: { path: string }) => n.path === notePath),
+      '新建的笔记没有进索引',
+    );
+    assert.equal((await (await doc(viewer, issuePath)).json()).exists, true);
+    assert.equal((await (await doc(viewer, notePath)).json()).exists, true);
+  });
+});
+
 test('api：新增、更新、删除学习笔记的批注', async () => {
   await withViewer(async (viewer, root) => {
     const file = path.join(root, 'learning/notes/cmdb-boundary.md');
