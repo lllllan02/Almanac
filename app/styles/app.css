@@ -3315,16 +3315,35 @@ a.hm-cell:not(.future):hover,
 .md li::marker {
   color: var(--faint);
 }
-.md li.task {
+.md li.task-list-item {
   list-style: none;
   margin-left: -1.3em;
 }
-.md ul ul li.task {
+.md ul ul li.task-list-item {
   margin-left: 0;
 }
-.md li.task input {
+.md li.task-list-item input {
   margin-right: 7px;
   accent-color: var(--accent);
+}
+/* 已完成的任务项：文字变灰划掉，子任务不受影响 */
+.md li.task-list-item.done {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-color: var(--line-strong);
+}
+.md li.task-list-item.done > p {
+  text-decoration: line-through;
+  text-decoration-color: var(--line-strong);
+}
+.md li.task-list-item.done :is(strong, a) {
+  color: inherit;
+}
+.md li.task-list-item.done input {
+  accent-color: var(--faint);
+}
+.md li.task-list-item.done ul {
+  color: var(--fg);
 }
 .md li .cont {
   color: var(--fg);

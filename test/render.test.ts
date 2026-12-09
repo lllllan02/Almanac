@@ -46,6 +46,22 @@ test('渲染：附件图片走 /attachments 并带灯箱标记', () => {
   assert.match(html, /data-zoom=/);
 });
 
+test('渲染：勾选的任务项带 done，未勾选和不影响子任务', () => {
+  const html = renderMarkdown('- [x] 已完成\n- [ ] 未完成\n- [x] 父项\n  - [ ] 子项', {
+    config,
+  });
+  assert.match(
+    html,
+    /<li class="task-list-item done"><input type="checkbox" checked disabled> 已完成/,
+  );
+  assert.match(html, /<li class="task-list-item"><input type="checkbox" disabled> 未完成/);
+  assert.match(
+    html,
+    /<li class="task-list-item done"><input type="checkbox" checked disabled> 父项/,
+  );
+  assert.match(html, /<li class="task-list-item"><input type="checkbox" disabled> 子项/);
+});
+
 test('渲染：脚本和危险属性被过滤', () => {
   const html = renderMarkdown('<script>alert(1)</script>\n\n[x](javascript:alert(1))', { config });
   assert.doesNotMatch(html, /<script/);

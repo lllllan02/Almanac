@@ -1,4 +1,5 @@
-import type { Properties } from 'hast';
+import type { Element, Root as HastRoot, Properties } from 'hast';
+import type { Schema } from 'hast-util-sanitize';
 import type { Code, Html, Image, Link, Root, Text } from 'mdast';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
@@ -90,6 +91,29 @@ export function remarkTerminalOutput() {
   };
 }
 
+/** GFM 任务项：[x] 的 li 补 done，完成态样式统一由 app.css 负责 */
+export function rehypeTaskDone() {
+  return (tree: HastRoot) => {
+    visit(tree, 'element', (node: Element) => {
+      if (node.tagName !== 'li') return;
+      const classes = node.properties?.className;
+      if (!Array.isArray(classes) || !classes.includes('task-list-item')) return;
+      const first = node.children.find((child): child is Element => child.type === 'element');
+      if (!first) return;
+      const box =
+        first.tagName === 'input'
+          ? first
+          : first.tagName === 'p'
+            ? first.children.find(
+                (child): child is Element => child.type === 'element' && child.tagName === 'input',
+              )
+            : undefined;
+      if (box?.properties?.type !== 'checkbox' || box.properties.checked !== true) return;
+      node.properties.className = [...classes, 'done'];
+    });
+  };
+}
+
 /** 站外链接：带协议的、协议相对的和 mailto */
 const EXTERNAL_RE = /^(?:https?:|mailto:|\/\/)/i;
 
@@ -155,7 +179,7 @@ export function stripTitleFrom(tree: Root, title: string) {
   if (text === title) tree.children.shift();
 }
 
-const schema = {
+const schema: Schema = {
   ...defaultSchema,
   tagNames: [...(defaultSchema.tagNames ?? []), 'mark', 'button'],
   attributes: {
@@ -173,6 +197,7 @@ const schema = {
     ],
     div: [...(defaultSchema.attributes?.div ?? []), 'className', 'dataNote', 'hidden'],
     img: [...(defaultSchema.attributes?.img ?? []), 'className', 'dataZoom', 'loading'],
+    li: [['className', 'task-list-item', 'done']],
     details: [...(defaultSchema.attributes?.details ?? []), 'className'],
     a: [
       // 默认 schema 把 a 的 className 限死成脚注类，先去掉再放开
@@ -205,6 +230,7 @@ export function renderMarkdown(md: string, options: RenderOptions): string {
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeRaw)
     .use(rehypeAnnotations)
+    .use(rehypeTaskDone)
     .use(rehypeSlug)
     .use(rehypeSanitize, schema)
     .use(rehypeStringify, { allowDangerousHtml: true });
