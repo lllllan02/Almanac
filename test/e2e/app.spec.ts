@@ -14,7 +14,7 @@ test('概览：导航、统计和卡片', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
   await expect(page.locator('#nav .nav-item')).toHaveCount(4);
-  await expect(page.locator('.stats .stat')).toHaveCount(4);
+  await expect(page.locator('.stats .stat')).toHaveCount(2);
   await expect(page.locator('#pagehead h1')).toHaveText(/夜深了|早上好|中午好|下午好|晚上好/);
   const board = page.locator('.card.tasks-board');
   await expect(board).toBeVisible();
@@ -22,7 +22,9 @@ test('概览：导航、统计和卡片', async ({ page }) => {
   await expect(board.locator('h2')).toContainText('任务');
   await expect(page.locator('.card.ov-todo')).toHaveCount(0);
   await expect(board.locator('.tb-title')).toHaveText('配置审计平台：采集');
-  await expect(board.locator('.tb-todo-n')).toHaveText('待做 1');
+  // 任务和待做数只在卡片头部出现一次，任务行里不再重复
+  await expect(board.locator('.card-head .card-sub')).toContainText('待做 1');
+  await expect(board.locator('.tb-todo-n')).toHaveCount(0);
   await expect(board.locator('.todo-parent-label')).toHaveText('接口开发');
   await expect(board.locator('.todo-list')).toContainText('导出接口');
   // 进度只保留详情页那一条时间轴，不再另画一个进度条

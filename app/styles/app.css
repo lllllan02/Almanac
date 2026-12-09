@@ -2040,7 +2040,7 @@ details.raw[open] summary {
 }
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   background: var(--panel);
   border: 1px solid var(--line-soft);
   border-radius: 18px;
@@ -2226,10 +2226,6 @@ a.stat:hover {
   gap: 8px;
   font-size: 11px;
   color: var(--muted);
-}
-.tb-todo-n {
-  color: var(--accent-strong);
-  font-variant-numeric: tabular-nums;
 }
 
 /* 待做子任务 */
@@ -4684,7 +4680,7 @@ body.nav-open #scrim {
 }
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   background: none;
   border: 0;
@@ -4741,7 +4737,7 @@ a.stat:hover {
   background: var(--accent);
 }
 .stat:nth-child(2) .stat-k::before {
-  background: #d97706;
+  background: #7c3aed;
 }
 .stat:nth-child(3) .stat-k::before {
   background: #0d9488;

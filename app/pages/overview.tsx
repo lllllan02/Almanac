@@ -66,10 +66,6 @@ export function OverviewPage() {
   const openTasks = (idx?.tasks ?? []).filter(isActive);
   const activeTasks = (idx?.tasks ?? []).filter((t) => t.status === '进行中');
   const openIssues = (idx?.issues ?? []).filter((i) => i.status !== '已解决');
-  const openSubtasks = openTasks.reduce(
-    (n, t) => n + Math.max(0, t.progress.total - t.progress.done),
-    0,
-  );
   usePageHead(
     () => (
       <>
@@ -118,22 +114,6 @@ export function OverviewPage() {
             <small>条</small>
           </span>
           <span class="stat-sub">{list[0] ? `最近 ${shortDate(list[0].date)}` : ''}</span>
-        </a>
-        <a class="stat" href="#/tasks">
-          <span class="stat-k">进行中任务</span>
-          <span class="stat-v">{activeTasks.length}</span>
-          <span class="stat-sub">
-            共 {idx?.tasks.length ?? 0} 个 · 子任务{' '}
-            {openTasks.reduce((n, t) => n + t.progress.done, 0)}/
-            {openTasks.reduce((n, t) => n + t.progress.total, 0)}
-          </span>
-        </a>
-        <a class="stat" href="#/tasks">
-          <span class="stat-k">待做子任务</span>
-          <span class="stat-v">{openSubtasks}</span>
-          <span class="stat-sub">
-            {openTasks.length ? `来自 ${openTasks.length} 个未完成任务` : ''}
-          </span>
         </a>
         <a class="stat" href="#/issues">
           <span class="stat-k">进行中问题</span>
@@ -302,7 +282,6 @@ export function OverviewPage() {
                             ? `${task.progress.done}/${task.progress.total} · ${pct(task.progress.done, task.progress.total)}%`
                             : '未拆分'}
                         </span>
-                        {todo.length ? <span class="tb-todo-n">待做 {todo.length}</span> : null}
                       </div>
                       <TaskTimeline task={task} tab="subtasks" today={today} compact />
                       {todo.length ? (
