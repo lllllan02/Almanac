@@ -78,7 +78,7 @@ export function parseDay(md: string, filePath: string, config: Config): Day {
 
   const flatten = (list: Entry[], depth = 0) => {
     for (const e of list) {
-      // 原始树和 flat 都带上层级，查看器按它缩进
+      // 原始树和 flat 都带上层级，Almanac 按它缩进
       e.depth = depth;
       flat.push({ ...e });
       flatten(e.children, depth + 1);

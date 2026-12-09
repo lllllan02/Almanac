@@ -77,10 +77,10 @@ function Topbar() {
   return (
     <header id="topbar">
       <div class="topbar-in">
-        <a href="#/" class="brand" aria-label="工作日志首页">
+        <a href="#/" class="brand" aria-label="Almanac 首页">
           <span class="brand-mark" aria-hidden="true" />
           <span class="brand-text">
-            工作日志
+            Almanac
             <small>WORK LOG</small>
           </span>
         </a>

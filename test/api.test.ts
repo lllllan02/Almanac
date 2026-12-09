@@ -10,7 +10,7 @@ const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = path.join(WEB, 'test/fixtures/repo');
 
 async function withViewer(fn: (viewer: Viewer, root: string) => Promise<void>): Promise<void> {
-  const root = await mkdtemp(path.join(tmpdir(), 'hik-log-api-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'almanac-api-'));
   await cp(FIXTURE, root, { recursive: true });
   const viewer = await startViewer({ root, port: 0 });
   try {

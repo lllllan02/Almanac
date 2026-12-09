@@ -10,7 +10,7 @@ const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = path.join(WEB, 'test/fixtures/repo');
 
 async function tempRepo(): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), 'hik-log-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'almanac-'));
   await cp(FIXTURE, dir, { recursive: true });
   return dir;
 }

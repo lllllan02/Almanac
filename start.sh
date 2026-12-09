@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 启动日志查看器：./start.sh [端口] [--dir 日志目录]
+# 启动 Almanac：./start.sh [端口] [--dir 日志目录]
 # 默认 http://127.0.0.1:8777；内容目录默认用同级的 content/，也可用 --dir / LOG_ROOT 指定。
 set -euo pipefail
 cd "$(dirname "$0")"

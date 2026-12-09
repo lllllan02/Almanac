@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Config, ParsedDoc } from './model.ts';
 import { parseDoc } from './parse/doc.ts';
 
-/** 内容目录：查看器和检查只看这些，工具代码、模板、附件二进制不算 */
+/** 内容目录：Almanac 只看这些，工具代码、模板、附件二进制不算 */
 const CONTENT_DIRS = ['daily', 'tasks', 'issues', 'learning', 'reports', 'docs', 'attachments'];
 
 /** 递归列出内容层里的 Markdown，返回相对仓库根的路径 */

@@ -23,7 +23,7 @@ function run(hook: string, input: unknown, env: Record<string, string> = {}) {
 }
 
 async function tempRepo(): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), 'hik-log-hook-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'almanac-hook-'));
   await mkdir(path.join(dir, 'daily/2026'), { recursive: true });
   await writeFile(
     path.join(dir, 'log.config.yaml'),
@@ -90,7 +90,7 @@ test('全局 hook：流水检查按项目 log.config.yaml 校验，新增词表�
 test('全局 hook：stop 检查认相对路径的 shell 追加，不再误拦', {
   skip: !existsSync(STOP_CHECK),
 }, async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'hik-log-stop-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'almanac-stop-'));
   try {
     // 真实误拦场景：cd 到 log 仓库后用相对路径 cat >> daily/…
     const file = await transcript(dir, [
@@ -123,7 +123,7 @@ test('全局 hook：stop 检查认相对路径的 shell 追加，不再误拦', 
 test('全局 hook：stop 检查仍拦「改了文件没写流水」，已写过则放行', {
   skip: !existsSync(STOP_CHECK),
 }, async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'hik-log-stop-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'almanac-stop-'));
   try {
     const skipped = await transcript(dir, [
       ask('改一下文档'),

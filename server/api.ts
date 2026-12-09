@@ -104,7 +104,7 @@ function stamp(): string {
 const str = (value: unknown) => (typeof value === 'string' ? value : '');
 
 /**
- * 批注写入：查看器唯一的写入口。
+ * 批注写入：Almanac 唯一的写入口。
  *
  * 只接受 `learning/` 下的 Markdown，只增删改批注标记和文末脚注，其他内容原样保留。
  */

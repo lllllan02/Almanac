@@ -29,7 +29,7 @@ test('流水：子要点继承归属和类型', () => {
   assert.deepEqual(decision.children[0].types, ['decision']);
 });
 
-test('流水：flat 按树顺序带层级，供查看器缩进', () => {
+test('流水：flat 按树顺序带层级，供 Almanac 缩进', () => {
   assert.deepEqual(
     day.flat.map((e) => e.depth),
     [0, 1, 1, 0, 1, 1, 0, 0, 0],

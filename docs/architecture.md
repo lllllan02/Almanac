@@ -1,6 +1,6 @@
-# 查看器结构
+# Almanac 结构
 
-查看器只读内容仓库，自己不保存状态；索引在内存里，文件变了就重建受影响的部分。内容仓库默认是同级的 `../content/`，用 `--dir` 或 `LOG_ROOT` 可以指向任何日志目录。
+Almanac 只读内容仓库，自己不保存状态；索引在内存里，文件变了就重建受影响的部分。内容仓库默认是同级的 `../content/`，用 `--dir` 或 `LOG_ROOT` 可以指向任何日志目录。
 
 ## 目录
 
@@ -17,7 +17,7 @@
 - `server/` 服务端：
   - `repo.ts` 定位内容仓库根、读写、路径越界检查、监听内容变化
   - `index.ts` 内存索引 `Store`：启动时扫一遍，之后按文件增量重建；同时生成摘要、正文小节、整理 HTML、反向链接和搜索结果
-  - `api.ts` HTTP 路由（含批注写入，查看器唯一的写入口）；`main.ts` 启动、SSE、静态文件、`ensureBuild`
+  - `api.ts` HTTP 路由（含批注写入，Almanac 唯一的写入口）；`main.ts` 启动、SSE、静态文件、`ensureBuild`
 - `app/` 前端（Preact + Vite + signals）：
   - `main.tsx` 挂载；`App.tsx` 按路由选页面；`router.ts` hash 路由
   - `layout.tsx` 顶栏、筛选条、命令面板、快捷键帮助、灯箱、复制编号

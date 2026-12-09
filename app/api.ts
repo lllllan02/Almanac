@@ -116,7 +116,7 @@ export interface AnnotationSave {
   after?: string;
 }
 
-/** 批注是查看器唯一的写操作，只允许 learning/ 下的文档 */
+/** 批注是 Almanac 唯一的写操作，只允许 learning/ 下的文档 */
 export async function saveAnnotation(input: AnnotationSave): Promise<{ id: string }> {
   const res = await fetch('/api/annotations', {
     method: 'POST',

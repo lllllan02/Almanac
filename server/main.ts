@@ -173,7 +173,7 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   startViewer()
     .then((viewer) => {
-      process.stdout.write(`日志查看器: ${viewer.url}\n`);
+      process.stdout.write(`Almanac: ${viewer.url}\n`);
       const shutdown = () => {
         viewer.close().then(() => process.exit(0));
       };
