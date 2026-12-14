@@ -113,7 +113,9 @@ export class Store {
     const body = doc.kind === 'day' ? '' : doc.body;
     this.html.set(
       file,
-      body ? renderMarkdown(body, { config: this.config, stripTitle: doc.title }) : '',
+      body
+        ? renderMarkdown(body, { config: this.config, stripTitle: doc.title, kind: doc.kind })
+        : '',
     );
     if (doc.kind === 'day') {
       this.summaryHtml.set(
@@ -209,7 +211,7 @@ export class Store {
     const html =
       doc.kind === 'day'
         ? ''
-        : renderMarkdown(doc.body, { config: this.config, stripTitle: doc.title });
+        : renderMarkdown(doc.body, { config: this.config, stripTitle: doc.title, kind: doc.kind });
     return { ok: true, doc, html };
   }
 

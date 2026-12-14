@@ -3361,6 +3361,145 @@ a.hm-cell:not(.future):hover,
 .md li .cont {
   color: var(--fg);
 }
+/* ---------- 周计划：一项一张卡，说明与资料分层 ---------- */
+.md-weekly {
+  max-width: 860px;
+}
+.md-weekly .week-plan {
+  list-style: none;
+  margin: 14px 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.md-weekly .week-plan > li.week-item {
+  position: relative;
+  margin: 0;
+  padding: 14px 18px 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+}
+.md-weekly .week-head {
+  margin: 0;
+  padding-right: 78px;
+  font-size: 15.2px;
+  line-height: 1.6;
+}
+.md-weekly .week-head strong {
+  font-size: 15.2px;
+  font-weight: 660;
+}
+.md-weekly .week-item input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0 6px 0 0;
+  transform: translateY(1.5px);
+}
+.md-weekly .wk-meter {
+  position: absolute;
+  top: 15px;
+  right: 18px;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.md-weekly .week-notes {
+  list-style: none;
+  margin: 10px 0 2px;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.md-weekly .week-note {
+  position: relative;
+  margin: 0;
+  padding-left: 13px;
+  color: var(--muted);
+  font-size: 13.6px;
+  line-height: 1.7;
+}
+.md-weekly .week-note::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.74em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.md-weekly .wk-label {
+  margin: 12px 0 5px;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.md-weekly .week-materials {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--line-soft);
+  display: grid;
+  gap: 3px;
+}
+.md-weekly .week-materials > li.week-material {
+  margin: 0;
+  font-size: 13.4px;
+  line-height: 1.65;
+}
+.md-weekly .week-materials input[type="checkbox"] {
+  width: 13px;
+  height: 13px;
+  margin: 0 6px 0 0;
+  transform: translateY(1px);
+}
+.md-weekly .week-materials > li.week-skip {
+  padding-left: 19px;
+}
+.md-weekly .week-material.done,
+.md-weekly .week-material.done :is(strong, a) {
+  color: var(--faint);
+  text-decoration: none;
+}
+.md-weekly .week-skip,
+.md-weekly .week-skip a {
+  color: var(--faint);
+}
+.md-weekly .wk-chip {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 0 6px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.55;
+  vertical-align: 1px;
+}
+.md-weekly .week-item.done {
+  color: var(--muted);
+  text-decoration: none;
+  background: var(--panel-2);
+}
+.md-weekly .week-item.done .week-head,
+.md-weekly .week-item.done .week-head strong {
+  color: var(--faint);
+  text-decoration: none;
+}
+.md-weekly .week-item.done input[type="checkbox"] {
+  accent-color: var(--ok);
+}
+.md-weekly .week-item.done .week-notes {
+  color: var(--muted);
+}
 .md strong {
   font-weight: 620;
   color: var(--fg);

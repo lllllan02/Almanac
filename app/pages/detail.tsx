@@ -690,6 +690,7 @@ export function DocPage({ path }: { path: string }) {
         path={path}
         html={payload.html ?? ''}
         writable={!payload.foreign && path.startsWith('learning/')}
+        kind={payload.kind}
       />
       {payload.backlinks?.length ? (
         <section class="doc-group backlinks">

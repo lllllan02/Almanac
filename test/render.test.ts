@@ -140,3 +140,32 @@ test('渲染：没有高亮的脚注也显示数字，正文不被脚注占用',
   assert.match(html, /<button type="button" class="annot-ref" data-note="a"/);
   assert.doesNotMatch(html, /class="footnotes"/);
 });
+
+test('渲染：周计划的计划项排成卡片，说明和资料分开、[-] 标成跳过', () => {
+  const md = [
+    '## 计划',
+    '- [ ] **第一项**（约 1h）',
+    '    - 看懂一件事',
+    '    - [ ] [资料](https://example.com/a)：看第一节（约 20min）',
+    '    - [-] [手册](https://example.com/b)：按需查',
+    '',
+    '## 小结',
+    '- 普通列表保持原样',
+  ].join('\n');
+  const html = renderMarkdown(md, { config, kind: 'weekly' });
+  assert.match(html, /<ul class="week-plan">/);
+  assert.match(html, /<li class="task-list-item week-item">/);
+  assert.match(html, /class="wk-meter">资料 1\/2</);
+  assert.match(html, /<ul class="week-notes"><li class="week-note">看懂一件事<\/li><\/ul>/);
+  assert.match(html, /<ul class="week-materials">/);
+  assert.match(
+    html,
+    /<li class="week-skip week-material"><span class="wk-chip">跳过<\/span> <a [^>]*>手册<\/a>/,
+  );
+  assert.match(html, /<h2[^>]*>小结<\/h2>\n<ul>\n<li>普通列表保持原样<\/li>/);
+});
+
+test('渲染：不是周计划时计划列表保持普通 Markdown', () => {
+  const html = renderMarkdown('## 计划\n- [ ] 一件事\n    - 说明', { config });
+  assert.doesNotMatch(html, /week-plan|week-item|wk-meter/);
+});

@@ -12,6 +12,7 @@ import { unified } from 'unified';
 import { SKIP, visit } from 'unist-util-visit';
 import type { Config } from '../model.ts';
 import { rehypeAnnotations, remarkHighlights } from './annotations.ts';
+import { rehypeWeeklyPlan } from './weekly.ts';
 
 const TAG_RE = /(?:^|[\s(（])#([\p{L}\p{N}_-]+)/gu;
 const HEX_RE = /^[0-9a-f]{3,8}$/i;
@@ -197,7 +198,19 @@ const schema: Schema = {
     ],
     div: [...(defaultSchema.attributes?.div ?? []), 'className', 'dataNote', 'hidden'],
     img: [...(defaultSchema.attributes?.img ?? []), 'className', 'dataZoom', 'loading'],
-    li: [['className', 'task-list-item', 'done']],
+    p: [...(defaultSchema.attributes?.p ?? []), 'className'],
+    li: [
+      [
+        'className',
+        'task-list-item',
+        'done',
+        'week-item',
+        'week-note',
+        'week-material',
+        'week-skip',
+      ],
+    ],
+    ul: [['className', 'week-plan', 'week-notes', 'week-materials']],
     details: [...(defaultSchema.attributes?.details ?? []), 'className'],
     a: [
       // 默认 schema 把 a 的 className 限死成脚注类，先去掉再放开
@@ -215,6 +228,8 @@ export interface RenderOptions {
   config: Config;
   /** 和正文一级标题比对，相同就去掉 */
   stripTitle?: string;
+  /** 文档类型：周计划换一种排版（计划项 → 卡片） */
+  kind?: string;
 }
 
 /** Markdown → 安全的 HTML。标签、编号、链接在 mdast 阶段处理，最后过 rehype-sanitize。 */
@@ -231,6 +246,7 @@ export function renderMarkdown(md: string, options: RenderOptions): string {
     .use(rehypeRaw)
     .use(rehypeAnnotations)
     .use(rehypeTaskDone)
+    .use(rehypeWeeklyPlan, { enabled: options.kind === 'weekly' })
     .use(rehypeSlug)
     .use(rehypeSanitize, schema)
     .use(rehypeStringify, { allowDangerousHtml: true });

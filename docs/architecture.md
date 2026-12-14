@@ -8,7 +8,7 @@ Almanac 只读内容仓库，自己不保存状态；索引在内存里，文件
   - `config.ts` 读内容仓库根的 `log.config.yaml`（zod 校验），词表只从这里来
   - `model.ts` 类型；`frontmatter.ts` 解析 YAML；`links.ts` 链接归类和存在性
   - `parse/` 一类文档一个解析器（day / task / roadmap / weekly / note / issue / report）
-  - `markdown/` `mdast.ts`（remark 解析）、`tags.ts`（跳过行内代码和色值）、`render.ts`（标签 / 编号 / 链接在 mdast 阶段处理，`console` 代码块紧跟 `output` 代码块时折成「执行结果」，最后过 rehype-sanitize）、`annotations.ts`（`==高亮==` 转 `<mark>`，脚注转旁注按钮和隐藏的批注区）、`sections.ts`
+  - `markdown/` `mdast.ts`（remark 解析）、`tags.ts`（跳过行内代码和色值）、`render.ts`（标签 / 编号 / 链接在 mdast 阶段处理，`console` 代码块紧跟 `output` 代码块时折成「执行结果」，最后过 rehype-sanitize）、`annotations.ts`（`==高亮==` 转 `<mark>`，脚注转旁注按钮和隐藏的批注区）、`weekly.ts`（周计划的「计划」项排成卡片，说明与资料分开）、`sections.ts`
   - `annotations.ts` 批注的源文件操作：定位原句、插入 / 更新 / 删除 `==…==[^n]` 和文末脚注，纯字符串函数
   - `lint/` 内容检查，规则集中在 `index.ts`，一条规则一个函数
   - `migrate/` 批量迁移，先打印 diff，`--write` 才写
