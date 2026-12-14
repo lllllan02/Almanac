@@ -141,7 +141,7 @@ test('渲染：没有高亮的脚注也显示数字，正文不被脚注占用',
   assert.doesNotMatch(html, /class="footnotes"/);
 });
 
-test('渲染：周计划的计划项排成卡片，说明和资料分开、[-] 标成跳过', () => {
+test('渲染：周计划把计划项拆成标题、说明、资料三层', () => {
   const md = [
     '## 计划',
     '- [ ] **第一项**（约 1h）',
@@ -155,14 +155,39 @@ test('渲染：周计划的计划项排成卡片，说明和资料分开、[-] �
   const html = renderMarkdown(md, { config, kind: 'weekly' });
   assert.match(html, /<ul class="week-plan">/);
   assert.match(html, /<li class="task-list-item week-item">/);
-  assert.match(html, /class="wk-meter">资料 1\/2</);
-  assert.match(html, /<ul class="week-notes"><li class="week-note">看懂一件事<\/li><\/ul>/);
-  assert.match(html, /<ul class="week-materials">/);
   assert.match(
     html,
-    /<li class="week-skip week-material"><span class="wk-chip">跳过<\/span> <a [^>]*>手册<\/a>/,
+    /<p class="week-head"><input type="checkbox" disabled> <strong>第一项<\/strong><span class="wk-dur">1h<\/span><\/p>/,
+  );
+  assert.match(
+    html,
+    /<div class="wk-label wk-label-block">说明<\/div><ul class="week-notes"><li class="week-note">看懂一件事<\/li><\/ul>/,
+  );
+  assert.match(
+    html,
+    /<details class="week-res" open><summary><span class="wk-label">资料<\/span><span class="wk-count">1\/2<\/span><\/summary>/,
+  );
+  assert.match(
+    html,
+    /<span class="wk-mat-title"><a [^>]*>资料<\/a><span class="wk-dur">20min<\/span><\/span><span class="wk-mat-hint">看第一节<\/span>/,
+  );
+  assert.match(
+    html,
+    /<li class="week-skip week-material"><span class="wk-mat-body"><span class="wk-mat-title"><span class="wk-chip">跳过<\/span> <a [^>]*>手册<\/a><\/span><span class="wk-mat-hint">按需查<\/span>/,
   );
   assert.match(html, /<h2[^>]*>小结<\/h2>\n<ul>\n<li>普通列表保持原样<\/li>/);
+});
+
+test('渲染：紧凑列表里的周计划项也有标题行', () => {
+  const html = renderMarkdown('## 计划\n- [ ] **一项**（约 1h）\n    - 说明文字', {
+    config,
+    kind: 'weekly',
+  });
+  assert.match(
+    html,
+    /<p class="week-head"><input[^>]*> <strong>一项<\/strong><span class="wk-dur">1h<\/span><\/p>/,
+  );
+  assert.match(html, /<li class="week-note">说明文字<\/li>/);
 });
 
 test('渲染：不是周计划时计划列表保持普通 Markdown', () => {

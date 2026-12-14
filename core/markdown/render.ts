@@ -211,7 +211,7 @@ const schema: Schema = {
       ],
     ],
     ul: [['className', 'week-plan', 'week-notes', 'week-materials']],
-    details: [...(defaultSchema.attributes?.details ?? []), 'className'],
+    details: [...(defaultSchema.attributes?.details ?? []), 'className', 'open'],
     a: [
       // 默认 schema 把 a 的 className 限死成脚注类，先去掉再放开
       ...(defaultSchema.attributes?.a ?? []).filter(
