@@ -174,7 +174,7 @@ export function esc(text: string): string {
 
 const IMAGE_EXT = /\.(?:png|jpe?g|gif|webp|svg)(?:[?#].*)?$/i;
 
-/** 流水果条里的行内 Markdown：链接、代码、粗体、图片；标签另行渲染 */
+/** 流水果条里的行内 Markdown：链接、代码、粗体、删除线、图片；标签另行渲染 */
 export function inlineHtml(source: string): string {
   let text = stripTags(source);
   const stash: string[] = [];
@@ -197,6 +197,7 @@ export function inlineHtml(source: string): string {
   text = text.replace(/\*\*([^*]+)\*\*/g, (_m, bold: string) =>
     keep(`<strong>${esc(bold)}</strong>`),
   );
+  text = text.replace(/~~([^~]+)~~/g, (_m, del: string) => keep(`<del>${esc(del)}</del>`));
   text = text.replace(/(?<![\w/.-])(T-\d{3,})(?![\w-])/g, (_m, id: string) =>
     keep(
       `<span class="copy-chip task-id" data-copy="${esc(id)}" role="button" tabindex="0" title="点击复制 ${esc(id)}">${esc(id)}<span class="copy-ico" aria-hidden="true"></span></span>`,
