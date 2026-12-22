@@ -1,57 +1,133 @@
-import { useEffect } from 'preact/hooks';
-import type { TaskSummary } from '../api.ts';
-import { intensityRangeLabel, intensityScale } from '../intensity.ts';
+import { useEffect, useState } from 'preact/hooks';
+import type { Summary } from '../api.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
-import { dayHref, docHref, roadmapHref, taskHref } from '../router.ts';
-import { days, index, problems } from '../store.ts';
-import {
-  domainLabel,
-  fmtDate,
-  inlineHtml,
-  pct,
-  shortDate,
-  stripTags,
-  TaskTimeline,
-  todayKey,
-} from '../utils.tsx';
+import { dayHref, docHref, knowledgeHref, learningHref, workHref } from '../router.ts';
+import { index } from '../store.ts';
+import { isoWeekKey, pct, todayKey } from '../utils.tsx';
 
-function greeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 6) return '夜深了';
-  if (hour < 12) return '早上好';
-  if (hour < 14) return '中午好';
-  if (hour < 18) return '下午好';
-  return '晚上好';
+type NoteSummary = Summary['learning']['notes'][number];
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
 }
 
-function weekdayName(): string {
-  return '日一二三四五六'[new Date().getDay()];
+function addDays(key: string, delta: number): string {
+  const [y, m, d] = key.split('-').map(Number);
+  const date = new Date(y, m - 1, d + delta);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function isActive(task: TaskSummary): boolean {
-  return task.status === '进行中' || task.status === '未开始';
+function cnDate(key: string): string {
+  const [, m, d] = key.split('-');
+  return `${Number(m)} 月 ${Number(d)} 日`;
 }
 
-/** 进行中排在前面；同状态按截止日由近到远，没有截止的排最后，再按更新时间新的在前 */
-function taskOrder(a: TaskSummary, b: TaskSummary): number {
-  const rank = (t: TaskSummary) => (t.status === '进行中' ? 0 : 1);
-  if (rank(a) !== rank(b)) return rank(a) - rank(b);
-  if (a.due !== b.due) {
-    if (!a.due) return 1;
-    if (!b.due) return -1;
-    return a.due.localeCompare(b.due);
+function weekdayOf(key: string): string {
+  const date = new Date(`${key}T00:00:00`);
+  return `星期${'日一二三四五六'[date.getDay()]}`;
+}
+
+function notesOf(): NoteSummary[] {
+  return index.value?.learning.notes ?? [];
+}
+
+function noteDate(path: string): string {
+  return path.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? '';
+}
+
+function durationHours(texts: string[]): number {
+  let minutes = 0;
+  for (const text of texts) {
+    const m = text.match(/(\d+(?:\.\d+)?)\s*(h|小时|min|分钟)/i);
+    if (!m) continue;
+    const n = Number(m[1]);
+    minutes += /h|小时/i.test(m[2]) ? n * 60 : n;
   }
-  return b.updated.localeCompare(a.updated);
+  return minutes / 60;
 }
 
-function dueText(due: string): string {
-  if (!due) return '';
-  const today = todayKey();
-  const a = new Date(`${today}T00:00:00`).getTime();
-  const b = new Date(`${due.slice(0, 10)}T00:00:00`).getTime();
-  if (Number.isNaN(b)) return due;
-  const d = Math.round((b - a) / 86400000);
-  return d > 0 ? `还剩 ${d} 天` : d === 0 ? '今天截止' : `已过 ${-d} 天`;
+function hoursLabel(hours: number): string {
+  return hours ? `计划 ${Number(hours.toFixed(1))} 小时` : '';
+}
+
+function currentWeekly() {
+  const weekly = index.value?.learning.weekly ?? [];
+  const key = isoWeekKey(todayKey());
+  return (
+    [...weekly].sort((a, b) => b.path.localeCompare(a.path)).find((w) => w.path.includes(key)) ??
+    [...weekly].sort((a, b) => b.path.localeCompare(a.path))[0]
+  );
+}
+
+/** 本周计划的顶层有效项：跳过项不算，嵌套资料已在服务端排除 */
+export function weeklyStats(weekly: ReturnType<typeof currentWeekly>) {
+  const items = (weekly?.items ?? []).filter((item) => !item.skipped);
+  return {
+    done: items.filter((item) => item.done).length,
+    total: items.length,
+    hours: durationHours(items.map((item) => item.duration)),
+    items,
+  };
+}
+
+function Trend({ today }: { today: string }) {
+  const [span, setSpan] = useState(7);
+  const counts = new Map((index.value?.days ?? []).map((d) => [d.date, d.count]));
+  const values: { date: string; count: number | null; day: number }[] = [];
+  for (let i = span - 1; i >= 0; i--) {
+    const date = addDays(today, -i);
+    values.push({
+      date,
+      count: counts.has(date) ? (counts.get(date) ?? 0) : null,
+      day: Number(date.slice(8)),
+    });
+  }
+  const max = Math.max(1, ...values.map((v) => v.count ?? 0));
+  const total = values.reduce((sum, v) => sum + (v.count ?? 0), 0);
+  const recorded = values.filter((v) => v.count !== null).length;
+  const first = values[0];
+  const last = values[values.length - 1];
+  const monthSpan =
+    first.date.slice(0, 7) === last.date.slice(0, 7)
+      ? `${cnDate(first.date)} 日至 ${Number(last.date.slice(8))} 日`
+      : `${cnDate(first.date)} 至 ${cnDate(last.date)}`;
+  return (
+    <>
+      <div class="ws-box ws-chart">
+        <div class="ws-line">
+          <h2>记录趋势</h2>
+          <div class="ws-chart-tabs">
+            <button type="button" aria-pressed={span === 7} onClick={() => setSpan(7)}>
+              近 7 天
+            </button>
+            <button type="button" aria-pressed={span === 14} onClick={() => setSpan(14)}>
+              近 14 天
+            </button>
+          </div>
+        </div>
+        <div class="ws-meta">
+          {monthSpan} · {total} 条流水 · {recorded} 天有记录
+        </div>
+        <div class="ws-bars">
+          {values.map((v) => (
+            <div
+              class="ws-day"
+              key={v.date}
+              title={`${cnDate(v.date)} · ${v.count === null ? '无日志' : `${v.count} 条`}`}
+            >
+              {v.count ?? '–'}
+              <i
+                style={{
+                  height: `${v.count ? Math.max(2, Math.round((v.count / max) * 100)) : 0}px`,
+                }}
+              />
+              <small>{v.day}</small>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
 }
 
 export function OverviewPage() {
@@ -59,459 +135,173 @@ export function OverviewPage() {
     canFilter.value = false;
   }, []);
   const idx = index.value;
+  const notes = notesOf();
   const today = todayKey();
-  const list = days.value;
-  const todayDay = list.find((d) => d.date === today);
-  const entries = list.reduce((n, d) => n + d.flat.length, 0);
-  const openTasks = (idx?.tasks ?? []).filter(isActive);
-  const activeTasks = (idx?.tasks ?? []).filter((t) => t.status === '进行中');
-  const openIssues = (idx?.issues ?? []).filter((i) => i.status !== '已解决');
+  const yesterday = addDays(today, -1);
+  const dayCounts = new Map((idx?.days ?? []).map((d) => [d.date, d.count]));
+  const todayCount = dayCounts.get(today) ?? 0;
+  const yesterdayCount = dayCounts.get(yesterday) ?? 0;
+  const tasks = idx?.tasks ?? [];
+  const activeTasks = tasks.filter((t) => t.status === '进行中');
+  const activeIssues = (idx?.issues ?? []).filter((i) => i.status === '进行中');
+  const nearestTask = [...activeTasks]
+    .filter((t) => t.due)
+    .sort((a, b) => a.due.localeCompare(b.due))[0];
+  const weekly = currentWeekly();
+  const stats = weeklyStats(weekly);
+  const dailyNotes = notes.filter((n) => n.daily).sort((a, b) => b.path.localeCompare(a.path));
+  const heroNote = dailyNotes.find((n) => noteDate(n.path) === yesterday) ?? dailyNotes[0];
+  const heroDate = heroNote ? noteDate(heroNote.path) : yesterday;
+  const heroTitle = heroNote?.title.split('｜').pop()?.trim() ?? '';
+  const recentNotes = notes
+    .filter((n) => !n.daily)
+    .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
+    .slice(0, 2);
+  const workRows = [
+    ...activeTasks.map((t) => ({
+      key: t.path,
+      title: t.project ? `${t.project} · ${t.title}` : t.title,
+      desc: `任务　·　${t.due ? `${cnDate(t.due)}到期` : t.status}`,
+      href: workHref(t.project),
+    })),
+    ...activeIssues.map((i) => ({
+      key: i.path,
+      title: i.title,
+      desc: `问题　·　${i.status}${i.project ? `　·　${i.project}` : ''}`,
+      href: docHref(i.path),
+    })),
+  ];
+  const upcoming = stats.items.filter((item) => !item.done);
+
   usePageHead(
     () => (
-      <>
-        <h1>{greeting()}</h1>
-        <p class="sub">
-          {new Date().getMonth() + 1}月{new Date().getDate()}日 周{weekdayName()} ·{' '}
-          {list.length
-            ? todayDay
-              ? `今天 ${todayDay.flat.length} 条`
-              : '今天还没有记录'
-            : '还没有记录，跟 Claude 说说今天做了什么'}
-        </p>
-      </>
+      <h1>
+        {cnDate(today)}　{weekdayOf(today)}
+      </h1>
     ),
-    [todayDay?.flat.length, list.length],
+    [today],
   );
 
-  const domains = Object.entries(idx?.domainCounts ?? {}).filter(([, n]) => n > 0);
-  const domainTotal = domains.reduce((n, [, c]) => n + c, 0);
-  const shelvedCount = (idx?.tasks ?? []).filter((t) => t.status === '搁置').length;
-  const todoTotal = openTasks.reduce((n, task) => n + (task.next?.length ?? 0), 0);
-  const problemCount = problems.value.length;
-  const untagged = list.reduce((n, d) => n + d.flat.filter((e) => e.domain === 'other').length, 0);
-  const currentWeekly = [...(idx?.learning.weekly ?? [])].sort((a, b) =>
-    b.path.localeCompare(a.path),
-  )[0];
-  const recentGroups: { day: (typeof list)[number]; items: (typeof list)[number]['flat'] }[] = [];
-  for (const day of list) {
-    if (recentGroups.reduce((n, g) => n + g.items.length, 0) >= 6) break;
-    const items: typeof day.flat = [];
-    for (let i = day.flat.length - 1; i >= 0; i--) {
-      if (recentGroups.reduce((n, g) => n + g.items.length, 0) + items.length >= 6) break;
-      items.unshift(day.flat[i]);
-    }
-    if (items.length) recentGroups.push({ day, items });
-  }
-
   return (
-    <div class="dash">
-      <div class="stats">
-        <a class="stat" href="#/days">
-          <span class="stat-k">记录</span>
-          <span class="stat-v">
-            {list.length}
-            <small>天</small> <span class="stat-sep">·</span> {entries}
-            <small>条</small>
-          </span>
-          <span class="stat-sub">{list[0] ? `最近 ${shortDate(list[0].date)}` : ''}</span>
+    <div class="ws-home">
+      <div class="ws-stats">
+        <a href={dayCounts.has(today) ? dayHref(today) : '#/days'}>
+          <span>今日流水</span>
+          <b>{todayCount}</b>
+          <small>昨日 {yesterdayCount} 条</small>
         </a>
-        <a class="stat" href="#/issues">
-          <span class="stat-k">进行中问题</span>
-          <span class="stat-v">{openIssues.length}</span>
-          <span class="stat-sub">共 {idx?.issues.length ?? 0} 个</span>
+        <a href={nearestTask?.project ? workHref(nearestTask.project) : '#/work'}>
+          <span>进行中任务</span>
+          <b>{activeTasks.length}</b>
+          <small>{nearestTask?.due ? `${cnDate(nearestTask.due)}到期` : '暂无到期日'}</small>
+        </a>
+        <a href={workHref()}>
+          <span>待跟进问题</span>
+          <b class="red">{activeIssues.length}</b>
+          <small>共 {idx?.issues.length ?? 0} 个问题</small>
+        </a>
+        <a href={learningHref('weekly')}>
+          <span>本周学习</span>
+          <b>
+            {stats.done} / {stats.total}
+          </b>
+          <small>{hoursLabel(stats.hours) || '还没有本周计划'}</small>
         </a>
       </div>
 
-      {untagged ? (
-        <div class="dash-warn">
-          {untagged} 条流水缺少归属标签，写总结时不会算进去：补上{' '}
-          {Object.keys(idx?.config.domains ?? {})
-            .map((key) => `#${key}`)
-            .join(' / ') || '#work'}{' '}
-          之一。
-          <a class="text-link" href="#/days">
-            去日志
-          </a>
-        </div>
-      ) : null}
+      <Trend today={today} />
 
-      {problemCount ? (
-        <div class="dash-warn">
-          内容检查发现 {problemCount} 个问题（
-          {problems.value.filter((p) => p.level === 'error').length} 个错误）。
-          <a class="text-link" href="#/problems">
-            去看看
-          </a>
-        </div>
-      ) : null}
-
-      <div class="ov-grid">
-        <div class="ov-main">
-          <section class="card recent-board">
-            <div class="card-head">
-              <h2>最近记录</h2>
-              <a class="text-link" href="#/days">
-                全部日志
-              </a>
-            </div>
-            {recentGroups.length ? (
-              recentGroups.map(({ day, items }) => (
-                <div class="recent-group" key={day.date}>
-                  <div class="recent-day">
-                    <a class="text-link" href={dayHref(day.date)}>
-                      {shortDate(day.date)} {day.weekday}
-                    </a>
-                    <span>共 {day.flat.length} 条</span>
-                  </div>
-                  <ul class="recent">
-                    {items.map((entry) => (
-                      <li key={entry.line}>
-                        <span class={`time${entry.time ? '' : ' empty'}`}>{entry.time}</span>
-                        <span
-                          class={`dom-dot dom-${entry.domain}`}
-                          title={domainLabel(entry.domain)}
-                        />
-                        <span
-                          class="recent-text"
-                          dangerouslySetInnerHTML={{ __html: inlineHtml(entry.title) }}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+      <div class="ws-cols">
+        <div class="ws-stack">
+          <div class="ws-box">
+            <h2>工作跟进</h2>
+            {workRows.length ? (
+              workRows.slice(0, 4).map((row) => (
+                <a class="ws-row" href={row.href} key={row.key}>
+                  {row.title}
+                  <small>{row.desc}</small>
+                </a>
               ))
             ) : (
-              <div class="empty">还没有记录</div>
+              <p class="ws-empty">没有进行中的任务或问题</p>
             )}
-          </section>
-
-          <section class="card heat-card">
-            <div class="card-head">
-              <h2>记录情况</h2>
-              <span class="card-sub">近 26 周</span>
-            </div>
-            <div class="heat-wrap">
-              <div>
-                <Heatmap days={list} />
-              </div>
-              {domainTotal ? (
-                <div class="heat-side">
-                  <div class="learn-k">归属分布 · 共 {domainTotal} 条</div>
-                  <div class="split">
-                    {domains.map(([key, n]) => (
-                      <i
-                        key={key}
-                        class={`seg dom-${key}`}
-                        style={{ flex: n }}
-                        title={`${domainLabel(key)} ${n} 条`}
-                      />
-                    ))}
-                  </div>
-                  <div class="split-legend">
-                    {domains.map(([key, n]) => (
-                      <span class="lg" key={key}>
-                        <i class={`sw dom-${key}`} />
-                        {domainLabel(key)}
-                        <b>{n}</b>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </section>
-
-          <section class="card ov-issues">
-            <div class="card-head">
-              <h2>问题</h2>
-              <span class="card-sub">
-                {idx?.issues.length ? `${openIssues.length} 个进行中` : ''}
-              </span>
-            </div>
-            {idx?.issues.length ? (
-              [...idx.issues]
-                .sort((a, b) => (a.status === '进行中' ? 0 : 1) - (b.status === '进行中' ? 0 : 1))
-                .slice(0, 4)
-                .map((issue) => (
-                  <a class="issue-row" href={docHref(issue.path)} key={issue.path}>
-                    <span class={`status-pill ${issue.status === '进行中' ? 's-open' : 's-done'}`}>
-                      {issue.status || '进行中'}
-                    </span>
-                    <span class="issue-title">{issue.title}</span>
-                    <span class="issue-date">{issue.date}</span>
-                  </a>
-                ))
-            ) : (
-              <div class="empty">还没有单独记录的问题</div>
-            )}
-          </section>
-        </div>
-
-        <aside class="ov-side">
-          <section class="card tasks-board">
-            <div class="card-head">
-              <h2>
-                任务
-                <span class="card-sub">
-                  进行中 {activeTasks.length} · 待做 {todoTotal}
-                  {shelvedCount ? ` · 搁置 ${shelvedCount}` : ''}
-                </span>
-              </h2>
-              <a class="text-link" href="#/tasks">
-                全部
+          </div>
+          <div class="ws-box">
+            <h2>最近动态</h2>
+            {recentNotes.map((note) => (
+              <a class="ws-row" href={knowledgeHref(note.path)} key={note.path}>
+                {note.title}
+                <small>
+                  {note.category}　·　{note.projects[0] ?? '未关联'}　·　
+                  {note.updated?.slice(5, 10) ?? ''}
+                </small>
               </a>
-            </div>
-            {openTasks.length ? (
-              <div class="tb-list">
-                {[...openTasks].sort(taskOrder).map((task) => {
-                  const todo = task.next ?? [];
-                  const visible = todo.slice(0, 3);
-                  const parents = new Set(
-                    visible.map((item) => stripTags(item.parent)).filter(Boolean),
-                  );
-                  const commonParent = parents.size === 1 ? [...parents][0] : '';
-                  return (
-                    <div class="tb-row" key={task.path}>
-                      <div class="tb-head">
-                        <span
-                          class={`status-pill ${task.status === '进行中' ? 's-open' : 's-new'}`}
-                        >
-                          {task.status}
-                        </span>
-                        {task.id ? (
-                          // biome-ignore lint/a11y/useSemanticElements: 编号在链接卡片里，不能再放 button
-                          <span
-                            class="copy-chip task-id"
-                            data-copy={task.id}
-                            role="button"
-                            tabIndex={0}
-                            title={`点击复制 ${task.id}`}
-                          >
-                            {task.id}
-                            <span class="copy-ico" aria-hidden="true" />
-                          </span>
-                        ) : null}
-                        {task.due ? (
-                          <span class={`tb-due due-badge${task.due < today ? ' overdue' : ''}`}>
-                            {dueText(task.due)}
-                          </span>
-                        ) : null}
-                      </div>
-                      <a class="tb-title" href={taskHref(task.path)}>
-                        {task.title}
-                      </a>
-                      <div class="tb-meta">
-                        {task.project ? <span class="task-project">{task.project}</span> : null}
-                        <span class="meter-num">
-                          {task.progress.total
-                            ? `${task.progress.done}/${task.progress.total} · ${pct(task.progress.done, task.progress.total)}%`
-                            : '未拆分'}
-                        </span>
-                      </div>
-                      <TaskTimeline task={task} tab="subtasks" today={today} compact />
-                      {todo.length ? (
-                        <>
-                          {commonParent ? (
-                            <div class="todo-parent-label">{commonParent}</div>
-                          ) : null}
-                          <ul class="todo-list">
-                            {visible.map((item, i) => (
-                              <li key={`${task.path}-${i}`}>
-                                <a href={taskHref(task.path)}>
-                                  <span class="todo-box" />
-                                  <span class="todo-text">
-                                    {!commonParent && item.parent ? (
-                                      <span class="todo-parent">{stripTags(item.parent)}</span>
-                                    ) : null}
-                                    {stripTags(item.text)}
-                                  </span>
-                                </a>
-                              </li>
-                            ))}
-                          </ul>
-                          {todo.length > 3 ? (
-                            <div class="todo-more">
-                              还有 {todo.length - 3} 项，见
-                              <a class="text-link" href={taskHref(task.path)}>
-                                任务
-                              </a>
-                            </div>
-                          ) : null}
-                        </>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div class="empty">
-                {idx?.tasks.length
-                  ? '没有进行中的任务'
-                  : '还没有任务。跟 Claude 说「新建任务：xxx，拆成 a、b、c」就行'}
-              </div>
-            )}
-          </section>
-
-          <section class="card ov-learn">
-            <div class="card-head">
-              <h2>学习</h2>
-              <a class="text-link" href={docHref('learning/plan.md')}>
-                计划
-              </a>
-            </div>
-            {currentWeekly ? (
-              <div class="learn-block">
-                <div class="learn-k">
-                  本周计划
-                  {currentWeekly.status ? (
-                    <span
-                      class={`status-pill ${currentWeekly.status === '进行中' ? 's-open' : 's-done'}`}
-                    >
-                      {currentWeekly.status}
-                    </span>
-                  ) : null}
-                </div>
-                <a class="learn-row" href={docHref(currentWeekly.path)}>
-                  <span class="learn-line">
-                    <span class="learn-title">{currentWeekly.title}</span>
-                    <span class="meter-num">
-                      {currentWeekly.progress
-                        ? `${currentWeekly.progress.done}/${currentWeekly.progress.total}`
-                        : ''}
-                    </span>
-                  </span>
-                  <span class="meter">
-                    <i
-                      style={{
-                        width: `${currentWeekly.progress ? pct(currentWeekly.progress.done, currentWeekly.progress.total) : 0}%`,
-                      }}
-                    />
-                  </span>
-                </a>
-              </div>
-            ) : null}
-            {idx?.learning.roadmaps.length ? (
-              <div class="learn-block">
-                <div class="learn-k">学习路线</div>
-                {idx.learning.roadmaps.map((r) => (
-                  <a class="learn-row" href={roadmapHref(r.path)} key={r.path}>
-                    <span class="learn-line">
-                      <span class="learn-title">{r.title}</span>
-                      <span class="meter-num">
-                        {r.progress
-                          ? `${r.progress.stepsDone ?? 0}/${r.progress.stepsTotal ?? 0} 步`
-                          : ''}
-                      </span>
-                    </span>
-                    <span
-                      class="meter segs"
-                      role="img"
-                      aria-label={`${r.progress?.stepsDone ?? 0}/${r.progress?.stepsTotal ?? 0} 步`}
-                    >
-                      {r.progress?.steps?.map((step, i) => (
-                        <i key={`${r.path}-${i}`} class={`seg ${step.state}`}>
-                          <b
-                            style={{
-                              width: `${step.state === 'done' ? 100 : step.total ? Math.round((step.done / step.total) * 100) : 0}%`,
-                            }}
-                          />
-                        </i>
-                      ))}
-                    </span>
-                  </a>
-                ))}
-              </div>
-            ) : currentWeekly ? null : (
-              <div class="empty">还没有学习计划</div>
-            )}
-            {idx?.learning.notes.length ? (
-              <div class="learn-foot">
-                笔记 {idx.learning.notes.length} 篇 · 最新{' '}
-                <a class="text-link" href={docHref(idx.learning.notes[0].path)}>
-                  {idx.learning.notes[0].title}
-                </a>
-              </div>
-            ) : null}
-          </section>
-        </aside>
-      </div>
-    </div>
-  );
-}
-
-function Heatmap({ days: list }: { days: typeof days.value }) {
-  const counts = new Map(list.map((d) => [d.date, d.flat.length]));
-  const cells: { date: string; count: number; future: boolean }[] = [];
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 25 * 7);
-  const today = todayKey();
-  const months: { label: string; col: number }[] = [];
-  let lastMonth = '';
-  for (let week = 0; week < 26; week++) {
-    for (let day = 0; day < 7; day++) {
-      const d = new Date(start);
-      d.setDate(start.getDate() + week * 7 + day);
-      const p = (n: number) => String(n).padStart(2, '0');
-      const key = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-      cells.push({ date: key, count: counts.get(key) ?? 0, future: key > today });
-      if (day === 0) {
-        const label = `${d.getMonth() + 1}月`;
-        if (label !== lastMonth) {
-          months.push({ label, col: week });
-          lastMonth = label;
-        }
-      }
-    }
-  }
-  // 等级按这 26 周实际出现的条数分布切档，不写死阈值
-  const scale = intensityScale(cells.filter((c) => !c.future).map((c) => c.count));
-  return (
-    <div class="heatmap">
-      <div class="hm-months">
-        {months.map((month) => (
-          <span key={`${month.label}-${month.col}`} style={{ gridColumn: month.col + 1 }}>
-            {month.label}
-          </span>
-        ))}
-      </div>
-      <div class="hm-body">
-        <div class="hm-days">
-          {['一', '', '三', '', '五', '', '日'].map((d, i) => (
-            <span key={i}>{d}</span>
-          ))}
+            ))}
+            <button type="button" class="ws-action" onClick={() => (location.hash = '#/review')}>
+              按日回顾 ↗
+            </button>
+          </div>
         </div>
-        <div class="hm-grid">
-          {cells.map((cell) =>
-            cell.future ? (
-              <i key={cell.date} class="hm-cell future" />
-            ) : cell.count ? (
-              <a
-                key={cell.date}
-                class={`hm-cell lv-${scale.tone(cell.count)}${cell.date === today ? ' is-today' : ''}`}
-                href={dayHref(cell.date)}
-                title={`${cell.date} · ${cell.count} 条`}
+        <div class="ws-stack">
+          {heroNote ? (
+            <div class="ws-box ws-hero">
+              <small>
+                昨日开发学习　/　{Number(heroDate.slice(5, 7))}.{heroDate.slice(8, 10)}
+              </small>
+              <h2>{heroTitle || heroNote.title}</h2>
+              <p>{heroNote.excerpt}</p>
+              <button
+                type="button"
+                class="ws-action"
+                onClick={() => (location.hash = learningHref('daily'))}
               >
-                <span class="sr-only">
-                  {cell.date} · {cell.count} 条
-                </span>
-              </a>
-            ) : (
-              <i key={cell.date} class="hm-cell lv-0" title={cell.date} />
-            ),
+                {heroNote.questionCount ? `阅读 ${heroNote.questionCount} 个问题` : '打开每日学习'}{' '}
+                ↗
+              </button>
+            </div>
+          ) : (
+            <div class="ws-box ws-hero">
+              <small>开发学习</small>
+              <h2>昨天还没有学习笔记</h2>
+              <p>从当天遇到的问题开始，记下关键判断和下次怎么验证。</p>
+              <button
+                type="button"
+                class="ws-action"
+                onClick={() => (location.hash = learningHref('daily'))}
+              >
+                打开每日学习 ↗
+              </button>
+            </div>
           )}
+          <div class="ws-box">
+            <h2>本周学习</h2>
+            {upcoming.length ? (
+              upcoming.slice(0, 4).map((item) => (
+                <a class="ws-row" href={learningHref('weekly')} key={item.text}>
+                  {item.text}
+                  <small>{item.duration ? `约 ${item.duration}` : '本周计划'}</small>
+                </a>
+              ))
+            ) : stats.items.length ? (
+              <p class="ws-empty">本周计划项都已完成</p>
+            ) : (
+              <p class="ws-empty">本周还没有学习计划</p>
+            )}
+            {weekly?.progress ? (
+              <span
+                class="meter ws-progress"
+                role="img"
+                aria-label={`本周学习进度 ${stats.done}/${stats.total}`}
+              >
+                <i style={{ width: `${pct(stats.done, stats.total)}%` }} />
+              </span>
+            ) : null}
+            <button type="button" class="ws-action" onClick={() => (location.hash = '#/knowledge')}>
+              浏览知识库 ↗
+            </button>
+          </div>
         </div>
-      </div>
-      <div class="hm-legend" title="颜色按近 26 周的条数分布自动分级">
-        <span>少</span>
-        <i class="hm-cell lv-0" title="没有记录" />
-        {scale.steps.map((step) => (
-          <i key={step.level} class={`hm-cell lv-${step.tone}`} title={intensityRangeLabel(step)} />
-        ))}
-        <span>多</span>
       </div>
     </div>
   );
 }
-
-export { fmtDate };

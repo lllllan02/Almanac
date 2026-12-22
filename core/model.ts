@@ -183,6 +183,9 @@ export interface Note {
   step: number | null;
   source: string;
   author: string;
+  category: string;
+  areas: string[];
+  projects: string[];
   created: string;
   updated: string;
   tags: string[];

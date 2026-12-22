@@ -13,7 +13,7 @@ import {
   toggleTag,
 } from './filters.ts';
 import { dayHref, docHref, navigate, route } from './router.ts';
-import { clearDocCache, error, index, loadAll, loading, revision } from './store.ts';
+import { index, loading, revision } from './store.ts';
 import { esc, Icon, tagLabel } from './utils.tsx';
 
 export const pageHead = signal<ComponentChildren>(null);
@@ -23,66 +23,41 @@ const helpOpen = signal(false);
 
 type NavItem = { key: string; href: string; label: string; icon: string };
 
-// 首页（概览）不放进导航栏：点 logo 即可回到概览。
+// 首页也放进导航：案头五个入口和原型一致。
 const NAV: NavItem[] = [
-  { key: 'days', href: '#/days', label: '日志', icon: 'days' },
-  { key: 'tasks', href: '#/tasks', label: '任务', icon: 'tasks' },
-  { key: 'issues', href: '#/issues', label: '问题', icon: 'issues' },
+  { key: 'overview', href: '#/', label: '首页', icon: 'overview' },
+  { key: 'work', href: '#/work', label: '工作', icon: 'tasks' },
   { key: 'learning', href: '#/learning', label: '学习', icon: 'learning' },
+  { key: 'knowledge', href: '#/knowledge', label: '知识库', icon: 'search' },
+  { key: 'review', href: '#/review', label: '回顾', icon: 'days' },
 ];
 
 function navKey(): string {
   const r = route.value;
-  if (r.name === 'day') return 'days';
-  if (r.name === 'task') return 'tasks';
-  if (r.name === 'roadmap') return 'learning';
-  if (r.name === 'doc') {
-    if (r.path.startsWith('tasks/')) return 'tasks';
-    if (r.path.startsWith('issues/')) return 'issues';
-    if (r.path.startsWith('learning/')) return 'learning';
-    if (r.path.startsWith('reports/')) return 'days';
+  if (r.name === 'day' || r.name === 'days' || r.name === 'doc') {
+    if (r.name === 'doc' && r.path.startsWith('learning/notes/')) return 'knowledge';
+    if (r.name === 'doc' && r.path.startsWith('learning/')) {
+      return r.path.startsWith('learning/weekly/') ? 'learning' : 'knowledge';
+    }
+    if (r.name === 'doc' && r.path.startsWith('reports/')) return 'review';
+    if (r.name === 'day' || r.name === 'days') return 'review';
+    return 'review';
   }
+  if (r.name === 'task' || r.name === 'tasks' || r.name === 'issues') return 'work';
+  if (r.name === 'roadmap') return 'learning';
   return r.name;
 }
 
-function navMeta(): Record<string, string> {
-  const idx = index.value;
-  if (!idx) return {};
-  const openTasks = idx.tasks.filter((t) => t.status === '进行中').length;
-  const openIssues = idx.issues.filter((i) => i.status === '进行中').length;
-  return {
-    days: `${idx.days.length} 天`,
-    tasks: openTasks ? `${openTasks} 进行中` : `${idx.tasks.length} 个`,
-    issues: openIssues ? `${openIssues} 进行中` : `${idx.issues.length} 个`,
-    learning: `${idx.learning.notes.length} 篇笔记`,
-  };
-}
-
 function Topbar() {
-  const meta = navMeta();
-  const [refreshing, setRefreshing] = useState(false);
   const todayLine = `${new Date().getMonth() + 1}月${new Date().getDate()}日 周${'日一二三四五六'[new Date().getDay()]}`;
-  const refresh = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    clearDocCache();
-    try {
-      await loadAll();
-      if (error.value) say('刷新失败，请检查服务是否在运行', 'error');
-      else say('数据已刷新');
-    } finally {
-      setRefreshing(false);
-    }
-  };
   return (
     <header id="topbar">
       <div class="topbar-in">
         <a href="#/" class="brand" aria-label="Almanac 首页">
-          <span class="brand-mark" aria-hidden="true" />
-          <span class="brand-text">
-            Almanac
-            <small>WORK LOG</small>
+          <span class="brand-mark" aria-hidden="true">
+            册
           </span>
+          <span class="brand-text">Almanac</span>
         </a>
         <nav id="nav" aria-label="导航">
           {NAV.map((item) => (
@@ -92,51 +67,13 @@ function Topbar() {
               class={`nav-item${navKey() === item.key ? ' active' : ''}`}
               aria-current={navKey() === item.key ? 'page' : undefined}
             >
-              <Icon name={item.icon} size={15} />
               <span class="nav-label">{item.label}</span>
-              {item.key === 'tasks' && meta.tasks ? (
-                <span class={`nav-meta${meta.tasks.includes('进行中') ? ' live' : ''}`}>
-                  {meta.tasks}
-                </span>
-              ) : null}
             </a>
           ))}
         </nav>
-        <div class="topbar-actions">
-          <span class="top-date">{todayLine}</span>
-          <button
-            type="button"
-            class="top-search"
-            title="搜索或跳转"
-            onClick={() => (paletteOpen.value = true)}
-          >
-            <Icon name="search" size={14} />
-            <span>搜索</span>
-            <kbd>Ctrl K</kbd>
-          </button>
-          <button
-            type="button"
-            class="icon-btn"
-            title="快捷键"
-            aria-label="快捷键"
-            onClick={() => (helpOpen.value = true)}
-          >
-            <span class="sb-ico" aria-hidden="true">
-              ?
-            </span>
-          </button>
-          <button
-            type="button"
-            class={`icon-btn${refreshing ? ' is-spinning' : ''}`}
-            title="刷新数据"
-            aria-label="刷新数据"
-            aria-busy={refreshing}
-            disabled={refreshing}
-            onClick={() => void refresh()}
-          >
-            <Icon name="refresh" size={15} />
-          </button>
-        </div>
+        <span class="top-date" title="今天">
+          {todayLine}
+        </span>
       </div>
     </header>
   );
@@ -267,7 +204,6 @@ function PaletteBox() {
   }, []);
 
   const pages = [
-    { path: '#/', title: '概览' },
     ...NAV.flatMap((n) => ('sep' in n ? [] : [{ path: n.href, title: n.label }])),
     ...(index.value?.days ?? []).map((d) => ({
       path: dayHref(d.date),
@@ -416,25 +352,25 @@ function Help() {
           </dt>
           <dd>聚焦当前页的条目筛选（流水）</dd>
           <dt>
-            <kbd>g</kbd> 然后 <kbd>o</kbd>
+            <kbd>g</kbd> 然后 <kbd>h</kbd>
           </dt>
-          <dd>概览</dd>
+          <dd>首页</dd>
           <dt>
-            <kbd>g</kbd> 然后 <kbd>d</kbd>
+            <kbd>g</kbd> 然后 <kbd>w</kbd>
           </dt>
-          <dd>日志</dd>
-          <dt>
-            <kbd>g</kbd> 然后 <kbd>k</kbd>
-          </dt>
-          <dd>任务</dd>
-          <dt>
-            <kbd>g</kbd> 然后 <kbd>i</kbd>
-          </dt>
-          <dd>问题</dd>
+          <dd>工作</dd>
           <dt>
             <kbd>g</kbd> 然后 <kbd>l</kbd>
           </dt>
           <dd>学习</dd>
+          <dt>
+            <kbd>g</kbd> 然后 <kbd>k</kbd>
+          </dt>
+          <dd>知识库</dd>
+          <dt>
+            <kbd>g</kbd> 然后 <kbd>r</kbd>
+          </dt>
+          <dd>回顾</dd>
           <dt>
             <kbd>[</kbd> <kbd>]</kbd>
           </dt>
@@ -638,11 +574,11 @@ function Keyboard() {
       }
       if (g) {
         const map: Record<string, string> = {
-          o: '#/',
-          d: '#/days',
-          k: '#/tasks',
-          i: '#/issues',
+          h: '#/',
+          w: '#/work',
           l: '#/learning',
+          k: '#/knowledge',
+          r: '#/review',
         };
         if (map[e.key]) {
           e.preventDefault();

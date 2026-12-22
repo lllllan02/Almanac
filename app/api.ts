@@ -50,17 +50,48 @@ export interface Summary {
     domains: Record<string, { label: string; report?: boolean }>;
     types: Record<string, string>;
     status: Record<string, string[]>;
+    projects: string[];
   };
   tagCounts: Record<string, number>;
   domainCounts: Record<string, number>;
   days: DaySummary[];
   tasks: TaskSummary[];
-  issues: { path: string; title: string; status: string; date: string; task?: string }[];
+  issues: {
+    path: string;
+    title: string;
+    status: string;
+    date: string;
+    task?: string;
+    project: string;
+    excerpt: string;
+  }[];
   learning: {
-    roadmaps: LearningDocSummary[];
-    weekly: LearningDocSummary[];
+    roadmaps: (LearningDocSummary & {
+      steps?: { title: string; state: string; notes: string; done: number; total: number }[];
+    })[];
+    weekly: (LearningDocSummary & {
+      items?: {
+        text: string;
+        duration: string;
+        done: boolean;
+        skipped: boolean;
+        description: string;
+        materials: { text: string; done: boolean; skipped: boolean }[];
+      }[];
+    })[];
     plan: { path: string; title: string; updated?: string } | null;
-    notes: LearningDocSummary[];
+    notes: (LearningDocSummary & {
+      created: string;
+      author: string;
+      tags: string[];
+      daily: boolean;
+      category: string;
+      areas: string[];
+      projects: string[];
+      excerpt: string;
+      takeaway: string;
+      questionCount: number;
+    })[];
   };
   reports: { path: string; title: string; period: string; level: string }[];
 }

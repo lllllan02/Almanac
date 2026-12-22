@@ -10,52 +10,62 @@ function watchErrors(page: import('@playwright/test').Page): string[] {
   return errors;
 }
 
-test('概览：导航、统计和卡片', async ({ page }) => {
+test('概览：案头导航、四项总览和趋势', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
-  await expect(page.locator('#nav .nav-item')).toHaveCount(4);
-  await expect(page.locator('.stats .stat')).toHaveCount(2);
-  await expect(page.locator('#pagehead h1')).toHaveText(/夜深了|早上好|中午好|下午好|晚上好/);
-  const board = page.locator('.card.tasks-board');
-  await expect(board).toBeVisible();
-  // 任务和待做合并成一张卡片：任务下面直接列出没勾的子任务
-  await expect(board.locator('h2')).toContainText('任务');
-  await expect(page.locator('.card.ov-todo')).toHaveCount(0);
-  await expect(board.locator('.tb-title')).toHaveText('配置审计平台：采集');
-  // 任务和待做数只在卡片头部出现一次，任务行里不再重复
-  await expect(board.locator('.card-head .card-sub')).toContainText('待做 1');
-  await expect(board.locator('.tb-todo-n')).toHaveCount(0);
-  await expect(board.locator('.todo-parent-label')).toHaveText('接口开发');
-  await expect(board.locator('.todo-list')).toContainText('导出接口');
-  // 进度只保留详情页那一条时间轴，不再另画一个进度条
-  await expect(board.locator('.tp-timeline')).toHaveCount(1);
-  await expect(board.locator('.meter')).toHaveCount(0);
-  await expect(board.locator('.tp-timeline .tp-fill')).toHaveAttribute('style', /width: 75%/);
-  await expect(board.locator('.tp-dot.open')).toHaveCount(1);
-  await expect(page.locator('.heatmap .hm-cell').first()).toBeVisible();
-  // 左右两栏最后一张卡的底边对齐，不出现一边早早结束、另一边还在往下延伸
-  const mainBottom = await page
-    .locator('.ov-main > .card')
-    .last()
-    .evaluate((el) => el.getBoundingClientRect().bottom);
-  const sideBottom = await page
-    .locator('.ov-side > .card')
-    .last()
-    .evaluate((el) => el.getBoundingClientRect().bottom);
-  expect(Math.abs(mainBottom - sideBottom)).toBeLessThanOrEqual(1);
+  await expect(page.locator('#nav .nav-item')).toHaveCount(5);
+  await expect(page.locator('#nav .nav-item')).toHaveText([
+    '首页',
+    '工作',
+    '学习',
+    '知识库',
+    '回顾',
+  ]);
+  await expect(page.locator('.ws-stats a')).toHaveCount(4);
+  await expect(page.locator('.ws-stats a').nth(0)).toContainText('今日流水');
+  await expect(page.locator('.ws-stats a').nth(1)).toContainText('进行中任务');
+  await expect(page.locator('.ws-stats a').nth(2)).toContainText('待跟进问题');
+  await expect(page.locator('.ws-stats a').nth(3)).toContainText('本周学习');
+  await expect(page.locator('#pagehead h1')).toHaveText(/\d+ 月 \d+ 日\s+星期[日一二三四五六]/);
+
+  // 趋势默认近 7 天，可切到 14 天；没有日志的日期标短横线
+  await expect(page.locator('.ws-day')).toHaveCount(7);
+  await page.locator('.ws-chart-tabs button', { hasText: '近 14 天' }).click();
+  await expect(page.locator('.ws-day')).toHaveCount(14);
+  await page.locator('.ws-chart-tabs button', { hasText: '近 7 天' }).click();
+  await expect(page.locator('.ws-day')).toHaveCount(7);
+  await expect(page.locator('.ws-meta').first()).toContainText('天有记录');
+
+  // 下方连接工作跟进、最近动态、昨日开发和本周学习
+  await expect(
+    page.locator('.ws-box', { hasText: '工作跟进' }).locator('.ws-row').first(),
+  ).toBeVisible();
+  await expect(
+    page.locator('.ws-box', { hasText: '最近动态' }).locator('.ws-row').first(),
+  ).toBeVisible();
+  await expect(page.locator('.ws-hero')).toBeVisible();
+  await expect(
+    page.locator('.ws-box', { hasText: '本周学习' }).locator('.ws-row').first(),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('概览：任务卡里的任务和待做都能进任务详情', async ({ page }) => {
+test('概览：工作跟进能进任务详情，学习能进周计划', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
-  const board = page.locator('.card.tasks-board');
-  await board.locator('.todo-list a').first().click();
+  const taskRow = page
+    .locator('.ws-box', { hasText: '工作跟进' })
+    .locator('a.ws-row', { hasText: '配置审计平台：采集' });
+  await taskRow.click();
+  await expect(page).toHaveURL(/#\/work\/[^/]+$/);
+  // 第一项默认展开，直接点里面的任务入口
+  await page.locator('a.ws-action', { hasText: '打开任务' }).first().click();
   await expect(page).toHaveURL(/#\/tasks\/audit$/);
   await expect(page.locator('#pagehead h1')).toContainText('配置审计平台：采集');
-  await page.goto('/#/');
-  await board.locator('.tb-title').click();
-  await expect(page).toHaveURL(/#\/tasks\/audit$/);
+
+  await page.goto('/#/learning/weekly');
+  await expect(page.locator('.ws-fold').first()).toBeVisible();
+  await expect(page.locator('#pagehead h1')).toHaveText('学习');
   expect(errors).toEqual([]);
 });
 
@@ -166,13 +176,50 @@ test('任务：点编号复制有反馈，且不会离开列表', async ({ page,
   expect(errors).toEqual([]);
 });
 
+test('工作页按项目筛选，知识库按类型和关键词筛选', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/work');
+  await expect(page.locator('.ws-filters a.on')).toHaveText('配置审计平台');
+  await expect(
+    page.locator('.ws-box', { hasText: '工作与问题' }).locator('.ws-fold').first(),
+  ).toContainText('配置审计平台：采集');
+  await expect(page.locator('.ws-filters a', { hasText: '本机服务与工具' })).toHaveCount(0);
+  await expect(page.locator('.ws-box', { hasText: '相关知识' }).locator('.ws-empty')).toContainText(
+    '还没有关联到这个项目的笔记',
+  );
+
+  await page.goto('/#/knowledge');
+  await expect(page.locator('.ws-reader-article > h2')).toBeVisible();
+  await page.locator('select[aria-label="类型"]').selectOption('技术专题');
+  await expect(page.locator('.ws-reader .ws-row')).toHaveCount(3);
+  await expect(page.locator('.ws-reader .ws-row').first()).toContainText('技术专题');
+  await page.locator('select[aria-label="类型"]').selectOption('');
+  await page.locator('input[aria-label="搜索笔记"]').fill('不存在的关键词');
+  await expect(page.locator('.ws-reader > section .ws-empty')).toContainText('没有符合条件的笔记');
+  await page.locator('button.ws-action', { hasText: '清空筛选' }).click();
+  await expect(page.locator('.ws-reader .ws-row').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('回顾页按时间列出流水、每日学习和周报', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/review');
+  await expect(page.locator('#pagehead h1')).toHaveText('回顾');
+  await expect(page.locator('.ws-box h2')).toHaveText('按时间回看');
+  const folds = page.locator('.ws-fold');
+  await expect(folds.filter({ hasText: '当天流水' })).toHaveCount(1);
+  await expect(folds.filter({ hasText: '周报' }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('问题、学习、内容检查', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/issues');
   await expect(page.locator('.doc-row').first()).toBeVisible();
 
-  await page.goto('/#/learning');
-  await expect(page.locator('.doc-group-head', { hasText: '学习路线' })).toBeVisible();
+  await page.goto('/#/learning/weekly');
+  await expect(page.locator('.ws-fold').first()).toBeVisible();
+  await expect(page.locator('.ws-fold').first()).toContainText('读 CMDB 资料');
 
   await page.goto('/#/problems');
   await expect(page.locator('#pagehead h1')).toHaveText('内容检查');
@@ -181,8 +228,8 @@ test('问题、学习、内容检查', async ({ page }) => {
 
 test('学习路线：步骤、知识点和本步笔记', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/#/learning');
-  await page.locator('.doc-row', { hasText: 'CMDB 学习路线' }).click();
+  await page.goto('/#/learning/roadmap');
+  await page.locator('a.ws-action', { hasText: '打开路线' }).first().click();
   await expect(page.locator('.rm-track .rm-step')).toHaveCount(2);
   await expect(page.locator('.rm-leaf').first()).toBeVisible();
   await expect(page.locator('.step-notes a', { hasText: '边界' })).toBeVisible();
@@ -198,10 +245,13 @@ test('学习路线：步骤、知识点和本步笔记', async ({ page }) => {
 
 test('文档页：笔记正文和标题', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/#/learning');
-  await page.locator('.doc-row', { hasText: 'CMDB 与监控的边界' }).click();
-  await expect(page.locator('#pagehead h1')).toHaveText('CMDB 与监控的边界');
-  await expect(page.locator('article.md h2', { hasText: '一句话' })).toBeVisible();
+  await page.goto('/#/knowledge');
+  await page.locator('.ws-reader .ws-row', { hasText: 'CMDB 与监控的边界' }).click();
+  await expect(page.locator('.ws-reader-article > h2')).toHaveText('CMDB 与监控的边界');
+  await expect(
+    page.locator('.ws-reader-article article.md h2', { hasText: '一句话' }),
+  ).toBeVisible();
+  await expect(page.locator('.ws-reader-article .ws-aside')).toContainText('边界在于是否描述配置');
   expect(errors).toEqual([]);
 });
 
@@ -281,8 +331,8 @@ test('搜索面板和快捷键', async ({ page }) => {
   await expect(page.locator('.palette-box')).toHaveCount(0);
 
   await page.keyboard.press('g');
-  await page.keyboard.press('d');
-  await expect(page).toHaveURL(/#\/days$/);
+  await page.keyboard.press('w');
+  await expect(page).toHaveURL(/#\/work$/);
   expect(errors).toEqual([]);
 });
 

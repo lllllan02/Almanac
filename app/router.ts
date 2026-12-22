@@ -2,12 +2,15 @@ import { signal } from '@preact/signals';
 
 export type Route =
   | { name: 'overview' }
+  | { name: 'work'; project?: string }
   | { name: 'days' }
   | { name: 'day'; date: string }
   | { name: 'tasks' }
   | { name: 'task'; path: string }
   | { name: 'issues' }
-  | { name: 'learning' }
+  | { name: 'learning'; tab?: string }
+  | { name: 'knowledge'; path?: string }
+  | { name: 'review' }
   | { name: 'problems' }
   | { name: 'roadmap'; topic: string }
   | { name: 'doc'; path: string }
@@ -35,6 +38,11 @@ export function parseRoute(hash: string): Route {
   void query;
   if (!parts.length) return { name: 'overview' };
   const [head, ...rest] = parts;
+  if (head === 'work') return { name: 'work', project: rest.length ? rest.join('/') : undefined };
+  if (head === 'review') return { name: 'review' };
+  if (head === 'knowledge') {
+    return { name: 'knowledge', path: rest.length ? rest.join('/') : undefined };
+  }
   if (head === 'days' || head === 'timeline') return { name: 'days' };
   if (head === 'tasks') {
     if (rest.length) return { name: 'task', path: `tasks/${rest.join('/')}` };
@@ -43,6 +51,9 @@ export function parseRoute(hash: string): Route {
   if (head === 'issues') return { name: 'issues' };
   if (head === 'learning') {
     if (rest[0] === 'roadmaps' && rest[1]) return { name: 'roadmap', topic: rest[1] };
+    if (['daily', 'weekly', 'roadmap'].includes(rest[0] ?? '')) {
+      return { name: 'learning', tab: rest[0] };
+    }
     return { name: 'learning' };
   }
   if (head === 'problems') return { name: 'problems' };
@@ -94,4 +105,16 @@ export function roadmapHref(path: string): string {
 
 export function dayHref(date: string): string {
   return `#/day/${date}`;
+}
+
+export function workHref(project?: string): string {
+  return project ? `#/work/${encodeURIComponent(project)}` : '#/work';
+}
+
+export function learningHref(tab?: string): string {
+  return tab ? `#/learning/${encodeURIComponent(tab)}` : '#/learning';
+}
+
+export function knowledgeHref(path?: string): string {
+  return path ? `#/knowledge/${encodeURIComponent(path)}` : '#/knowledge';
 }

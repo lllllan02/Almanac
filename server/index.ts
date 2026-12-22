@@ -48,6 +48,193 @@ function splitSections(md: string): { lead: string; sections: { head: string; bo
   };
 }
 
+const DAILY_NOTE_RE = /^learning\/notes\/practice-(\d{4}-\d{2}-\d{2})\.md$/;
+
+/** 文件名完整匹配 practice-YYYY-MM-DD.md 且日期有效，才是每日开发学习笔记 */
+export function isDailyNotePath(file: string): boolean {
+  const date = file.match(DAILY_NOTE_RE)?.[1];
+  return Boolean(date && !Number.isNaN(new Date(`${date}T00:00:00`).getTime()));
+}
+
+function plainText(md: string): string {
+  return md
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, a: string, b?: string) => b || a)
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^(?:>\s*|#{1,6}\s*|[-*+]\s+(?:\[[ xX-]\]\s*)?|\d+\.\s+)/gm, '')
+    .replace(/[*_~]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
+}
+
+function bodyBlocks(body: string): { head: string; body: string }[] {
+  const out: { head: string; body: string[] }[] = [];
+  for (const line of body.split('\n')) {
+    const m = line.match(/^##\s+(.+?)\s*$/);
+    if (m) out.push({ head: m[1], body: [] });
+    else if (out.length) out[out.length - 1].body.push(line);
+  }
+  return out.map((section) => ({ head: section.head, body: section.body.join('\n') }));
+}
+
+/** 第一段正常正文：跳过引述、列表和代码块，作为卡片摘要 */
+function leadOf(body: string): string {
+  let fence = false;
+  const lines: string[] = [];
+  for (const line of body.split('\n')) {
+    if (/^\s*```/.test(line)) fence = !fence;
+    if (fence) continue;
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (lines.length) break;
+      continue;
+    }
+    if (trimmed.startsWith('#') || trimmed.startsWith('>') || /^[-*+]\s/.test(trimmed)) {
+      if (lines.length) break;
+      continue;
+    }
+    lines.push(trimmed);
+  }
+  return clip(plainText(lines.join(' ')), 128);
+}
+
+/** 结论句：优先「一句话 / 要记住的」这类小节，否则取最后一段正常文字 */
+function takeawayOf(body: string): string {
+  const sections = bodyBlocks(body);
+  const picked = sections.find((section) =>
+    /一句话|要记住|记住|下次|结论|小结|习惯/.test(section.head),
+  );
+  if (picked) {
+    const text = plainText(
+      picked.body.split('\n').find((line) => line.trim() && !line.trim().startsWith('-')) ??
+        picked.body,
+    );
+    if (text) return clip(text, 160);
+  }
+  let fence = false;
+  let last = '';
+  for (const line of body.split('\n')) {
+    if (/^\s*```/.test(line)) fence = !fence;
+    if (fence) continue;
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('>') || /^[-*+]\s/.test(trimmed))
+      continue;
+    last = trimmed;
+  }
+  return clip(plainText(last), 160);
+}
+
+function noteCategory(note: Note): string {
+  if (isDailyNotePath(note.path)) return '每日学习';
+  if (note.category.trim()) return note.category.trim();
+  const base = path.posix.basename(note.path);
+  if (base.startsWith('code-')) return '代码精读';
+  if (base.startsWith('practice-')) return '开发实践';
+  if (note.tags.some((tag) => ['读书笔记', '翻译', '译文'].includes(tag))) return '阅读笔记';
+  if (/速查|常用场景/.test(note.title) || note.tags.includes('速查')) return '速查手册';
+  return '技术专题';
+}
+
+const AREA_BY_TAG: [RegExp, string][] = [
+  [/^kafka$/i, 'Kafka'],
+  [/css|html|前端|typescript|表单|防抖/i, '前端'],
+  [/^go$|后端|json|幂等|集群审计|路径校验/i, '后端'],
+  [/tls|https|websocket|证书|网络/i, '网络'],
+  [/docker|容器|镜像|存储驱动/i, '容器'],
+  [/^ssh$|^git$|grep|命令行|linux|终端|权限/i, '工具'],
+  [/cmdb|配置管理|配置审计|配置基线|配置采集|配置漂移/i, '配置管理'],
+  [/cicd|gitlab|runner|持续集成/i, 'CI/CD'],
+  [/冒烟测试|^测试$/i, '测试'],
+  [/阅读|学习方法/i, '学习方法'],
+];
+
+function noteAreas(note: Note): string[] {
+  if (note.areas.length) return note.areas;
+  const areas: string[] = [];
+  const tags = [...note.tags, note.title];
+  for (const [re, area] of AREA_BY_TAG) {
+    if (tags.some((tag) => re.test(tag)) && !areas.includes(area)) areas.push(area);
+  }
+  return areas.length ? areas.slice(0, 2) : ['未分类'];
+}
+
+function noteProjects(note: Note): string[] {
+  if (note.projects.length) return note.projects;
+  const hint = `${note.author} ${note.source} ${note.tags.join(' ')}`;
+  if (/配置审计/.test(hint)) return ['配置审计平台'];
+  if (/日志查看器|日志仓库|Almanac/i.test(hint)) return ['日志仓库与查看器'];
+  if (/LSV|local-servers|工作台/i.test(hint)) return ['本机服务与工具'];
+  return [];
+}
+
+function issueProjects(tags: string[], taskProject?: string): string[] {
+  if (taskProject) return [taskProject];
+  const hint = tags.join(' ');
+  if (/config-audit|配置审计/.test(hint)) return ['配置审计平台'];
+  if (/local-servers/.test(hint)) return ['本机服务与工具'];
+  if (/hook|全局脚本|误拦/.test(hint)) return ['日志仓库与查看器'];
+  return [];
+}
+
+export interface WeeklyPlanItem {
+  text: string;
+  duration: string;
+  done: boolean;
+  skipped: boolean;
+  description: string;
+  materials: { text: string; done: boolean; skipped: boolean }[];
+}
+
+/** 解析 `## 计划`：顶层项带勾选和「约 2h」，缩进行分成说明和资料 */
+function parseWeeklyItems(body: string): WeeklyPlanItem[] {
+  const section = bodyBlocks(body).find((s) => s.head.trim() === '计划');
+  if (!section) return [];
+  const items: WeeklyPlanItem[] = [];
+  let current: WeeklyPlanItem | null = null;
+  for (const raw of section.body.split('\n')) {
+    const top = raw.match(/^[-*]\s+\[([ xX-])\]\s+(.+)$/);
+    if (top) {
+      const line = top[2];
+      const duration = line.match(/[（(]约\s*([^）)]+)[）)]/)?.[1]?.trim() ?? '';
+      const text = plainText(line.replace(/[（(]约\s*[^）)]+[）)]/g, ''));
+      current = {
+        text,
+        duration,
+        done: top[1].toLowerCase() !== ' ',
+        skipped: top[1] === '-',
+        description: '',
+        materials: [],
+      };
+      items.push(current);
+      continue;
+    }
+    if (!current || !/^\s+/.test(raw) || !raw.trim()) continue;
+    const nested = raw.match(/^\s+[-*]\s+(?:\[([ xX-])\]\s+)?(.+)$/);
+    if (!nested) {
+      if (!current.description) current.description = clip(plainText(raw.trim()), 160);
+      continue;
+    }
+    const text = plainText(nested[2]);
+    if (nested[1] === undefined) {
+      if (!current.description) current.description = clip(text, 160);
+    } else {
+      current.materials.push({
+        text,
+        done: nested[1].toLowerCase() !== ' ',
+        skipped: nested[1] === '-',
+      });
+    }
+  }
+  return items;
+}
+
 function normalizeLocal(link: LinkRef): void {
   // 只给没有后缀的本地文档链接补 .md；附件和其它文件保留原后缀
   if (link.kind === 'local' && path.posix.extname(link.path) === '') {
@@ -288,6 +475,7 @@ export class Store {
       }
     }
 
+    const taskProject = new Map(tasks.map((t) => [t.id, t.project]));
     return {
       rev: this.rev,
       tagCounts,
@@ -297,12 +485,13 @@ export class Store {
         domains: this.config.domains,
         types: this.config.types,
         status: this.config.status,
+        projects: this.config.projects,
       },
       days: days.map((d) => ({
         date: d.date,
         weekday: d.weekday,
         path: d.path,
-        count: d.flat.length,
+        count: d.entries.length,
         domains: countBy(d.flat.map((e) => e.domain)),
         tags: countBy(d.flat.flatMap((e) => e.tags)),
       })),
@@ -346,6 +535,8 @@ export class Store {
         status: i.status,
         date: i.date,
         task: i.task,
+        project: issueProjects(i.tags, i.task ? taskProject.get(i.task) : undefined)[0] ?? '',
+        excerpt: leadOf(i.body),
       })),
       learning: {
         roadmaps: roadmaps.map((r) => ({
@@ -353,13 +544,28 @@ export class Store {
           title: r.title,
           progress: r.progress,
           updated: r.updated,
+          steps: r.steps.map((s) => ({
+            title: s.title,
+            state: s.state,
+            notes: s.notes,
+            done: s.done,
+            total: s.total,
+          })),
         })),
-        weekly: weekly.map((w) => ({
-          path: w.path,
-          title: w.title,
-          status: w.status,
-          progress: w.progress,
-        })),
+        weekly: weekly.map((w) => {
+          const items = parseWeeklyItems(w.body);
+          const active = items.filter((item) => !item.skipped);
+          return {
+            path: w.path,
+            title: w.title,
+            status: w.status,
+            progress: {
+              done: active.filter((item) => item.done).length,
+              total: active.length,
+            },
+            items,
+          };
+        }),
         plan: (() => {
           const plan = this.docs.get('learning/plan.md');
           return plan
@@ -372,6 +578,16 @@ export class Store {
           roadmap: n.roadmap,
           step: n.step,
           updated: n.updated,
+          created: n.created,
+          author: n.author,
+          tags: n.tags,
+          daily: isDailyNotePath(n.path),
+          category: noteCategory(n),
+          areas: noteAreas(n),
+          projects: noteProjects(n),
+          excerpt: leadOf(n.body),
+          takeaway: takeawayOf(n.body),
+          questionCount: bodyBlocks(n.body).filter((s) => /^\d+[.、]\s*/.test(s.head)).length,
         })),
       },
       reports: reports.map((r) => ({

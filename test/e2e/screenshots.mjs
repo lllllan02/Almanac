@@ -19,6 +19,12 @@ const out = process.argv[2] || 'web/test/e2e/shots';
 const base = process.argv[3] || 'http://127.0.0.1:8777';
 const pages = [
   ['overview', '#/'],
+  ['work', '#/work'],
+  ['study-daily', '#/learning/daily'],
+  ['study-weekly', '#/learning/weekly'],
+  ['study-roadmap', '#/learning/roadmap'],
+  ['knowledge', '#/knowledge'],
+  ['review', '#/review'],
   ['days', '#/days'],
   ['day', '#/day/2026-12-03'],
   ['tasks', '#/tasks'],
@@ -35,7 +41,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 for (const [name, hash] of pages) {
   await page.goto(`${base}/${hash}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#app', { timeout: 20000 });
+  await page.waitForSelector('#topbar', { timeout: 20000 });
   await page.waitForTimeout(700);
   await page.screenshot({ path: path.join(out, `${name}.png`), fullPage: false });
   process.stdout.write(`${name}\n`);
