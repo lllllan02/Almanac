@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",
+    "lowlight": "^3.3.0",
     "minisearch": "^7.2.0",
     "preact": "^11.2.0",
     "rehype-raw": "^7.0.0",

@@ -81,7 +81,7 @@ test('渲染：console 命令后面的 output 折成「执行结果」', () => {
   );
   assert.match(
     html,
-    /<pre><code class="language-console">\$ docker build -t app \.\n<\/code><\/pre>/,
+    /<pre><code class="language-console hljs">\$ docker build -t app \.\n<\/code><\/pre>/,
   );
   assert.match(
     html,
@@ -96,6 +96,42 @@ test('渲染：输出里的 HTML 被转义，不会注入', () => {
   );
   assert.doesNotMatch(html, /<img src=x/);
   assert.match(html, /(?:&#x3C;|&lt;)img src=x onerror=alert\(1\)>/);
+});
+
+test('渲染：代码块按语言高亮，控制台块按 shell 着色', () => {
+  const yaml = renderMarkdown('```yaml\nname: almanac\n# 注释\n```', { config });
+  assert.match(yaml, /<code class="language-yaml hljs">/);
+  assert.match(yaml, /<span class="hljs-attr">name:<\/span>/);
+  assert.match(yaml, /<span class="hljs-string">almanac<\/span>/);
+  assert.match(yaml, /<span class="hljs-comment"># 注释<\/span>/);
+
+  const ts = renderMarkdown('```ts\nconst n: number = 1;\n```', { config });
+  assert.match(ts, /<span class="hljs-keyword">const<\/span>/);
+  assert.match(ts, /<span class="hljs-number">1<\/span>/);
+
+  const go = renderMarkdown('```go\npackage main\nfunc main() { fmt.Println("hi") }\n```', {
+    config,
+  });
+  assert.match(go, /<span class="hljs-keyword">package<\/span>/);
+  assert.match(go, /<span class="hljs-title">main<\/span>/);
+  assert.match(go, /<span class="hljs-string">"hi"<\/span>/);
+
+  const cmd = renderMarkdown('```console\n$ npm test\n# 注释\n```', { config });
+  assert.match(cmd, /<code class="language-console hljs">/);
+  assert.match(cmd, /<span class="hljs-built_in">test<\/span>/);
+  assert.match(cmd, /<span class="hljs-comment"># 注释<\/span>/);
+});
+
+test('渲染：未知语言、纯文本和命令输出不猜语言', () => {
+  const unknown = renderMarkdown('```mermaid\ngraph TD\nA --> B\n```', { config });
+  assert.match(unknown, /<code class="language-mermaid">graph TD\nA --> B\n<\/code>/);
+  assert.doesNotMatch(unknown, /hljs|mermaid-/);
+
+  for (const lang of ['text', 'output']) {
+    const html = renderMarkdown(`\`\`\`${lang}\n普通文本\n\`\`\``, { config });
+    assert.match(html, new RegExp(`<code class="language-${lang}">普通文本`));
+    assert.doesNotMatch(html, /hljs/);
+  }
 });
 
 test('渲染：output 前面不是命令块时保持为普通代码块', () => {

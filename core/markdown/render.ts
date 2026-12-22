@@ -12,6 +12,7 @@ import { unified } from 'unified';
 import { SKIP, visit } from 'unist-util-visit';
 import type { Config } from '../model.ts';
 import { rehypeAnnotations, remarkHighlights } from './annotations.ts';
+import { rehypeHighlight } from './highlight.ts';
 import { rehypeWeeklyPlan } from './weekly.ts';
 
 const TAG_RE = /(?:^|[\s(（])#([\p{L}\p{N}_-]+)/gu;
@@ -211,6 +212,7 @@ const schema: Schema = {
       ],
     ],
     ul: [['className', 'week-plan', 'week-notes', 'week-materials']],
+    code: [['className', /^language-./, 'hljs', 'math-inline', 'math-display']],
     details: [...(defaultSchema.attributes?.details ?? []), 'className', 'open'],
     a: [
       // 默认 schema 把 a 的 className 限死成脚注类，先去掉再放开
@@ -244,6 +246,7 @@ export function renderMarkdown(md: string, options: RenderOptions): string {
     .use(remarkLinks, options.config)
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeRaw)
+    .use(rehypeHighlight)
     .use(rehypeAnnotations)
     .use(rehypeTaskDone)
     .use(rehypeWeeklyPlan, { enabled: options.kind === 'weekly' })

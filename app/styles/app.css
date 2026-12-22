@@ -5404,6 +5404,78 @@ a.stat:hover {
   border-color: color-mix(in srgb, var(--danger) 35%, transparent);
   opacity: 1;
 }
+/* ---- 代码块语法高亮 ---- */
+.md pre code .hljs-comment,
+.md pre code .hljs-quote {
+  color: var(--muted);
+  font-style: italic;
+}
+.md pre code .hljs-keyword,
+.md pre code .hljs-doctag,
+.md pre code .hljs-template-tag,
+.md pre code .hljs-template-variable,
+.md pre code .hljs-variable.language_,
+.md pre code .hljs-meta .hljs-keyword {
+  color: var(--violet);
+}
+.md pre code .hljs-string,
+.md pre code .hljs-regexp,
+.md pre code .hljs-char.escape_,
+.md pre code .hljs-meta .hljs-string {
+  color: var(--ok);
+}
+.md pre code .hljs-number,
+.md pre code .hljs-literal,
+.md pre code .hljs-symbol,
+.md pre code .hljs-bullet,
+.md pre code .hljs-built_in {
+  color: var(--warn);
+}
+.md pre code .hljs-title,
+.md pre code .hljs-section,
+.md pre code .hljs-function .hljs-title {
+  color: var(--info);
+}
+.md pre code .hljs-title.class_,
+.md pre code .hljs-type,
+.md pre code .hljs-class .hljs-title {
+  color: var(--dom-meta);
+}
+.md pre code .hljs-attr,
+.md pre code .hljs-attribute,
+.md pre code .hljs-property,
+.md pre code .hljs-variable,
+.md pre code .hljs-tag,
+.md pre code .hljs-name,
+.md pre code .hljs-selector-tag,
+.md pre code .hljs-selector-id,
+.md pre code .hljs-selector-class,
+.md pre code .hljs-selector-pseudo,
+.md pre code .hljs-selector-attr {
+  color: var(--danger);
+}
+.md pre code .hljs-meta,
+.md pre code .hljs-operator,
+.md pre code .hljs-punctuation {
+  color: var(--muted);
+}
+.md pre code .hljs-addition {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+.md pre code .hljs-deletion {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.md pre code .hljs-strong {
+  font-weight: 600;
+}
+.md pre code .hljs-emphasis {
+  font-style: italic;
+}
+.md pre code .hljs-link {
+  text-decoration: underline;
+}
 
 /* ---- 宽屏目录：与正文同栏，见上方 #toc ---- */
 
