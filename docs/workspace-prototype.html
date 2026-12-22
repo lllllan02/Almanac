@@ -5,6 +5,22 @@
 :root{color-scheme:light dark;--ink:var(--foreground,light-dark(#262724,#eeeae0));--quiet:color-mix(in srgb,var(--ink) 66%,transparent);--line:var(--border,light-dark(#dfddd6,#454442));--paper:var(--card,light-dark(#faf9f5,#252628));--red:light-dark(#ae4028,#ff9e7c);--r:var(--radius,12px)}
 *{box-sizing:border-box}body{margin:auto;max-width:1040px;color:var(--ink);font:14px/1.65 system-ui,sans-serif}button,input,select{font:inherit;color:inherit}button{background:none;border:0;padding:0;text-align:left;cursor:pointer}button:hover,button[aria-current=true],.red{color:var(--red)}header,nav,.line,.filters{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header,.line{justify-content:space-between}header{border-bottom:1px solid var(--line);padding:10px 0}header strong{font: bold 21px Georgia,serif}header strong:before{content:'册';display:inline-grid;place-items:center;background:#b84b31;color:white;width:29px;height:29px;border-radius:7px;margin-right:9px;font:17px serif}nav button{padding:5px 0;border-bottom:2px solid transparent}nav [aria-current=true]{border-color:currentColor;font-weight:bold}
 h1,h2,h3,p{margin:0}h1{font: bold 26px/1.4 Georgia,serif;margin:20px 0 14px}h2{font-size:17px;margin-bottom:9px}h3{font-size:15px}small,.meta{font:12px/1.6 system-ui;color:var(--quiet)}.cols{display:grid;grid-template-columns:1.1fr 1fr;gap:15px}.box,article{background:var(--paper);border-radius:var(--r);padding:16px;border:1px solid var(--line);min-width:0}.stack{display:grid;align-content:start;gap:14px;min-width:0}.row{display:block;width:100%;padding:10px 0;border-top:1px solid var(--line)}.row small{display:block;margin-top:3px}.hero{background:#243e39;color:#fffaf0;position:relative;overflow:hidden;border:0}.hero:after{content:'';position:absolute;right:-55px;top:-74px;width:150px;height:150px;border:1px solid #ffffff26;border-radius:50%;box-shadow:0 0 0 12px #ffffff0c,0 0 0 24px #ffffff0c,0 0 0 36px #ffffff0c;pointer-events:none}.hero small{color:#c5ddd5;letter-spacing:1px}.hero h2{text-wrap:balance;font: bold 21px/1.5 Georgia,serif;margin:12px 0}.hero button{color:#ffd5ac}.hero p{color:#e2ece6;margin-bottom:18px}.kicker{color:var(--red);font-size:12px;letter-spacing:.08em}.filters{gap:8px;margin:0 0 14px}.filters>*{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:0}.filters input{flex:1 1 150px;width:100%}.reader{display:grid;grid-template-columns:minmax(175px,35%) 1fr;gap:16px}.reader button[aria-current=true]{font-weight:bold}.reader article p,details p{margin:12px 0;line-height:1.85}article h2{margin:10px 0;font-size:21px}aside{border-left:3px solid var(--red);padding-left:12px;margin:16px 0}summary{cursor:pointer;font-weight:600}details{border-top:1px solid var(--line);padding:12px 0}footer{margin:16px 0;color:var(--quiet);font-size:12px} @media(max-width:590px){.cols,.reader{grid-template-columns:1fr}header{gap:5px}nav{width:100%;justify-content:space-between}h1{font-size:22px}.reader section{max-height:155px;overflow:auto}.filters select{flex:1}article h2{font-size:18px}}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line);padding:14px 0;margin-bottom:14px}
+.stats button{padding-left:16px;border-left:1px solid var(--line)}
+.stats button:first-child{border:0;padding:0}
+.stats b{display:block;font:600 29px/1.3 system-ui;font-variant-numeric:tabular-nums}
+.stats small{display:block}
+.chart{margin-bottom:14px}
+.chart h2{margin:0}
+.chart button{padding:3px 9px;border-radius:6px;font-size:12px}
+.chart [aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.bars{display:flex;align-items:end;gap:1%;margin-top:10px;background:repeating-linear-gradient(to top,transparent 0 31px,var(--line) 31px 32px);background-clip:content-box;padding-bottom:20px}
+.day{flex:1;text-align:center;font:12px/18px system-ui;position:relative;font-variant-numeric:tabular-nums}
+.day i{width:60%;display:block;margin:auto;background:light-dark(#528579,#85b7aa);border-radius:4px 4px 0 0}
+.day:last-child i{background:var(--red)}
+.day small{position:absolute;top:100%;left:0;width:100%}
+@media(max-width:540px){.stats{grid-template-columns:1fr 1fr;row-gap:12px}.stats button:nth-child(3){padding:0;border:0}.day{font-size:10px}.day small{font-size:10px}}
 </style>
 <header><strong>Almanac</strong><nav aria-label="页面"></nav></header>
 <main></main><footer>交互原型　·　2026 年 12 月 22 日内容节选　·　只读</footer>
@@ -31,13 +47,44 @@ function show(page=0,id=0){
 nav.innerHTML=pages.map((p,i)=>`<button aria-current="${i===page}" onclick="show(${i})">${p}</button>`).join('')
 let title=['12 月 22 日　星期二','项目动态','学习','知识库','回顾'][page]
 let body=''
-if(page===0)body=`<div class="cols"><div class="stack"><div class="box hero"><small>昨日开发学习　/　12.21</small><h2>Kafka 断连，先查什么？</h2><p>从一次误判开始，读懂 Kafka 连接、进程权限与任务作用域。</p>${action('阅读 4 个问题','show(2)')}</div>${box('今日工作',row('采集脚本与审计格式不一致','配置审计平台　·　跟进中','show(1)')+row('滚动后顶栏与列表文字重叠','LSV　·　已修复','show(1,1)'))}</div><div class="stack">${box('本周学习',weeks.map((w,i)=>row(w,times[i],'show(2,1)')).join(''))}${box('最近的笔记',row('导航为什么会透字？','开发实践　·　前端','show(3,1)')+action('浏览知识库','show(3)'))}</div></div>`
-if(page===1)body=`<div class="filters">${['配置审计平台','LSV'].map((p,i)=>`<button aria-current="${i===id}" onclick="show(1,${i})">${p}</button>`).join('')}</div><div class="cols">${box('工作与问题',id?fold('滚动后文字重叠','顶栏增加滚动状态和背景，回到顶部时恢复透明。',true)+fold('刷新后保留视图','给页面和详情面板分配独立地址。'):fold('采集成功，审计失败','脚本输出条目清单，审计需要按来源分组。需要核对转换后的字段和取值。',true)+fold('采集平台任务','跟进脚本版本、任务规划和结果转换。'))}${box('相关知识',notes.map((n,i)=>n[3]===['配置审计平台','LSV'][id]?row(n[0],n[6],'show(3,'+i+')'):'').join(''))}</div>`
+if(page===0)body=`
+<div class="stats">
+<button onclick="show(4)">今日流水<b>88</b><small>昨日 82 条</small></button>
+<button onclick="show(1)">进行中任务<b>1</b><small>12 月 31 日到期</small></button>
+<button onclick="show(1)"><span>待跟进问题</span><b class="red">2</b><small>共 21 个问题</small></button>
+<button onclick="show(2,1)">本周学习<b>0 / 4</b><small>计划 5.5 小时</small></button>
+</div>
+<div class="box chart">
+<div class="line"><h2>记录趋势</h2><div><button onclick="trend(7)">近 7 天</button><button onclick="trend(14)">近 14 天</button></div></div>
+<div id="summary" class="meta"></div><div class="bars"></div>
+</div>
+<div class="cols">
+<div class="stack">
+${box('工作跟进',row('配置审计平台 · 采集部分','任务　·　12 月 31 日到期','show(1)')+row('采集脚本与审计格式不一致','问题　·　跟进中','show(1)')+row('端口在监听，脚本找不到进程','问题　·　待现场复验','show(1,2)'))}
+${box('最近动态',row('LSV · 修复导航栏透字','已修复　·　阅读关联笔记','show(3,1)')+action('按日回顾','show(4)'))}
+</div>
+<div class="stack">
+<div class="box hero"><small>昨日开发学习　/　12.21</small><h2>Kafka 断连，先查什么？</h2><p>从一次误判开始，读懂连接、进程权限与任务作用域。</p>${action('阅读 4 个问题','show(2)')}</div>
+${box('本周学习',row('Kafka 基础概念 · Docker 镜像','Runner 任务设计 · 上周代码精读','show(2,1)')+action('浏览知识库','show(3)'))}
+</div></div>`
+const processIssue=id===2
+if(processIssue && page===1)id=0
+if(page===1)body=`<div class="filters">${['配置审计平台','LSV'].map((p,i)=>`<button aria-current="${i===id}" onclick="show(1,${i})">${p}</button>`).join('')}</div><div class="cols">${box('工作与问题',id?fold('滚动后文字重叠','顶栏增加滚动状态和背景，回到顶部时恢复透明。',true)+fold('刷新后保留视图','给页面和详情面板分配独立地址。'):fold('采集成功，审计失败','脚本输出条目清单，审计需要按来源分组。需要核对转换后的字段和取值。',true)+fold('端口在监听，脚本找不到进程','新增配置回退匹配，样例测试已通过，等待现场复验。',processIssue)+fold('采集平台任务','跟进脚本版本、任务规划和结果转换。'))}${box('相关知识',notes.map((n,i)=>n[3]===['配置审计平台','LSV'][id]?row(n[0],n[6],'show(3,'+i+')'):'').join(''))}</div>`
 if(page===2)body=`<div class="filters">${['每日学习','周计划','学习路线'].map((v,i)=>`<button aria-current="${id===i}" onclick="show(2,${i})">${v}</button>`).join('')}</div>`+box(['12 月 21 日 · 开发实践','第 52 周 · 约 5.5 小时','路线节选'][id],id===0?topics.map(([a,b],i)=>fold(a,b+(i===0?action('读 Kafka 专题','show(3)'):''),i===0)).join(''):id===1?weeks.map((w,i)=>fold(w+' · '+times[i],['节点角色与集群入口','镜像分层、缓存与构建顺序','查询、任务分组与下发','重传、路径判断和 JSON 解析'][i])).join(''):fold('Docker','镜像分层 → 构建缓存 → 运行容器',true)+fold('Kubernetes','从容器运行过渡到集群中的工作负载。'))
 if(page===3)body=`<div class="filters"><input aria-label="搜索笔记" placeholder="搜索标题、正文或关键词" oninput="filterNotes()">${['类型','领域','项目'].map((label,i)=>`<select aria-label="${label}" onchange="filterNotes()"><option value="">全部${label}</option>${[...new Set(notes.map(n=>n[i+1]))].map(v=>'<option>'+v+'</option>').join('')}</select>`).join('')}</div><div class="reader"></div>`
 if(page===4)body=box('按时间回看',fold('12 月 22 日　当天流水','采集与审计的输出格式、LSV 控制台交互。'+action('查看项目','show(1)'),true)+fold('12 月 21 日　开发学习','从误判到验证，共 4 个问题。'+action('打开每日学习','show(2)'))+fold('第 51 周　学习回顾','TLS 握手、协议与长连接。'+action('查看相关知识','show(3,3)')))
 main.innerHTML='<h1>'+title+'</h1>'+body
+if(page===0)trend(7)
 if(page===3)filterNotes(id)
+}
+function trend(n){
+const values=[93,72,23,null,null,32,43,27,31,52,null,null,82,88].slice(-n)
+main.querySelectorAll('.chart button').forEach((button,i)=>button.setAttribute('aria-pressed',n===[7,14][i]))
+main.querySelector('#summary').textContent='12 月 '+(23-n)+' 日至 22 日 · '+values.reduce((sum,v)=>sum+v,0)+' 条流水 · '+values.filter(v=>v!==null).length+' 天有记录'
+main.querySelector('.bars').innerHTML=values.map((v,i)=>{
+const d=23-n+i
+return `<div class="day" title="12 月 ${d} 日 · ${v===null?'无日志':v+' 条'}">${v??'–'}<i style="height:${v||0}px"></i><small>${d}</small></div>`
+}).join('')
 }
 function filterNotes(id){
 const q=main.querySelector('input').value.toLowerCase().trim(),filters=[...main.querySelectorAll('select')]
