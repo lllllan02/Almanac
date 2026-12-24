@@ -2,8 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Summary } from '../api.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { dayHref, docHref, knowledgeHref, learningHref, taskHref, workHref } from '../router.ts';
-import { days, index } from '../store.ts';
-import { domainLabel, inlineHtml, isoWeekKey, pct, tagLabel, todayKey } from '../utils.tsx';
+import { index } from '../store.ts';
+import { isoWeekKey, pct, todayKey } from '../utils.tsx';
 
 type NoteSummary = Summary['learning']['notes'][number];
 
@@ -86,7 +86,7 @@ export function weeklyStats(weekly: ReturnType<typeof currentWeekly>) {
   };
 }
 
-/** 报头右侧：近 7 / 14 天记录条数，2px 细柱，只标最高几天和今天 */
+/** 报头右侧：近 7 / 14 天记录条数，圆角短柱，只标最高几天和今天 */
 function WeekChart({ today }: { today: string }) {
   const [span, setSpan] = useState(7);
   const counts = new Map((index.value?.days ?? []).map((d) => [d.date, d.count]));
@@ -121,7 +121,7 @@ function WeekChart({ today }: { today: string }) {
       <div class="home-week" style={cols} role="img" aria-label={`近 ${span} 天记录条数`}>
         {values.map((v) => {
           const count = v.count ?? 0;
-          const h = count ? Math.max(2, Math.round((count / max) * 58)) : 0;
+          const h = count ? Math.max(3, Math.round((count / max) * 58)) : 0;
           const cls = `w${count === max && max > 0 ? ' peak' : ''}${v.date === today ? ' today' : ''}`;
           return (
             <div
@@ -157,8 +157,9 @@ export function OverviewPage() {
   const dayCounts = new Map((idx?.days ?? []).map((d) => [d.date, d.count]));
   const todayCount = dayCounts.get(today) ?? 0;
   const yesterdayCount = dayCounts.get(yesterday) ?? 0;
-  const todayDay = days.value.find((d) => d.date === today);
-  const todayEntries = todayDay?.entries.slice(0, 4) ?? [];
+  const month = today.slice(0, 7);
+  const monthDays = (idx?.days ?? []).filter((d) => d.date.startsWith(month));
+  const monthCount = monthDays.reduce((n, d) => n + d.count, 0);
   const tasks = idx?.tasks ?? [];
   const activeTasks = tasks.filter((t) => t.status === '进行中');
   const activeIssues = (idx?.issues ?? []).filter((i) => i.status === '进行中');
@@ -167,6 +168,7 @@ export function OverviewPage() {
     .sort((a, b) => a.due.localeCompare(b.due))[0];
   const weekly = currentWeekly();
   const stats = weeklyStats(weekly);
+  const studyPct = pct(stats.done, stats.total);
   const dailyNotes = notes.filter((n) => n.daily).sort((a, b) => b.path.localeCompare(a.path));
   const heroNote = dailyNotes.find((n) => noteDate(n.path) === yesterday) ?? dailyNotes[0];
   const heroDate = heroNote ? noteDate(heroNote.path) : yesterday;
@@ -174,7 +176,8 @@ export function OverviewPage() {
   const recentNotes = notes
     .filter((n) => !n.daily)
     .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
-    .slice(0, 2);
+    .slice(0, 3);
+  const noteCount = notes.filter((n) => !n.daily).length;
   const weekNo = Number(isoWeekKey(today).split('-W')[1]);
   const [, m, d] = today.split('-');
 
@@ -209,7 +212,7 @@ export function OverviewPage() {
             <span class="h">昨日 {yesterdayCount} 条</span>
           </span>
         </a>
-        <a class="home-fig" href={nearestTask?.project ? workHref(nearestTask.project) : '#/work'}>
+        <a class="home-fig" href="#/tasks">
           <span class="l">进行中任务</span>
           <span class="v">
             <b>{activeTasks.length}</b>
@@ -237,162 +240,139 @@ export function OverviewPage() {
         </a>
       </section>
 
-      <div class="home-spread">
-        <div class="home-spine">
+      <div class="home-dash">
+        {/* 进行中任务 */}
+        <section class="home-card">
+          <div class="home-card-head">
+            <h2>进行中任务</h2>
+            <a href="#/tasks">全部任务 →</a>
+          </div>
           {activeTasks.length ? (
-            <section class="home-chap">
-              <div class="home-chap-lab">
-                <span class="lab">进行中</span>
-              </div>
-              {activeTasks.slice(0, 3).map((task) => {
-                const total = task.progress.total;
-                const done = task.progress.done;
-                const p = pct(done, total);
-                return (
-                  <div class="home-focus-card" key={task.path}>
-                    <span class="home-focus-dot" aria-hidden="true" />
-                    <div class="home-focus-body">
+            activeTasks.slice(0, 3).map((task) => {
+              const total = task.progress.total;
+              const done = task.progress.done;
+              const p = pct(done, total);
+              return (
+                <div class="home-task" key={task.path}>
+                  <span class="home-dot-badge accent" aria-hidden="true" />
+                  <div class="home-task-body">
+                    <div class="home-task-top">
                       <a class="home-c-title" href={taskHref(task.path)}>
                         {task.project && !task.title.startsWith(task.project)
                           ? `${task.project} · ${task.title}`
                           : task.title}
                       </a>
-                      <p class="home-c-meta">
-                        <span class="home-t-id">{task.id}</span>
-                        {task.due ? (
-                          <>
-                            <i>·</i>
-                            {task.due.slice(5)} · {dueHint(task.due, today)}
-                          </>
-                        ) : null}
-                        {task.next[0] ? (
-                          <>
-                            <i>·</i>下一项 {task.next[0].text}
-                          </>
-                        ) : total ? (
-                          <>
-                            <i>·</i>
-                            {done}/{total} 项
-                          </>
-                        ) : null}
-                      </p>
-                      {total ? (
-                        <div class="home-prog">
-                          <span class="track">
-                            <i style={{ width: `${p}%` }} />
-                          </span>
-                          <span class="pct">{p}%</span>
-                        </div>
+                      {task.due ? (
+                        <span class="home-t-due">
+                          {task.due.slice(5)} · {dueHint(task.due, today)}
+                        </span>
                       ) : null}
                     </div>
-                  </div>
-                );
-              })}
-            </section>
-          ) : null}
-
-          <section class="home-chap">
-            <div class="home-chap-lab">
-              <span class="lab">今日流水</span>
-              {todayDay ? (
-                <a class="home-more" href={dayHref(today)}>
-                  查看今天 →
-                </a>
-              ) : null}
-            </div>
-            {todayEntries.length ? (
-              todayEntries.map((entry) => (
-                <div class="home-item done" key={entry.line}>
-                  <div class="g">{entry.time || '—'}</div>
-                  <div class="c">
-                    <a
-                      class="log-title"
-                      href={dayHref(today)}
-                      dangerouslySetInnerHTML={{ __html: inlineHtml(entry.title) }}
-                    />
                     <p class="home-c-meta">
-                      {domainLabel(entry.domain)}
-                      {entry.types.length ? (
+                      <span class="home-t-id">{task.id}</span>
+                      {task.next[0] ? (
+                        <>
+                          <i>·</i>下一项 {task.next[0].text}
+                        </>
+                      ) : total ? (
                         <>
                           <i>·</i>
-                          {entry.types.map(tagLabel).join(' · ')}
+                          {done}/{total} 项
                         </>
                       ) : null}
                     </p>
+                    {total ? (
+                      <div class="home-prog">
+                        <span class="track">
+                          <i style={{ width: `${p}%` }} />
+                        </span>
+                        <span class="pct">{p}%</span>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
-              ))
-            ) : (
-              <div class="home-item empty">
-                <div class="g" />
-                <div class="c">
-                  <p class="home-empty">今天还没有记录</p>
-                </div>
-              </div>
-            )}
-          </section>
+              );
+            })
+          ) : (
+            <p class="home-empty">没有进行中的任务</p>
+          )}
+        </section>
 
+        {/* 本周学习 */}
+        <section class="home-card">
+          <div class="home-card-head">
+            <h2>本周学习</h2>
+            <span class="home-num">
+              {stats.done} / {stats.total}
+            </span>
+          </div>
+          {stats.total ? (
+            <div class="home-study-prog">
+              <div class="home-prog">
+                <span class="track">
+                  <i style={{ width: `${studyPct}%` }} />
+                </span>
+                <span class="pct">{studyPct}%</span>
+              </div>
+              <p class="home-study-sub">
+                第 {weekNo} 周 · {hoursLabel(stats.hours) || '未填时长'}
+              </p>
+            </div>
+          ) : null}
+          {stats.items.length ? (
+            stats.items.slice(0, 4).map((item) => (
+              <a
+                class={`home-plan${item.done ? ' done' : ''}`}
+                href={learningHref('weekly')}
+                key={item.text}
+              >
+                <span class="ring" />
+                <span class="p-title">{item.text}</span>
+                <span class="p-time">{item.duration || '—'}</span>
+              </a>
+            ))
+          ) : (
+            <p class="home-empty">本周还没有学习计划</p>
+          )}
+          <a class="home-more" href={learningHref('weekly')}>
+            打开周计划 →
+          </a>
+        </section>
+
+        {/* 待跟进问题 */}
+        <section class="home-card">
+          <div class="home-card-head">
+            <h2>待跟进问题</h2>
+            <a href={workHref()}>项目动态 →</a>
+          </div>
           {activeIssues.length ? (
-            <section class="home-chap">
-              <div class="home-chap-lab">
-                <span class="lab">待跟进</span>
-              </div>
-              {activeIssues.slice(0, 4).map((issue) => (
-                <div class="home-item issue" key={issue.path}>
-                  <div class="g" />
-                  <div class="c">
-                    <a class="home-c-title" href={docHref(issue.path)}>
-                      {issue.title}
-                    </a>
-                    <p class="home-c-meta">
-                      问题<i>·</i>
-                      {issue.status}
-                      {issue.project ? (
-                        <>
-                          <i>·</i>
-                          {issue.project}
-                        </>
-                      ) : null}
-                      <i>·</i>
-                      {issue.date.slice(5)}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </section>
-          ) : null}
-        </div>
+            activeIssues.slice(0, 4).map((issue) => (
+              <a class="home-issue" href={docHref(issue.path)} key={issue.path}>
+                <span class="home-dot-badge" aria-hidden="true" />
+                <span class="home-issue-body">
+                  <span class="home-c-title">{issue.title}</span>
+                  <span class="home-c-meta">
+                    {issue.status}
+                    {issue.project ? (
+                      <>
+                        <i>·</i>
+                        {issue.project}
+                      </>
+                    ) : null}
+                  </span>
+                </span>
+                <span class="home-issue-date">{issue.date.slice(5)}</span>
+              </a>
+            ))
+          ) : (
+            <p class="home-empty">没有待跟进的问题</p>
+          )}
+        </section>
 
-        <aside class="home-rail">
-          <section>
-            <div class="home-rail-head">
-              <h2>本周学习</h2>
-              <span class="num">
-                {stats.done} / {stats.total}
-              </span>
-            </div>
-            {stats.items.length ? (
-              stats.items.slice(0, 4).map((item) => (
-                <a
-                  class={`home-plan${item.done ? ' done' : ''}`}
-                  href={learningHref('weekly')}
-                  key={item.text}
-                >
-                  <span class="ring" />
-                  <span class="p-title">{item.text}</span>
-                  <span class="p-time">{item.duration || '—'}</span>
-                </a>
-              ))
-            ) : (
-              <p class="home-empty">本周还没有学习计划</p>
-            )}
-            <a class="home-more" href={learningHref('weekly')}>
-              打开周计划 →
-            </a>
-          </section>
-
+        {/* 昨日开发学习 */}
+        <section class="home-card home-note">
           {heroNote ? (
-            <section class="home-note">
+            <>
               <span class="k">
                 昨日开发学习 · {Number(heroDate.slice(5, 7))}.{heroDate.slice(8, 10)}
               </span>
@@ -402,39 +382,69 @@ export function OverviewPage() {
                 {heroNote.questionCount ? `阅读 ${heroNote.questionCount} 个问题` : '打开每日学习'}{' '}
                 →
               </a>
-            </section>
+            </>
           ) : (
-            <section class="home-note">
+            <>
               <span class="k">开发学习</span>
               <h3>昨天还没有学习笔记</h3>
               <p>从当天遇到的问题开始，记下关键判断和下次怎么验证。</p>
               <a class="home-more" href={learningHref('daily')}>
                 打开每日学习 →
               </a>
-            </section>
+            </>
           )}
+        </section>
 
-          {recentNotes.length ? (
-            <section>
-              <h2 class="home-sec-title">最近笔记</h2>
-              {recentNotes.map((note) => (
-                <a class="home-k-note" href={knowledgeHref(note.path)} key={note.path}>
-                  <span class="t">{note.title}</span>
-                  <small>
-                    {note.category} · {note.projects[0] ?? '未关联'} ·{' '}
-                    {note.updated?.slice(5, 10) ?? ''}
-                  </small>
-                </a>
-              ))}
-            </section>
-          ) : null}
-
-          <div class="home-quick">
-            <a href="#/days">日志日历</a>
-            <a href="#/tasks">工作任务</a>
-            <a href="#/knowledge">知识库</a>
+        {/* 最近笔记 */}
+        <section class="home-card">
+          <div class="home-card-head">
+            <h2>最近笔记</h2>
+            <a href="#/knowledge">全部笔记 →</a>
           </div>
-        </aside>
+          {recentNotes.length ? (
+            recentNotes.map((note) => (
+              <a class="home-k-note" href={knowledgeHref(note.path)} key={note.path}>
+                <span class="t">{note.title}</span>
+                <small>
+                  {note.category} · {note.projects[0] ?? '未关联'} ·{' '}
+                  {note.updated?.slice(5, 10) ?? ''}
+                </small>
+              </a>
+            ))
+          ) : (
+            <p class="home-empty">还没有知识笔记</p>
+          )}
+        </section>
+
+        {/* 快捷入口 */}
+        <section class="home-card">
+          <div class="home-card-head">
+            <h2>快捷入口</h2>
+            <span class="home-num">总览</span>
+          </div>
+          <div class="home-quick">
+            <a class="home-quick-link" href="#/review">
+              <b>日志日历</b>
+              <small>
+                本月 {monthCount} 条 · {monthDays.length} 天
+              </small>
+            </a>
+            <a class="home-quick-link" href="#/tasks">
+              <b>工作任务</b>
+              <small>
+                {activeTasks.length} 进行中 · 共 {tasks.length} 个
+              </small>
+            </a>
+            <a class="home-quick-link" href="#/knowledge">
+              <b>知识库</b>
+              <small>{noteCount} 篇笔记</small>
+            </a>
+            <a class="home-quick-link" href={workHref()}>
+              <b>项目动态</b>
+              <small>{activeIssues.length} 个问题待跟进</small>
+            </a>
+          </div>
+        </section>
       </div>
     </div>
   );

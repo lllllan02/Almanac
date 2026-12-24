@@ -40,19 +40,29 @@ test('概览：案头导航、四项总览和趋势', async ({ page }) => {
   await expect(page.locator('.home-week .w')).toHaveCount(7);
   await expect(page.locator('.home-week-meta')).toContainText('天有记录');
 
-  // 一条线：进行中任务、今日流水、页边栏的本周学习 / 昨日学习 / 最近笔记
-  await expect(page.locator('.home-focus-card .home-c-title').first()).toBeVisible();
-  await expect(page.locator('.home-chap', { hasText: '今日流水' })).toBeVisible();
+  // 控制台：进行中任务、本周学习、待跟进、昨日学习、最近笔记、快捷入口；不展示流水条目
+  await expect(page.locator('.home-card')).toHaveCount(6);
+  await expect(page.locator('.home-card h2')).toHaveText([
+    '进行中任务',
+    '本周学习',
+    '待跟进问题',
+    '最近笔记',
+    '快捷入口',
+  ]);
+  await expect(page.locator('.home-task .home-c-title').first()).toBeVisible();
+  await expect(page.locator('.home-card', { hasText: '待跟进问题' })).toBeVisible();
   await expect(page.locator('.home-note')).toBeVisible();
   await expect(page.locator('.home-plan').first()).toBeVisible();
   await expect(page.locator('.home-k-note').first()).toBeVisible();
+  await expect(page.locator('.home-quick-link')).toHaveCount(4);
+  await expect(page.locator('.home-chap, .home-item, .log-title')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
 test('概览：工作跟进能进任务详情，学习能进周计划', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
-  const taskRow = page.locator('.home-focus-card').locator('a.home-c-title', {
+  const taskRow = page.locator('.home-task').locator('a.home-c-title', {
     hasText: '配置审计平台：采集',
   });
   await taskRow.click();
