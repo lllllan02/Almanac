@@ -1,7 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { installCopyHandler, Layout } from './layout.tsx';
-import { DaysPage } from './pages/days.tsx';
-import { DayPage, DocPage, RoadmapPage, TaskPage } from './pages/detail.tsx';
+import { DocPage, DayPage, RoadmapPage, TaskPage } from './pages/detail.tsx';
 import { KnowledgePage } from './pages/knowledge.tsx';
 import { IssuesPage, ProblemsPage, TaskListPage } from './pages/lists.tsx';
 import { OverviewPage } from './pages/overview.tsx';
@@ -21,7 +20,7 @@ function view() {
     case 'review':
       return <ReviewPage />;
     case 'days':
-      return <DaysPage />;
+      return <ReviewPage />;
     case 'day':
       return <DayPage date={r.date} />;
     case 'tasks':

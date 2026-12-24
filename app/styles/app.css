@@ -2071,123 +2071,6 @@ a.cal-cell:hover {
   text-decoration: line-through;
 }
 
-/* ---------- 回顾 ---------- */
-.ws-review {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 258px;
-  gap: 34px;
-  align-items: start;
-}
-.ws-review-main {
-  min-width: 0;
-}
-.ws-recent {
-  border-top: 2px solid var(--ink);
-  padding-top: 12px;
-  margin-bottom: 24px;
-}
-.ws-recent h2 {
-  margin: 0 0 8px;
-  font-size: 15.5px;
-  font-weight: 650;
-}
-.ws-recent-row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 9px 2px;
-  border-bottom: 1px solid var(--line-soft);
-  color: inherit;
-}
-.ws-recent-row:hover .ws-recent-title {
-  color: var(--primary-strong);
-}
-.ws-recent-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--primary);
-  flex: none;
-  position: relative;
-  top: -1px;
-}
-.ws-recent-row:first-of-type .ws-recent-dot {
-  background: var(--accent);
-}
-.ws-recent-title {
-  font-size: 13.5px;
-  font-weight: 550;
-  color: var(--ink);
-}
-.ws-recent-row small {
-  font-size: 11.5px;
-  color: var(--muted);
-}
-.ws-recent-row small:first-of-type {
-  margin-left: auto;
-}
-.ws-review .ws-box {
-  margin-bottom: 0;
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-.ws-review-side {
-  min-width: 0;
-}
-.rail {
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-  margin-bottom: 20px;
-}
-.rail:first-child {
-  border-top: 2px solid var(--ink);
-}
-.rail h3 {
-  margin: 0 0 9px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-.rail-big {
-  font: 600 22px / 1.3 var(--font-sans);
-  font-variant-numeric: tabular-nums;
-}
-.rail-big small {
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--muted);
-  margin-left: 4px;
-}
-.rail p {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-.rail .ws-progress {
-  margin: 10px 0 4px;
-}
-.rail .ws-row {
-  padding: 7px 0;
-  font-size: 12.5px;
-}
-.ws-review-foot {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-  font-size: 12.5px;
-}
-.ws-review-foot a {
-  color: var(--primary-strong);
-}
-.ws-review-foot a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 /* ---------- 任务列表 ---------- */
 .task-group {
   margin-bottom: 22px;
@@ -3692,13 +3575,11 @@ a.doc-row:hover .doc-main {
 @media (max-width: 980px) {
   .ws-cols,
   .cal-layout,
-  .ws-review,
   .day-layout {
     grid-template-columns: minmax(0, 1fr);
   }
   .ws-cols,
-  .cal-layout,
-  .ws-review {
+  .cal-layout {
     gap: 28px;
   }
   .day-layout {
@@ -3711,9 +3592,6 @@ a.doc-row:hover .doc-main {
   }
   .day-side > .side-card:nth-child(2) {
     border-top: 2px solid var(--ink);
-  }
-  .ws-review-foot {
-    grid-column: auto;
   }
 }
 @media (max-width: 800px) {
@@ -3846,10 +3724,6 @@ a.doc-row:hover .doc-main {
   }
   .ws-day small {
     font-size: 10px;
-  }
-  .ws-review-side {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
   }
   .help-box dl {
     grid-template-columns: 1fr;

@@ -86,7 +86,7 @@ test('某一天：子要点可展开，归属筛选生效', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
-test('日志：日历上直接看月报和周报', async ({ page }) => {
+test('回顾：日历上直接看月报和周报', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/days');
   await expect(page.locator('.cal-month')).toBeVisible();
@@ -102,7 +102,7 @@ test('日志：日历上直接看月报和周报', async ({ page }) => {
   await expect(page.locator('#pagehead h1')).toHaveText('2026 年第 49 周总结');
   await page.goto('/#/reports');
   await expect(page.locator('.cal-month')).toBeVisible();
-  await expect(page.locator('#pagehead h1')).toHaveText('日志');
+  await expect(page.locator('#pagehead h1')).toHaveText('回顾');
   expect(errors).toEqual([]);
 });
 
@@ -198,14 +198,18 @@ test('工作页按项目筛选，知识库按类型和关键词筛选', async ({
   expect(errors).toEqual([]);
 });
 
-test('回顾页按时间列出流水、每日学习和周报', async ({ page }) => {
+test('回顾页用月历回看：日历、周报和右侧当天预览', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/review');
   await expect(page.locator('#pagehead h1')).toHaveText('回顾');
-  await expect(page.locator('.ws-box h2')).toHaveText('按时间回看');
-  const folds = page.locator('.ws-fold');
-  await expect(folds.filter({ hasText: '当天流水' })).toHaveCount(1);
-  await expect(folds.filter({ hasText: '周报' }).first()).toBeVisible();
+  await expect(page.locator('.cal-month')).toBeVisible();
+  await expect(page.locator('.day-preview .peek-head h2')).toBeVisible();
+  await expect(page.locator('.cal-wsum.has').first()).toBeVisible();
+  // 点日历里的某天，右侧预览跟着换
+  const cell = page.locator('.cal-cell.has').first();
+  const day = await cell.locator('.cal-d').textContent();
+  await cell.hover();
+  await expect(page.locator('.day-preview .peek-head h2')).toContainText(`${Number(day)} 日`);
   expect(errors).toEqual([]);
 });
 
