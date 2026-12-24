@@ -21,41 +21,40 @@ test('概览：案头导航、四项总览和趋势', async ({ page }) => {
     '知识库',
     '回顾',
   ]);
-  await expect(page.locator('.ws-stats a')).toHaveCount(4);
-  await expect(page.locator('.ws-stats a').nth(0)).toContainText('今日流水');
-  await expect(page.locator('.ws-stats a').nth(1)).toContainText('进行中任务');
-  await expect(page.locator('.ws-stats a').nth(2)).toContainText('待跟进问题');
-  await expect(page.locator('.ws-stats a').nth(3)).toContainText('本周学习');
-  await expect(page.locator('#pagehead h1')).toHaveText(/\d+ 月 \d+ 日\s+星期[日一二三四五六]/);
+  await expect(page.locator('.home-fig')).toHaveCount(4);
+  await expect(page.locator('.home-fig').nth(0)).toContainText('今日流水');
+  await expect(page.locator('.home-fig').nth(1)).toContainText('进行中任务');
+  await expect(page.locator('.home-fig').nth(2)).toContainText('待跟进问题');
+  await expect(page.locator('.home-fig').nth(3)).toContainText('本周学习');
+  await expect(page.locator('#pagehead h1')).toHaveCount(0);
+  await expect(page.locator('.home-date')).toHaveAttribute(
+    'aria-label',
+    /\d+ 月 \d+ 日 星期[日一二三四五六]/,
+  );
 
-  // 趋势默认近 7 天，可切到 14 天；没有日志的日期标短横线
-  await expect(page.locator('.ws-day')).toHaveCount(7);
-  await page.locator('.ws-chart-tabs button', { hasText: '近 14 天' }).click();
-  await expect(page.locator('.ws-day')).toHaveCount(14);
-  await page.locator('.ws-chart-tabs button', { hasText: '近 7 天' }).click();
-  await expect(page.locator('.ws-day')).toHaveCount(7);
-  await expect(page.locator('.ws-meta').first()).toContainText('天有记录');
+  // 趋势默认近 7 天，可切到 14 天
+  await expect(page.locator('.home-week .w')).toHaveCount(7);
+  await page.locator('.home-week-tabs button', { hasText: '14 天' }).click();
+  await expect(page.locator('.home-week .w')).toHaveCount(14);
+  await page.locator('.home-week-tabs button', { hasText: '7 天' }).click();
+  await expect(page.locator('.home-week .w')).toHaveCount(7);
+  await expect(page.locator('.home-week-meta')).toContainText('天有记录');
 
-  // 下方连接工作跟进、最近动态、昨日开发和本周学习
-  await expect(
-    page.locator('.ws-box', { hasText: '工作跟进' }).locator('.ws-row').first(),
-  ).toBeVisible();
-  await expect(
-    page.locator('.ws-box', { hasText: '最近动态' }).locator('.ws-row').first(),
-  ).toBeVisible();
-  await expect(page.locator('.ws-hero')).toBeVisible();
-  await expect(
-    page.locator('.ws-box', { hasText: '本周学习' }).locator('.ws-row').first(),
-  ).toBeVisible();
+  // 一条线：进行中任务、今日流水、页边栏的本周学习 / 昨日学习 / 最近笔记
+  await expect(page.locator('.home-item.now .home-c-title').first()).toBeVisible();
+  await expect(page.locator('.home-chap', { hasText: '今日流水' })).toBeVisible();
+  await expect(page.locator('.home-note')).toBeVisible();
+  await expect(page.locator('.home-plan').first()).toBeVisible();
+  await expect(page.locator('.home-k-note').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test('概览：工作跟进能进任务详情，学习能进周计划', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
-  const taskRow = page
-    .locator('.ws-box', { hasText: '工作跟进' })
-    .locator('a.ws-row', { hasText: '配置审计平台：采集' });
+  const taskRow = page.locator('.home-item.now').locator('a.home-c-title', {
+    hasText: '配置审计平台：采集',
+  });
   await taskRow.click();
   await expect(page).toHaveURL(/#\/tasks\/audit$/);
   await expect(page.locator('#pagehead h1')).toContainText('配置审计平台：采集');

@@ -53,9 +53,20 @@ function Topbar() {
     <header id="topbar">
       <div class="topbar-in">
         <a href="#/" class="brand" aria-label="Almanac 首页">
-          <span class="brand-mark" aria-hidden="true">
-            册
-          </span>
+          <svg
+            width="19"
+            height="19"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="4" y="3" width="12" height="14" rx="1.5" />
+            <path d="M4 7h12M8 3v14" />
+          </svg>
           <span class="brand-text">Almanac</span>
         </a>
         <nav id="nav" aria-label="导航">

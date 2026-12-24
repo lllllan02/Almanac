@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almanac · 首页「一条线」提案</title>
+<style>
+/* =====================================================================
+   Almanac 首页 · 「一条线」提案
+   一页 = 一天：整页只由一条竖线串起，时间在左，内容在右，侧注在页边。
+   只用：纸色底、1px 细线、细字重数字、2px 细柱、小圆点、单线图标。
+   颜色：墨色 + 松墨绿（进行/可操作）+ 赤陶（今天/进行中/待跟进）
+   ===================================================================== */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../app/styles/fonts/InterVariable.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../app/styles/fonts/JetBrainsMono-Regular.woff2") format("woff2");
+}
+:root {
+  color-scheme: light;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --serif: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --bg: #f4f3ef;
+  --ink: #1e211d;
+  --ink-2: #454b45;
+  --muted: #6e746d;
+  --faint: #92978f;
+  --line: #dedcd4;
+  --line-soft: #e8e6df;
+  --line-strong: #c9c6bc;
+  --primary: #2f5d50;
+  --accent: #c25a3e;
+  --max: 1120px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.65 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+h1, h2, h3, p { margin: 0; }
+svg { display: block; flex: none; }
+
+/* ---------- 顶栏 ---------- */
+.top { border-bottom: 1px solid var(--line); }
+.top-in {
+  max-width: var(--max);
+  height: 56px;
+  margin: 0 auto;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.brand svg { color: var(--primary); }
+.nav { display: flex; gap: 26px; font-size: 13px; color: var(--muted); }
+.nav a { padding: 18px 0; margin-bottom: -1px; border-bottom: 1px solid transparent; }
+.nav a.on { color: var(--ink); border-bottom-color: var(--primary); }
+.nav a:hover { color: var(--ink); }
+.search {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 176px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--faint);
+}
+.search kbd { margin-left: auto; font: 10.5px var(--mono); color: var(--faint); }
+
+/* ---------- 页面 ---------- */
+.page {
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 0 28px 80px;
+}
+
+/* ---------- 报头 ---------- */
+.mast {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 48px;
+  padding: 46px 0 30px;
+}
+.kicker {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+.date {
+  margin-top: 12px;
+  font-size: 118px;
+  font-weight: 200;
+  line-height: 0.88;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+.date .dot { color: var(--faint); margin: 0 0.02em; }
+.lede { margin-top: 18px; font-size: 13px; color: var(--muted); }
+.lede i { font-style: normal; color: var(--faint); margin: 0 8px; }
+
+.week-wrap { flex: none; width: 268px; padding-bottom: 2px; }
+.week-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 11px;
+  color: var(--faint);
+}
+.week-head .pair { display: flex; gap: 12px; }
+.week-head .pair button { font-size: 11px; color: var(--faint); }
+.week-head .pair button.on { color: var(--ink); }
+.week-head .pair button:hover { color: var(--ink); }
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  align-items: end;
+  height: 84px;
+  border-bottom: 1px solid var(--line);
+}
+.w {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+}
+.w .n {
+  height: 14px;
+  margin-bottom: 4px;
+  font: 10px var(--mono);
+  color: var(--faint);
+  visibility: hidden;
+}
+.w.peak .n { visibility: visible; }
+.w.today .n { visibility: visible; color: var(--accent); }
+.w i { width: 2px; border-radius: 1px; background: var(--primary); opacity: 0.5; }
+.w.today i { background: var(--accent); opacity: 1; }
+.wd {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-top: 8px;
+  text-align: center;
+  font: 10.5px var(--mono);
+  color: var(--faint);
+}
+.wd .today { color: var(--accent); }
+.week-cap { margin-top: 8px; font-size: 11px; color: var(--faint); }
+
+/* ---------- 账目行：一行排开的四个数字 ---------- */
+.ledger {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 64px;
+  padding: 24px 0 0;
+  border-top: 1px solid var(--line);
+}
+.fig { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.fig .l { font-size: 12px; color: var(--muted); }
+.fig .v { display: flex; align-items: baseline; gap: 10px; }
+.fig b {
+  font-size: 34px;
+  font-weight: 200;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+.fig b.red { color: var(--accent); }
+.fig b small { font-size: 15px; font-weight: 300; color: var(--faint); letter-spacing: 0; margin-left: 1px; }
+.fig .h { font-size: 11px; color: var(--faint); white-space: nowrap; }
+.fig:hover .l { color: var(--ink-2); }
+
+/* ---------- 一条线：左栏时间 / 中线 / 右侧内容 + 页边栏 ---------- */
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  column-gap: 84px;
+  margin-top: 54px;
+}
+.spine { position: relative; }
+.spine::before {
+  content: "";
+  position: absolute;
+  left: 76px;
+  top: 5px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--line);
+}
+.chap { padding-bottom: 38px; }
+.chap:last-child { padding-bottom: 0; }
+.item {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  column-gap: 30px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.chap > .item:last-child { margin-bottom: 0; }
+.chap-lab {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  column-gap: 30px;
+  padding-bottom: 14px;
+}
+.chap-lab .lab {
+  grid-column: 1;
+  text-align: right;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.item .g {
+  position: relative;
+  text-align: right;
+  padding-right: 18px;
+  padding-top: 2px;
+  font: 10.5px var(--mono);
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.item .g::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink);
+  transform: translateX(50%);
+  z-index: 1;
+}
+.item.now .g::after {
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  background: var(--bg);
+  border: 1.5px solid var(--accent);
+}
+.item.issue .g::after {
+  top: 6.5px;
+  width: 7px;
+  height: 7px;
+  background: var(--bg);
+  border: 1.5px solid var(--accent);
+}
+.item.done .g::after { background: var(--primary); }
+
+.c-title {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
+}
+a.c-title:hover { color: var(--primary); }
+.c-meta {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.c-meta em {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--faint);
+  margin: 0 2px;
+}
+.c-meta i { font-style: normal; color: var(--faint); margin: 0 5px; }
+
+/* 进行中任务 */
+.t-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.t-due { flex: none; font: 10.5px var(--mono); color: var(--faint); white-space: nowrap; }
+.t-id { font: 10.5px var(--mono); color: var(--muted); }
+.prog { display: flex; align-items: center; gap: 10px; margin-top: 13px; }
+.prog .track {
+  flex: 1;
+  height: 2px;
+  background: var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.prog .track i { display: block; height: 100%; background: var(--primary); border-radius: 2px; }
+.prog .pct { font: 10.5px var(--mono); color: var(--muted); }
+
+/* 问题行 */
+.i-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.i-date { flex: none; font: 10.5px var(--mono); color: var(--faint); }
+
+/* 流水条目 */
+.log-title { font-size: 13.5px; font-weight: 450; line-height: 1.55; }
+
+/* 章节末尾文字链 */
+.more {
+  display: block;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--primary);
+  white-space: nowrap;
+}
+.more:hover { color: var(--primary-strong, #23483d); }
+
+/* ---------- 页边栏 ---------- */
+.rail { display: flex; flex-direction: column; gap: 40px; padding-top: 2px; }
+.rail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.rail-head h2 { font-size: 11px; font-weight: 500; letter-spacing: 0.12em; color: var(--muted); }
+.rail-head .num { font: 10.5px var(--mono); color: var(--faint); }
+
+.plan {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.plan:last-of-type { border-bottom: 0; }
+.ring {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+}
+.plan.done .ring { background: var(--primary); border-color: var(--primary); }
+.p-title { font-size: 13px; line-height: 1.45; }
+.plan:hover .p-title { color: var(--primary); }
+.p-time { font: 10.5px var(--mono); color: var(--faint); white-space: nowrap; }
+
+.rail .sec-title {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.note { border-left: 2px solid var(--primary); padding: 2px 0 2px 16px; }
+.note .k { font: 10.5px var(--mono); color: var(--muted); letter-spacing: 0.02em; }
+.note h3 {
+  margin-top: 8px;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+.note p { margin-top: 8px; font-size: 12.5px; line-height: 1.8; color: var(--ink-2); }
+.note .more { margin-top: 10px; }
+
+.k-note { display: block; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+.k-note:last-of-type { border-bottom: 0; }
+.k-note .t { display: block; font-size: 13px; line-height: 1.5; }
+.k-note:hover .t { color: var(--primary); }
+.k-note small { display: block; margin-top: 3px; font-size: 11px; color: var(--faint); }
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.quick a:hover { color: var(--primary); }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 980px) {
+  .spread { grid-template-columns: 1fr; row-gap: 44px; }
+  .rail { border-top: 1px solid var(--line); padding-top: 30px; }
+  .rail { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; align-items: start; }
+  .rail .quick { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .page { padding: 0 20px 64px; }
+  .top-in { padding: 0 20px; gap: 16px; }
+  .nav { display: none; }
+  .mast { flex-direction: column; align-items: stretch; gap: 30px; padding: 34px 0 26px; }
+  .date { font-size: 92px; }
+  .week-wrap { width: 100%; }
+  .ledger { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 24px; }
+  .fig b { font-size: 30px; }
+  .spine::before { left: 50px; }
+  .item, .chap-lab { grid-template-columns: 50px minmax(0, 1fr); column-gap: 20px; }
+  .item .g { padding-right: 13px; font-size: 10px; }
+  .rail { display: flex; }
+  .search { min-width: 0; }
+  .search kbd { display: none; }
+}
+@media (max-width: 420px) {
+  .date { font-size: 80px; }
+  .lede i { margin: 0 5px; }
+  .t-row, .i-row { flex-direction: column; gap: 2px; }
+  .fig .h { white-space: normal; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#">
+      <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="3" width="12" height="14" rx="1.5"/>
+        <path d="M4 7h12M8 3v14"/>
+      </svg>
+      Almanac
+    </a>
+    <nav class="nav">
+      <a class="on" href="#">首页</a>
+      <a href="#">工作</a>
+      <a href="#">学习</a>
+      <a href="#">知识库</a>
+      <a href="#">回顾</a>
+    </nav>
+    <div class="search">
+      <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+        <circle cx="6" cy="6" r="4.2"/>
+        <path d="M9.2 9.2 12.5 12.5"/>
+      </svg>
+      搜索或跳转
+      <kbd>Ctrl K</kbd>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+
+  <!-- 报头 -->
+  <section class="mast">
+    <div class="mast-l">
+      <p class="kicker">十二月 · 星期四 · 第 52 周</p>
+      <h1 class="date">12<span class="dot">.</span>24</h1>
+      <p class="lede">今日 1 条流水<i>·</i>1 项任务进行中<i>·</i>2 个问题待跟进</p>
+    </div>
+    <div class="week-wrap">
+      <div class="week-head">
+        <span>近 7 天 · 226 条 · 5 天有记录</span>
+        <span class="pair">
+          <button class="on" type="button">7 天</button>
+          <button type="button">14 天</button>
+        </span>
+      </div>
+      <div class="week" aria-label="近 7 天记录条数">
+        <div class="w peak"><span class="n">52</span><i style="height:31px"></i></div>
+        <div class="w"><span class="n">0</span><i style="height:0"></i></div>
+        <div class="w"><span class="n">0</span><i style="height:0"></i></div>
+        <div class="w peak"><span class="n">82</span><i style="height:49px"></i></div>
+        <div class="w peak"><span class="n">90</span><i style="height:54px"></i></div>
+        <div class="w"><span class="n">1</span><i style="height:2px;opacity:.25"></i></div>
+        <div class="w today"><span class="n">1</span><i style="height:2px"></i></div>
+      </div>
+      <div class="wd">
+        <span>18</span><span>19</span><span>20</span><span>21</span><span>22</span><span>23</span><span class="today">24</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 账目行 -->
+  <section class="ledger">
+    <a class="fig" href="#">
+      <span class="l">今日流水</span>
+      <span class="v"><b>1</b><span class="h">昨日 1 条</span></span>
+    </a>
+    <a class="fig" href="#">
+      <span class="l">进行中任务</span>
+      <span class="v"><b>1</b><span class="h">12 月 31 日到期</span></span>
+    </a>
+    <a class="fig" href="#">
+      <span class="l">待跟进问题</span>
+      <span class="v"><b class="red">2</b><span class="h">共 21 个问题</span></span>
+    </a>
+    <a class="fig" href="#">
+      <span class="l">本周学习</span>
+      <span class="v"><b>0<small>/ 4</small></b><span class="h">计划 5.5 小时</span></span>
+    </a>
+  </section>
+
+  <div class="spread">
+
+    <!-- 一条线 -->
+    <div class="spine">
+
+      <!-- 进行中 -->
+      <section class="chap">
+        <div class="chap-lab"><span class="lab">进行中</span></div>
+        <div class="item now">
+          <div class="g">任务</div>
+          <div class="c">
+            <div class="t-row">
+              <a class="c-title" href="#">配置审计平台 · 采集部分</a>
+              <span class="t-due">12-31 · 还剩 7 天</span>
+            </div>
+            <p class="c-meta"><span class="t-id">T-001</span><i>·</i>下一项 生产跳板机</p>
+            <div class="prog">
+              <span class="track"><i style="width:78%"></i></span>
+              <span class="pct">78%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 今日流水 -->
+      <section class="chap">
+        <div class="chap-lab"><span class="lab">今日流水</span></div>
+        <div class="item done">
+          <div class="g">09:12</div>
+          <div class="c">
+            <a class="log-title" href="#">上午继续参加萤石新人培训</a>
+            <p class="c-meta">工作<i>·</i>会议</p>
+          </div>
+        </div>
+        <div class="item done">
+          <div class="g">10:35</div>
+          <div class="c">
+            <a class="log-title" href="#">整理「配置审计平台」原型稿，确认布局</a>
+            <p class="c-meta">工作<i>·</i>决定<i>·</i>原型</p>
+          </div>
+        </div>
+        <div class="item done">
+          <div class="g">14:20</div>
+          <div class="c">
+            <a class="log-title" href="#">为采集器补端口占用排查记录，确认监听地址与权限</a>
+            <p class="c-meta">工作<i>·</i>排查</p>
+          </div>
+        </div>
+        <a class="more" href="#">查看今天 →</a>
+      </section>
+
+      <!-- 待跟进 -->
+      <section class="chap">
+        <div class="chap-lab"><span class="lab">待跟进</span></div>
+        <div class="item issue">
+          <div class="g"></div>
+          <div class="c">
+            <div class="i-row">
+              <a class="c-title" href="#">Kafka 新脚本输出格式与审计约定的来源分组格式不一致</a>
+              <span class="i-date">12-22</span>
+            </div>
+            <p class="c-meta">问题<i>·</i>进行中<i>·</i>配置审计平台</p>
+          </div>
+        </div>
+        <div class="item issue">
+          <div class="g"></div>
+          <div class="c">
+            <div class="i-row">
+              <a class="c-title" href="#">Kafka node-role 在节点 IP 上连上了但找不到持有端口的进程</a>
+              <span class="i-date">12-21</span>
+            </div>
+            <p class="c-meta">问题<i>·</i>进行中<i>·</i>配置审计平台</p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 页边栏 -->
+    <aside class="rail">
+      <section>
+        <div class="rail-head">
+          <h2>本周学习</h2>
+          <span class="num">0 / 4</span>
+        </div>
+        <a class="plan" href="#">
+          <span class="ring"></span>
+          <span class="p-title">Kafka 基础概念</span>
+          <span class="p-time">2h</span>
+        </a>
+        <a class="plan" href="#">
+          <span class="ring"></span>
+          <span class="p-title">Docker：第 2 步 镜像</span>
+          <span class="p-time">1.5h</span>
+        </a>
+        <a class="plan" href="#">
+          <span class="ring"></span>
+          <span class="p-title">采集器 runner 任务设计</span>
+          <span class="p-time">1h</span>
+        </a>
+        <a class="more" href="#">打开周计划 →</a>
+      </section>
+
+      <section class="note">
+        <span class="k">昨日开发学习 · 12.21</span>
+        <h3>Kafka 断连，先查什么？</h3>
+        <p>从一次误判开始，读懂连接、进程权限与任务作用域。先分清观察和推测，再决定查哪一步。</p>
+        <a class="more" href="#">阅读 4 个问题 →</a>
+      </section>
+
+      <section>
+        <h2 class="sec-title">最近笔记</h2>
+        <a class="k-note" href="#">
+          <span class="t">Kafka 入口填的是 IP，为什么还报域名解析失败？</span>
+          <small>开发实践 · 配置审计平台 · 12-22</small>
+        </a>
+      </section>
+
+      <div class="quick">
+        <a href="#">日志日历</a>
+        <a href="#">工作任务</a>
+        <a href="#">知识库</a>
+      </div>
+    </aside>
+
+  </div>
+</main>
+
+</body>
+</html>
