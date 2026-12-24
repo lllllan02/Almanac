@@ -420,22 +420,26 @@ export function TaskTimeline({
       <div class="tp-track">
         <i class="tp-fill" style={{ width: `${fill}%` }} />
         {[...ticks.values()].map((tick) => (
-          <i
+          <button
+            type="button"
             key={tick.key}
             class={`tp-tick${tick.past ? ' past' : ''}`}
             style={{ left: `${pos(tick.at)}%` }}
-            title={tick.title}
+            data-tip={tick.title}
+            aria-label={tick.title}
           />
         ))}
         {placed.map((dot) => (
-          <i
+          <button
+            type="button"
             key={dot.key}
             class={`tp-dot ${dot.state}`}
             style={{ left: dot.left }}
-            title={dot.title}
+            data-tip={dot.title}
+            aria-label={dot.title}
           />
         ))}
-        <b class="tp-today" style={{ left: `${pos(now)}%` }} title={`今天 ${today}`} />
+        <b class="tp-today" style={{ left: `${pos(now)}%` }} data-tip={`今天 ${today}`} />
       </div>
       <div class="tp-scale">
         <span class="tp-axis-date">{isoDay(start).slice(5)}</span>

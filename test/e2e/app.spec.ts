@@ -153,6 +153,15 @@ test('任务：列表与详情页签', async ({ page }) => {
   // 完成度和时间节点合并成一条，任务头不再单独放 Meter
   await expect(page.locator('.task-progress .meter')).toHaveCount(0);
   await expect(page.locator('.tp-timeline .tp-dot').first()).toBeVisible();
+  const dot = page.locator('.tp-timeline .tp-dot').first();
+  await expect(dot).toHaveAttribute('data-tip', /\S/);
+  await dot.hover();
+  const tip = await dot.evaluate((el) => {
+    const style = getComputedStyle(el, '::after');
+    return { content: style.content, opacity: style.opacity, visibility: style.visibility };
+  });
+  expect(tip.visibility).toBe('visible');
+  expect(Number(tip.opacity)).toBeGreaterThan(0);
   await page.locator('.tabs button', { hasText: '待决' }).click();
   await expect(page.locator('.pending-list', { hasText: 'Q25' })).toBeVisible();
   await page.locator('.tabs button', { hasText: '子任务' }).click();

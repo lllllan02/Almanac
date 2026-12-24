@@ -2611,19 +2611,22 @@ a.cal-cell.is-today:hover {
   top: 50%;
   width: 2px;
   height: 16px;
+  padding: 0;
+  border: 0;
   border-radius: 1px;
   transform: translate(-50%, -50%);
   background: var(--line-strong);
 }
 .tp-tick.past {
-  background: var(--primary);
-  opacity: 0.55;
+  background: color-mix(in srgb, var(--primary) 55%, var(--surface-3));
 }
 .tp-dot {
   position: absolute;
   top: 50%;
   width: 8px;
   height: 8px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
   transform: translate(-50%, -50%);
   background: var(--primary);
@@ -2632,6 +2635,61 @@ a.cal-cell.is-today:hover {
 .tp-dot.open {
   background: var(--accent);
   border: 0;
+}
+/* 时间轴节点悬停/聚焦提示：替代只有 1 秒延迟的原生 title，并扩大命中区 */
+.tp-dot,
+.tp-tick,
+.tp-today {
+  cursor: default;
+}
+.tp-dot::before,
+.tp-tick::before,
+.tp-today::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+.tp-tick::before {
+  inset: -7px -5px;
+}
+.tp-dot::after,
+.tp-tick::after,
+.tp-today::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 9px);
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font: 400 11.5px / 1.5 var(--font-sans);
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.12s var(--ease);
+  z-index: 20;
+}
+.tp-tick::after {
+  bottom: calc(100% + 12px);
+}
+.tp-today::after {
+  bottom: calc(100% + 14px);
+}
+.tp-dot:hover::after,
+.tp-dot:focus-visible::after,
+.tp-tick:hover::after,
+.tp-tick:focus-visible::after,
+.tp-today:hover::after {
+  opacity: 1;
+  visibility: visible;
+}
+.tp-dot:focus-visible,
+.tp-tick:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 .tp-today {
   position: absolute;
@@ -2642,6 +2700,7 @@ a.cal-cell.is-today:hover {
   background: var(--accent);
   transform: translate(-50%, 0);
   z-index: 1;
+  pointer-events: auto;
 }
 .tp-scale {
   display: flex;
