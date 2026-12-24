@@ -2747,15 +2747,19 @@ a.cal-cell.is-today:hover {
 }
 .subtasks .subtasks {
   padding-left: 24px;
-  margin-top: 4px;
+  margin-top: 0;
 }
-.st {
-  padding: 9px 10px;
+/* 父项之间留一点分组间距，同组叶子项紧贴 */
+.subtasks > .st:has(> .subtasks) ~ .st:has(> .subtasks) {
+  margin-top: 8px;
+}
+.md .st {
   margin: 0 -10px;
-  border-radius: 10px;
+  padding: 3px 10px;
+  border-radius: 8px;
   transition: background 0.16s var(--ease);
 }
-.st:hover {
+.subtasks .st:hover {
   background: rgb(247 244 238 / 70%);
 }
 .st-line {
