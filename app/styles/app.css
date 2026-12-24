@@ -1578,9 +1578,6 @@ main {
 }
 
 /* ---------- 工作 ---------- */
-.ws-work .ws-cols {
-  margin-top: 4px;
-}
 .ws-filters {
   display: flex;
   align-items: center;

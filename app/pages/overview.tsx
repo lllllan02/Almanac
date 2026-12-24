@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Summary } from '../api.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
-import { dayHref, docHref, knowledgeHref, learningHref, taskHref, workHref } from '../router.ts';
+import { dayHref, docHref, knowledgeHref, learningHref, taskHref } from '../router.ts';
 import { index } from '../store.ts';
 import { isoWeekKey, pct, todayKey } from '../utils.tsx';
 
@@ -217,7 +217,7 @@ export function OverviewPage() {
             </span>
           </span>
         </a>
-        <a class="home-fig" href={workHref()}>
+        <a class="home-fig" href="#/issues">
           <span class="l">待跟进问题</span>
           <span class="v">
             <b class="red">{activeIssues.length}</b>
@@ -339,7 +339,7 @@ export function OverviewPage() {
         <section class="home-card home-issue-card">
           <div class="home-card-head">
             <h2>待跟进问题</h2>
-            <a href={workHref()}>项目动态 →</a>
+            <a href="#/issues">全部问题 →</a>
           </div>
           {activeIssues.length ? (
             activeIssues.slice(0, 4).map((issue) => (

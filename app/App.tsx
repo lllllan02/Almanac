@@ -6,7 +6,6 @@ import { IssuesPage, ProblemsPage, TaskListPage } from './pages/lists.tsx';
 import { OverviewPage } from './pages/overview.tsx';
 import { ReviewPage } from './pages/review.tsx';
 import { StudyPage } from './pages/study.tsx';
-import { WorkPage } from './pages/work.tsx';
 import { parseRoute, route } from './router.ts';
 import { error, index, loadAll, loading, subscribe } from './store.ts';
 
@@ -15,8 +14,6 @@ function view() {
   switch (r.name) {
     case 'overview':
       return <OverviewPage />;
-    case 'work':
-      return <WorkPage project={r.project} />;
     case 'review':
       return <ReviewPage />;
     case 'days':

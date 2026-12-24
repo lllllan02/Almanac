@@ -2,7 +2,6 @@ import { signal } from '@preact/signals';
 
 export type Route =
   | { name: 'overview' }
-  | { name: 'work'; project?: string }
   | { name: 'days' }
   | { name: 'day'; date: string }
   | { name: 'tasks' }
@@ -38,7 +37,7 @@ export function parseRoute(hash: string): Route {
   void query;
   if (!parts.length) return { name: 'overview' };
   const [head, ...rest] = parts;
-  if (head === 'work') return { name: 'work', project: rest.length ? rest.join('/') : undefined };
+  if (head === 'work') return { name: 'tasks' };
   if (head === 'review') return { name: 'review' };
   if (head === 'knowledge') {
     return { name: 'knowledge', path: rest.length ? rest.join('/') : undefined };
@@ -105,10 +104,6 @@ export function roadmapHref(path: string): string {
 
 export function dayHref(date: string): string {
   return `#/day/${date}`;
-}
-
-export function workHref(project?: string): string {
-  return project ? `#/work/${encodeURIComponent(project)}` : '#/work';
 }
 
 export function learningHref(tab?: string): string {

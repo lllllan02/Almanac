@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { DocPayload } from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
 import { canFilter, usePageHead } from '../layout.tsx';
-import { knowledgeHref, learningHref, workHref } from '../router.ts';
+import { knowledgeHref, learningHref } from '../router.ts';
 import { getDoc, index, revision } from '../store.ts';
 
 function useDocPayload(path: string | undefined): DocPayload | null {
@@ -93,11 +93,7 @@ function KnowledgeArticle({ path }: { path: string }) {
           <p>{note.takeaway}</p>
         </aside>
       ) : null}
-      {note.projects[0] ? (
-        <a class="ws-action" href={workHref(note.projects[0])}>
-          回到关联项目 ↗
-        </a>
-      ) : note.roadmap ? (
+      {note.roadmap ? (
         <a class="ws-action" href={learningHref('roadmap')}>
           查看学习路线 ↗
         </a>

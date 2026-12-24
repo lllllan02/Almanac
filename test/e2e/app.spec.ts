@@ -16,7 +16,7 @@ test('概览：案头导航、四项总览和趋势', async ({ page }) => {
   await expect(page.locator('#nav .nav-item')).toHaveCount(5);
   await expect(page.locator('#nav .nav-item')).toHaveText([
     '首页',
-    '工作',
+    '任务',
     '学习',
     '知识库',
     '回顾',
@@ -180,17 +180,12 @@ test('任务：点编号复制有反馈，且不会离开列表', async ({ page,
   expect(errors).toEqual([]);
 });
 
-test('工作页按项目筛选，知识库按类型和关键词筛选', async ({ page }) => {
+test('工作入口直达任务列表，知识库按类型和关键词筛选', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/work');
-  await expect(page.locator('.ws-filters a.on')).toHaveText('配置审计平台');
-  await expect(
-    page.locator('.ws-box', { hasText: '工作与问题' }).locator('.ws-fold').first(),
-  ).toContainText('配置审计平台：采集');
-  await expect(page.locator('.ws-filters a', { hasText: '本机服务与工具' })).toHaveCount(0);
-  await expect(page.locator('.ws-box', { hasText: '相关知识' }).locator('.ws-empty')).toContainText(
-    '还没有关联到这个项目的笔记',
-  );
+  await expect(page.locator('#pagehead h1')).toHaveText('任务');
+  await expect(page.locator('.task-row').first()).toBeVisible();
+  await expect(page.locator('.ws-filters')).toHaveCount(0);
 
   await page.goto('/#/knowledge');
   await expect(page.locator('.knowledge-item').first()).toBeVisible();
@@ -338,7 +333,7 @@ test('搜索面板和快捷键', async ({ page }) => {
 
   await page.keyboard.press('g');
   await page.keyboard.press('w');
-  await expect(page).toHaveURL(/#\/work$/);
+  await expect(page).toHaveURL(/#\/tasks$/);
   expect(errors).toEqual([]);
 });
 

@@ -60,7 +60,7 @@ export function TaskListPage() {
   usePageHead(
     () => (
       <>
-        <h1>工作任务</h1>
+        <h1>任务</h1>
         <p class="sub">
           {tasks.length ? `${active} 个进行中 · 共 ${tasks.length} 个` : '还没有任务'}
         </p>

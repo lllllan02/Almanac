@@ -26,7 +26,7 @@ type NavItem = { key: string; href: string; label: string; icon: string };
 // 首页也放进导航：案头五个入口和原型一致。
 const NAV: NavItem[] = [
   { key: 'overview', href: '#/', label: '首页', icon: 'overview' },
-  { key: 'work', href: '#/work', label: '工作', icon: 'tasks' },
+  { key: 'tasks', href: '#/tasks', label: '任务', icon: 'tasks' },
   { key: 'learning', href: '#/learning', label: '学习', icon: 'learning' },
   { key: 'knowledge', href: '#/knowledge', label: '知识库', icon: 'search' },
   { key: 'review', href: '#/review', label: '回顾', icon: 'days' },
@@ -43,7 +43,7 @@ function navKey(): string {
     if (r.name === 'day' || r.name === 'days') return 'review';
     return 'review';
   }
-  if (r.name === 'task' || r.name === 'tasks' || r.name === 'issues') return 'work';
+  if (r.name === 'task' || r.name === 'tasks' || r.name === 'issues') return 'tasks';
   if (r.name === 'roadmap') return 'learning';
   return r.name;
 }
@@ -601,7 +601,7 @@ function Keyboard() {
       if (g) {
         const map: Record<string, string> = {
           h: '#/',
-          w: '#/work',
+          w: '#/tasks',
           l: '#/learning',
           k: '#/knowledge',
           r: '#/review',
