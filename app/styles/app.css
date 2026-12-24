@@ -1128,14 +1128,21 @@ main {
 
 .home-dash {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 56px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  column-gap: 44px;
+  align-items: start;
   margin-top: 6px;
 }
-.home-col {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+/* 上排：进行中任务 / 本周学习 各占一半，是最重要的两块 */
+.home-task-card,
+.home-study-card {
+  grid-column: span 3;
+}
+/* 下排：待跟进问题 / 昨日开发学习 / 最近笔记 */
+.home-issue-card,
+.home-note,
+.home-k-card {
+  grid-column: span 2;
 }
 .home-card {
   min-width: 0;
@@ -1363,7 +1370,7 @@ main {
 }
 /* 昨日学习：板内的提示块，不再是一张独立卡片 */
 .home-note {
-  margin-top: 6px;
+  margin-top: 20px;
   padding: 20px 22px 18px;
   border-radius: 16px;
   background: linear-gradient(160deg, #eaf2ee, #f2f6f2);
@@ -1419,61 +1426,20 @@ main {
   font-size: 11px;
   color: var(--faint);
 }
-.home-quick {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 28px;
-}
-.home-quick-link {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 8px 0;
-  color: inherit;
-  transition: color 0.16s var(--ease);
-}
-.home-quick-link b {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink);
-}
-.home-quick-link:hover b {
-  color: var(--primary-strong);
-}
-.home-quick-link small {
-  font-size: 11px;
-  color: var(--faint);
-}
 @media (max-width: 860px) {
   .home-dash {
     display: flex;
     flex-direction: column;
   }
-  .home-col {
-    display: contents;
-  }
   .home-card {
+    align-self: stretch;
     padding: 20px 0 18px;
-    order: 0;
   }
-  .home-task-card {
-    order: 1;
-  }
-  .home-study-card {
-    order: 2;
-  }
-  .home-issue-card {
-    order: 3;
+  .home-card + .home-card {
+    border-top: 1px solid #f2ede4;
   }
   .home-note {
-    order: 4;
-    margin-top: 4px;
-  }
-  .home-k-card {
-    order: 5;
-  }
-  .home-quick-card {
-    order: 6;
+    margin-top: 8px;
   }
 }
 @media (max-width: 760px) {
@@ -1512,9 +1478,6 @@ main {
   }
   .home-fig .h {
     white-space: normal;
-  }
-  .home-quick {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

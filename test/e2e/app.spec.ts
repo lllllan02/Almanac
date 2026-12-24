@@ -40,13 +40,12 @@ test('概览：案头导航、四项总览和趋势', async ({ page }) => {
   await expect(page.locator('.home-week .w')).toHaveCount(7);
   await expect(page.locator('.home-week-meta')).toContainText('天有记录');
 
-  // 控制台：进行中任务、本周学习、待跟进、昨日学习、最近笔记、快捷入口；不展示流水条目
-  await expect(page.locator('.home-card')).toHaveCount(6);
+  // 控制台：进行中任务、本周学习居上排，待跟进、昨日学习、最近笔记居下排；不展示流水条目和快捷入口
+  await expect(page.locator('.home-card')).toHaveCount(5);
   await expect(page.locator('.home-card h2')).toHaveText([
     '进行中任务',
-    '待跟进问题',
-    '快捷入口',
     '本周学习',
+    '待跟进问题',
     '最近笔记',
   ]);
   await expect(page.locator('.home-task .home-c-title').first()).toBeVisible();
@@ -54,7 +53,6 @@ test('概览：案头导航、四项总览和趋势', async ({ page }) => {
   await expect(page.locator('.home-note')).toBeVisible();
   await expect(page.locator('.home-plan').first()).toBeVisible();
   await expect(page.locator('.home-k-note').first()).toBeVisible();
-  await expect(page.locator('.home-quick-link')).toHaveCount(4);
   await expect(page.locator('.home-chap, .home-item, .log-title')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
