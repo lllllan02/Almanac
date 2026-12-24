@@ -44,10 +44,10 @@ test('概览：案头导航、四项总览和趋势', async ({ page }) => {
   await expect(page.locator('.home-card')).toHaveCount(6);
   await expect(page.locator('.home-card h2')).toHaveText([
     '进行中任务',
-    '本周学习',
     '待跟进问题',
-    '最近笔记',
     '快捷入口',
+    '本周学习',
+    '最近笔记',
   ]);
   await expect(page.locator('.home-task .home-c-title').first()).toBeVisible();
   await expect(page.locator('.home-card', { hasText: '待跟进问题' })).toBeVisible();

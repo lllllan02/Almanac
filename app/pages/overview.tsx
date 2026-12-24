@@ -298,6 +298,65 @@ export function OverviewPage() {
               <p class="home-empty">没有进行中的任务</p>
             )}
           </section>
+
+          {/* 待跟进问题 */}
+          <section class="home-card home-issue-card">
+            <div class="home-card-head">
+              <h2>待跟进问题</h2>
+              <a href={workHref()}>项目动态 →</a>
+            </div>
+            {activeIssues.length ? (
+              activeIssues.slice(0, 4).map((issue) => (
+                <a class="home-issue" href={docHref(issue.path)} key={issue.path}>
+                  <span class="home-dot-badge" aria-hidden="true" />
+                  <span class="home-issue-body">
+                    <span class="home-c-title">{issue.title}</span>
+                    <span class="home-c-meta">
+                      {issue.status}
+                      {issue.project ? (
+                        <>
+                          <i>·</i>
+                          {issue.project}
+                        </>
+                      ) : null}
+                    </span>
+                  </span>
+                  <span class="home-issue-date">{issue.date.slice(5)}</span>
+                </a>
+              ))
+            ) : (
+              <p class="home-empty">没有待跟进的问题</p>
+            )}
+          </section>
+
+          <section class="home-card home-quick-card">
+            <div class="home-card-head">
+              <h2>快捷入口</h2>
+              <span class="home-num">总览</span>
+            </div>
+            <div class="home-quick">
+              <a class="home-quick-link" href="#/review">
+                <b>日志日历</b>
+                <small>
+                  本月 {monthCount} 条 · {monthDays.length} 天
+                </small>
+              </a>
+              <a class="home-quick-link" href="#/tasks">
+                <b>工作任务</b>
+                <small>
+                  {activeTasks.length} 进行中 · 共 {tasks.length} 个
+                </small>
+              </a>
+              <a class="home-quick-link" href="#/knowledge">
+                <b>知识库</b>
+                <small>{noteCount} 篇笔记</small>
+              </a>
+              <a class="home-quick-link" href={workHref()}>
+                <b>项目动态</b>
+                <small>{activeIssues.length} 个问题待跟进</small>
+              </a>
+            </div>
+          </section>
         </div>
         <div class="home-col">
           {/* 本周学习 */}
@@ -341,35 +400,6 @@ export function OverviewPage() {
             </a>
           </section>
 
-          {/* 待跟进问题 */}
-          <section class="home-card home-issue-card">
-            <div class="home-card-head">
-              <h2>待跟进问题</h2>
-              <a href={workHref()}>项目动态 →</a>
-            </div>
-            {activeIssues.length ? (
-              activeIssues.slice(0, 4).map((issue) => (
-                <a class="home-issue" href={docHref(issue.path)} key={issue.path}>
-                  <span class="home-dot-badge" aria-hidden="true" />
-                  <span class="home-issue-body">
-                    <span class="home-c-title">{issue.title}</span>
-                    <span class="home-c-meta">
-                      {issue.status}
-                      {issue.project ? (
-                        <>
-                          <i>·</i>
-                          {issue.project}
-                        </>
-                      ) : null}
-                    </span>
-                  </span>
-                  <span class="home-issue-date">{issue.date.slice(5)}</span>
-                </a>
-              ))
-            ) : (
-              <p class="home-empty">没有待跟进的问题</p>
-            )}
-          </section>
           <section class="home-card home-note">
             {heroNote ? (
               <>
@@ -416,34 +446,6 @@ export function OverviewPage() {
             ) : (
               <p class="home-empty">还没有知识笔记</p>
             )}
-          </section>
-          <section class="home-card home-quick-card">
-            <div class="home-card-head">
-              <h2>快捷入口</h2>
-              <span class="home-num">总览</span>
-            </div>
-            <div class="home-quick">
-              <a class="home-quick-link" href="#/review">
-                <b>日志日历</b>
-                <small>
-                  本月 {monthCount} 条 · {monthDays.length} 天
-                </small>
-              </a>
-              <a class="home-quick-link" href="#/tasks">
-                <b>工作任务</b>
-                <small>
-                  {activeTasks.length} 进行中 · 共 {tasks.length} 个
-                </small>
-              </a>
-              <a class="home-quick-link" href="#/knowledge">
-                <b>知识库</b>
-                <small>{noteCount} 篇笔记</small>
-              </a>
-              <a class="home-quick-link" href={workHref()}>
-                <b>项目动态</b>
-                <small>{activeIssues.length} 个问题待跟进</small>
-              </a>
-            </div>
           </section>
         </div>
       </div>
