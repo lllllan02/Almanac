@@ -41,7 +41,7 @@ test('概览：案头导航、四项总览和趋势', async ({ page }) => {
   await expect(page.locator('.home-week-meta')).toContainText('天有记录');
 
   // 一条线：进行中任务、今日流水、页边栏的本周学习 / 昨日学习 / 最近笔记
-  await expect(page.locator('.home-item.now .home-c-title').first()).toBeVisible();
+  await expect(page.locator('.home-focus-card .home-c-title').first()).toBeVisible();
   await expect(page.locator('.home-chap', { hasText: '今日流水' })).toBeVisible();
   await expect(page.locator('.home-note')).toBeVisible();
   await expect(page.locator('.home-plan').first()).toBeVisible();
@@ -52,7 +52,7 @@ test('概览：案头导航、四项总览和趋势', async ({ page }) => {
 test('概览：工作跟进能进任务详情，学习能进周计划', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
-  const taskRow = page.locator('.home-item.now').locator('a.home-c-title', {
+  const taskRow = page.locator('.home-focus-card').locator('a.home-c-title', {
     hasText: '配置审计平台：采集',
   });
   await taskRow.click();

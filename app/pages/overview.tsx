@@ -249,23 +249,22 @@ export function OverviewPage() {
                 const done = task.progress.done;
                 const p = pct(done, total);
                 return (
-                  <div class="home-item now" key={task.path}>
-                    <div class="g">任务</div>
-                    <div class="c">
-                      <div class="home-t-row">
-                        <a class="home-c-title" href={taskHref(task.path)}>
-                          {task.project && !task.title.startsWith(task.project)
-                            ? `${task.project} · ${task.title}`
-                            : task.title}
-                        </a>
-                        {task.due ? (
-                          <span class="home-t-due">
-                            {task.due.slice(5)} · {dueHint(task.due, today)}
-                          </span>
-                        ) : null}
-                      </div>
+                  <div class="home-focus-card" key={task.path}>
+                    <span class="home-focus-dot" aria-hidden="true" />
+                    <div class="home-focus-body">
+                      <a class="home-c-title" href={taskHref(task.path)}>
+                        {task.project && !task.title.startsWith(task.project)
+                          ? `${task.project} · ${task.title}`
+                          : task.title}
+                      </a>
                       <p class="home-c-meta">
                         <span class="home-t-id">{task.id}</span>
+                        {task.due ? (
+                          <>
+                            <i>·</i>
+                            {task.due.slice(5)} · {dueHint(task.due, today)}
+                          </>
+                        ) : null}
                         {task.next[0] ? (
                           <>
                             <i>·</i>下一项 {task.next[0].text}
@@ -295,6 +294,11 @@ export function OverviewPage() {
           <section class="home-chap">
             <div class="home-chap-lab">
               <span class="lab">今日流水</span>
+              {todayDay ? (
+                <a class="home-more" href={dayHref(today)}>
+                  查看今天 →
+                </a>
+              ) : null}
             </div>
             {todayEntries.length ? (
               todayEntries.map((entry) => (
@@ -326,11 +330,6 @@ export function OverviewPage() {
                 </div>
               </div>
             )}
-            {todayDay ? (
-              <a class="home-more" href={dayHref(today)}>
-                查看今天 →
-              </a>
-            ) : null}
           </section>
 
           {activeIssues.length ? (
@@ -342,12 +341,9 @@ export function OverviewPage() {
                 <div class="home-item issue" key={issue.path}>
                   <div class="g" />
                   <div class="c">
-                    <div class="home-i-row">
-                      <a class="home-c-title" href={docHref(issue.path)}>
-                        {issue.title}
-                      </a>
-                      <span class="home-i-date">{issue.date.slice(5)}</span>
-                    </div>
+                    <a class="home-c-title" href={docHref(issue.path)}>
+                      {issue.title}
+                    </a>
                     <p class="home-c-meta">
                       问题<i>·</i>
                       {issue.status}
@@ -357,6 +353,8 @@ export function OverviewPage() {
                           {issue.project}
                         </>
                       ) : null}
+                      <i>·</i>
+                      {issue.date.slice(5)}
                     </p>
                   </div>
                 </div>

@@ -943,6 +943,8 @@ main {
 
 /* ---------- 首页（一条线 · 柔和版） ---------- */
 .home {
+  --gut: 58px;
+  --ggap: 28px;
   display: block;
 }
 .home-mast {
@@ -960,7 +962,7 @@ main {
 .home-date {
   margin-top: 14px;
   font-family: var(--font-sans);
-  font-size: clamp(72px, 9vw, 112px);
+  font-size: clamp(68px, 8vw, 104px);
   font-weight: 300;
   line-height: 0.9;
   letter-spacing: -0.04em;
@@ -1076,10 +1078,10 @@ main {
 }
 
 .home-figures {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px 56px;
-  padding: 22px 28px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px 28px;
+  padding: 22px 30px;
   border-radius: 20px;
   background: linear-gradient(180deg, #fbf9f5, #f7f4ee);
   box-shadow: 0 16px 36px -30px rgb(45 47 44 / 38%);
@@ -1127,9 +1129,9 @@ main {
 
 .home-spread {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 276px;
-  column-gap: 76px;
-  margin-top: 48px;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  column-gap: 68px;
+  margin-top: 44px;
 }
 .home-spine {
   position: relative;
@@ -1143,8 +1145,9 @@ main {
 }
 .home-chap-lab {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  column-gap: 28px;
+  grid-template-columns: var(--gut) minmax(0, 1fr);
+  column-gap: var(--ggap);
+  align-items: baseline;
   padding-bottom: 6px;
 }
 .home-chap-lab .lab {
@@ -1155,10 +1158,16 @@ main {
   color: var(--muted);
   white-space: nowrap;
 }
+.home-chap-lab .home-more {
+  grid-column: 2;
+  justify-self: end;
+  margin-top: 0;
+  font-size: 11.5px;
+}
 .home-item {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  column-gap: 28px;
+  grid-template-columns: var(--gut) minmax(0, 1fr);
+  column-gap: var(--ggap);
   padding: 11px 0 13px;
   border-radius: 12px;
   transition: background 0.16s var(--ease);
@@ -1185,18 +1194,45 @@ main {
   transform: translateX(50%);
   z-index: 1;
 }
-.home-item.now .g::after,
 .home-item.issue .g::after {
   background: var(--accent);
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.home-item.issue .g::after {
   width: 7px;
   height: 7px;
   top: 8.5px;
 }
 .home-item.done .g::after {
   background: var(--primary);
+}
+
+/* 进行中：单独一张柔和卡片，放在内容列 */
+.home-focus-card {
+  display: flex;
+  gap: 14px;
+  margin-left: calc(var(--gut) + var(--ggap));
+  padding: 18px 22px 16px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fbf9f5, #f7f4ee);
+  box-shadow: 0 16px 36px -30px rgb(45 47 44 / 38%);
+}
+.home-focus-card + .home-focus-card {
+  margin-top: 12px;
+}
+.home-focus-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.home-focus-body {
+  flex: 1;
+  min-width: 0;
+}
+.home-focus-body .home-c-title {
+  font-size: 15px;
 }
 .home-item.empty .g::after {
   display: none;
@@ -1238,24 +1274,6 @@ main {
   font-style: normal;
   color: #b9b4a8;
   margin: 0 5px;
-}
-.home-t-row,
-.home-i-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-}
-.home-t-row .home-c-title,
-.home-i-row .home-c-title {
-  min-width: 0;
-}
-.home-t-due,
-.home-i-date {
-  flex: none;
-  font: 10.5px var(--font-mono);
-  color: var(--faint);
-  white-space: nowrap;
 }
 .home-t-id {
   font: 10.5px var(--font-mono);
@@ -1311,7 +1329,7 @@ main {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: 0 12px 6px;
+  padding: 0 12px 4px;
 }
 .home-rail-head h2 {
   font-size: 12px;
@@ -1452,6 +1470,10 @@ main {
   }
 }
 @media (max-width: 760px) {
+  .home {
+    --gut: 44px;
+    --ggap: 18px;
+  }
   .home-mast {
     flex-direction: column;
     align-items: stretch;
@@ -1462,21 +1484,12 @@ main {
     width: 100%;
   }
   .home-figures {
-    display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 18px 20px;
-    padding: 18px 18px;
+    padding: 18px 20px;
   }
   .home-fig b {
     font-size: 28px;
-  }
-  .home-chap-lab {
-    grid-template-columns: 44px minmax(0, 1fr);
-    column-gap: 18px;
-  }
-  .home-item {
-    grid-template-columns: 44px minmax(0, 1fr);
-    column-gap: 18px;
   }
   .home-item .g {
     padding-right: 13px;
@@ -1487,24 +1500,15 @@ main {
   }
 }
 @media (max-width: 420px) {
+  .home {
+    --gut: 38px;
+    --ggap: 14px;
+  }
   .home-lede i {
     margin: 0 5px;
   }
-  .home-t-row,
-  .home-i-row {
-    flex-direction: column;
-    gap: 2px;
-  }
   .home-fig .h {
     white-space: normal;
-  }
-  .home-chap-lab {
-    grid-template-columns: 38px minmax(0, 1fr);
-    column-gap: 14px;
-  }
-  .home-item {
-    grid-template-columns: 38px minmax(0, 1fr);
-    column-gap: 14px;
   }
 }
 
