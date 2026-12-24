@@ -909,35 +909,39 @@ main {
 .tabs {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 18px;
   flex-wrap: wrap;
-  width: fit-content;
-  padding: 3px;
-  margin-bottom: 18px;
-  border-radius: 999px;
-  background: #eeeae2;
+  width: auto;
+  padding: 0;
+  margin-bottom: 16px;
+  border-radius: 0;
+  background: none;
+  border-bottom: 1px solid var(--line-soft);
 }
 .tabs button {
   position: relative;
   border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   background: none;
-  padding: 4px 13px;
-  border-radius: 999px;
-  font-size: 12.5px;
+  padding: 6px 0 8px;
+  border-radius: 0;
+  font-size: 13px;
   color: var(--muted);
   cursor: pointer;
   transition:
-    background 0.16s var(--ease),
+    border-color 0.16s var(--ease),
     color 0.16s var(--ease);
 }
 .tabs button:hover {
   color: var(--ink);
 }
 .tabs button.on {
-  background: #fffdf9;
+  background: none;
   color: var(--primary-strong);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgb(45 47 44 / 8%);
+  box-shadow: none;
+  border-bottom-color: var(--primary);
 }
 .tabs button b {
   font: 400 10.5px / 1 var(--font-mono);
@@ -2530,12 +2534,13 @@ a.cal-cell.is-today:hover {
 
 /* ---------- 任务详情 ---------- */
 .task-progress {
-  padding: 18px 22px;
+  padding: 0 0 18px;
   margin-bottom: 18px;
   border: 0;
-  border-radius: 18px;
-  background: #fffdf9;
-  box-shadow: 0 14px 32px -28px rgb(45 47 44 / 35%);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 .tp-line {
   display: flex;
@@ -2662,22 +2667,22 @@ a.cal-cell.is-today:hover {
 }
 .task-background {
   margin: 0 0 18px;
-  padding: 16px 20px;
+  padding: 2px 0 2px 14px;
   border: 0;
-  border-left: 0;
-  background: linear-gradient(160deg, #eaf2ee, #f2f6f2);
-  border-radius: 16px;
+  border-left: 2px solid var(--primary-line);
+  background: none;
+  border-radius: 0;
   font-size: 13.5px;
   line-height: 1.75;
   color: var(--ink-2);
 }
 .task-doc {
-  background: #fffdf9;
+  background: none;
   border: 0;
-  border-radius: 18px;
-  padding: 8px 26px 22px;
+  border-radius: 0;
+  padding: 0;
   max-width: 820px;
-  box-shadow: 0 14px 32px -28px rgb(45 47 44 / 35%);
+  box-shadow: none;
 }
 .subtasks {
   list-style: none;
@@ -2685,7 +2690,7 @@ a.cal-cell.is-today:hover {
   padding: 0;
 }
 .task-doc > .subtasks {
-  margin-top: 8px;
+  margin-top: 2px;
 }
 .subtasks .subtasks {
   padding-left: 24px;
@@ -4060,7 +4065,7 @@ a.doc-row:hover .doc-main {
     width: 110px;
   }
   .task-doc {
-    padding: 6px 14px 16px;
+    padding: 0;
   }
   .st-note {
     padding-left: 20px;
@@ -4091,7 +4096,7 @@ a.doc-row:hover .doc-main {
     font-size: 10.5px;
   }
   .tabs {
-    gap: 2px;
+    gap: 14px;
   }
 }
 @media print {
