@@ -54,18 +54,18 @@ function Topbar() {
       <div class="topbar-in">
         <a href="#/" class="brand" aria-label="Almanac 首页">
           <svg
-            width="19"
-            height="19"
+            width="20"
+            height="20"
             viewBox="0 0 20 20"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.5"
+            stroke-width="1.6"
             stroke-linecap="round"
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <rect x="4" y="3" width="12" height="14" rx="1.5" />
-            <path d="M4 7h12M8 3v14" />
+            <path d="M10 3.4a6.4 6.4 0 0 1 6.4 6.4H3.6A6.4 6.4 0 0 1 10 3.4Z" />
+            <path d="M2.6 13h14.8M5.6 16.4h8.8" />
           </svg>
           <span class="brand-text">Almanac</span>
         </a>
