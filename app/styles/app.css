@@ -986,8 +986,9 @@ main {
   margin: 0 8px;
 }
 .home-week-wrap {
-  flex: none;
-  width: 300px;
+  flex: 1;
+  min-width: 0;
+  max-width: 500px;
   padding: 0;
 }
 .home-week-head {
@@ -1056,7 +1057,7 @@ main {
 }
 .home-week .w i {
   display: block;
-  width: 6px;
+  width: 8px;
   border-radius: 3px 3px 2px 2px;
   background: linear-gradient(180deg, #7fa596, #5f8a7b);
   opacity: 0.75;
