@@ -105,7 +105,8 @@ function DailyTab() {
           sections.map((section, i) => (
             <details class="ws-fold" key={section.head} open={i === 0}>
               <summary>
-                <span>{section.head.replace(/^\d+[.、]\s*/, '')}</span>
+                <span class="qa-idx">{String(i + 1).padStart(2, '0')}</span>
+                <span class="qa-q">{section.head.replace(/^\d+[.、]\s*/, '')}</span>
               </summary>
               <div class="ws-fold-body md" dangerouslySetInnerHTML={{ __html: section.html }} />
             </details>
@@ -164,6 +165,15 @@ function WeeklyTab() {
             打开周计划 ↗
           </a>
         </div>
+        {valid.length ? (
+          <span
+            class="meter ws-progress"
+            role="img"
+            aria-label={`周计划完成 ${done}/${valid.length}`}
+          >
+            <i style={{ width: `${Math.round((done / valid.length) * 100)}%` }} />
+          </span>
+        ) : null}
         {items.length ? (
           items.map((item, i) => (
             <details class="ws-fold" key={item.text} open={i === 0}>

@@ -1,0 +1,1416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almanac · 视觉重设计原型</title>
+<style>
+/* =====================================================================
+   Almanac 重设计原型 · 现代工作手册
+   纸白底 + 墨色文字 + 松墨绿主色 + 赤陶提醒色
+   本文件只做视觉提案，不接入查看器
+   ===================================================================== */
+:root {
+  color-scheme: light;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "PingFang SC",
+    "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-serif: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --bg: #f4f3ef;
+  --surface: #ffffff;
+  --surface-2: #edebe4;
+  --surface-3: #e4e1d8;
+  --ink: #1e211d;
+  --ink-2: #454b45;
+  --muted: #6e746d;
+  --faint: #92978f;
+  --line: #dedcd4;
+  --line-soft: #eae8e1;
+  --line-strong: #c9c6bc;
+
+  --primary: #2f5d50;
+  --primary-strong: #23483d;
+  --primary-soft: #e7efeb;
+  --primary-line: #bcd4cb;
+
+  --accent: #c25a3e;
+  --accent-strong: #a2452c;
+  --accent-soft: #f7e9e4;
+  --accent-line: #e6c3b7;
+
+  --ok: #3f7a5f;
+  --ok-soft: #e8f1ec;
+  --ok-line: #c6dbd1;
+  --warn: #a2732a;
+  --warn-soft: #f7efdf;
+  --warn-line: #e7d5b5;
+  --danger: #b2453c;
+  --danger-soft: #f8e9e6;
+  --danger-line: #e6c3bc;
+  --info: #4e6c86;
+  --info-soft: #edf2f6;
+  --info-line: #d2dde5;
+
+  --dom-work: #3f6e60;
+  --dom-study: #a2732a;
+  --dom-personal: #6c6b8e;
+  --dom-meta: #6f7468;
+
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow-pop: 0 18px 40px -20px rgb(30 33 29 / 28%), 0 2px 8px rgb(30 33 29 / 6%);
+  --max: 1120px;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.65 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { line-height: 1.3; letter-spacing: -0.015em; }
+kbd {
+  font: 10px/1 var(--font-mono);
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-bottom-color: var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px) saturate(1.1);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-in {
+  max-width: var(--max);
+  margin: 0 auto;
+  height: 56px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.brand { display: flex; align-items: center; gap: 9px; font: 700 19px/1 var(--font-serif); }
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 6px;
+  background: var(--primary);
+  color: #fff;
+  font: 15px/1 var(--font-serif);
+}
+.mainnav { display: flex; align-items: center; gap: 2px; }
+.mainnav button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.mainnav button:hover { color: var(--ink); background: var(--surface-2); }
+.mainnav button.on { color: var(--primary-strong); background: var(--primary-soft); font-weight: 600; }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.searchbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--faint);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.searchbtn:hover { border-color: var(--line-strong); color: var(--muted); }
+
+/* 原型切换条（不属于正式界面） */
+.proto-bar {
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-2);
+}
+.proto-bar-in {
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 7px 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.proto-bar strong { font-weight: 600; color: var(--ink-2); }
+.proto-bar button {
+  border: 1px solid transparent;
+  background: none;
+  border-radius: 5px;
+  padding: 2px 8px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 11.5px;
+}
+.proto-bar button:hover { background: var(--surface); color: var(--ink); }
+.proto-bar button.on { background: var(--surface); border-color: var(--line); color: var(--primary-strong); font-weight: 600; }
+
+/* ---------- 页面骨架 ---------- */
+.page {
+  display: none;
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 26px 24px 88px;
+}
+.page.on { display: block; }
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+.page-head h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.025em; }
+.page-head h1 small { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 8px; letter-spacing: 0; }
+.lede { margin-top: 5px; font-size: 13px; color: var(--muted); }
+.crumb { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: inline-block; }
+.crumb:hover { color: var(--primary-strong); }
+.head-actions { display: flex; align-items: center; gap: 8px; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 6px 12px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--line-strong); color: var(--ink); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.primary:hover { background: var(--primary-strong); border-color: var(--primary-strong); color: #fff; }
+.text-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--primary-strong);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.text-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- 指标条 ---------- */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 26px;
+}
+.metric {
+  display: block;
+  padding: 14px 20px 15px;
+  border-left: 1px solid var(--line);
+}
+.metric:first-child { border-left: 0; padding-left: 0; }
+.metric span { display: block; font-size: 12px; color: var(--muted); }
+.metric b { display: block; font: 600 28px/1.25 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; margin-top: 2px; }
+.metric b.accent { color: var(--accent-strong); }
+.metric small { display: block; font-size: 11.5px; color: var(--faint); }
+
+/* ---------- 栅格与内容块 ---------- */
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.62fr) minmax(280px, 0.9fr);
+  gap: 38px;
+  align-items: start;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 258px;
+  gap: 34px;
+  align-items: start;
+}
+.block { padding: 0 0 22px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
+.block.last { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+.block-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.block-head h2 { font-size: 15.5px; font-weight: 650; }
+.block-head .more { font-size: 12px; color: var(--muted); }
+.block-head .more:hover { color: var(--primary-strong); }
+.block-note { font-size: 12px; color: var(--muted); margin: -6px 0 12px; }
+
+/* 分段切换 */
+.seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--surface-2); border-radius: 7px; }
+.seg button {
+  border: 0;
+  background: none;
+  border-radius: 5px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button.on { background: var(--surface); color: var(--primary-strong); font-weight: 600; box-shadow: 0 1px 2px rgb(30 33 29 / 8%); }
+
+/* ---------- 列表行 ---------- */
+.list { border-top: 1px solid var(--line); }
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--line-soft);
+  transition: background 0.12s;
+}
+.row:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.row.no-border { border-bottom: 0; }
+.row-main { flex: 1 1 auto; min-width: 0; }
+.row-title { font-size: 13.5px; font-weight: 550; color: var(--ink); }
+.row:hover .row-title { color: var(--primary-strong); }
+.row-sub { margin-top: 2px; font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.row-side { flex: none; text-align: right; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.row-side small { display: block; color: var(--faint); font-size: 11px; }
+.row-side.overdue { color: var(--accent-strong); font-weight: 600; }
+
+/* 状态点 */
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; background: var(--faint); }
+.dot.open { background: var(--accent); }
+.dot.done { background: var(--ok); }
+.dot.hold { background: var(--faint); }
+.dot.work { background: var(--dom-work); }
+.dot.study { background: var(--dom-study); }
+.dot.personal { background: var(--dom-personal); }
+.dot.meta { background: var(--dom-meta); }
+
+/* 标签：中性胶囊 + 小圆点；状态才带底色 */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 11px;
+  line-height: 1.65;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.chip .dot { width: 6px; height: 6px; }
+.chip.id { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.02em; }
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.status.open { color: var(--accent-strong); background: var(--accent-soft); border-color: var(--accent-line); }
+.status.done { color: var(--ok); background: var(--ok-soft); border-color: var(--ok-line); }
+.status.hold { color: var(--muted); background: var(--surface-2); border-color: var(--line); }
+
+/* 进度条 */
+.bar { display: block; height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
+.row-progress { flex: 0 0 140px; display: flex; align-items: center; gap: 8px; }
+.row-progress .bar { flex: 1; }
+.row-progress .pct { font: 11px/1 var(--font-mono); color: var(--muted); min-width: 32px; text-align: right; }
+
+/* ---------- 首页 ---------- */
+.chart-meta { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3%;
+  height: 150px;
+  padding: 18px 4px 22px;
+  border-bottom: 1px solid var(--line);
+  background: repeating-linear-gradient(to top, transparent 0 37px, var(--line-soft) 37px 38px);
+}
+.bar-col {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  font: 11px/1 var(--font-mono);
+  color: var(--muted);
+}
+.bar-col b { font-weight: 500; margin-bottom: 5px; color: var(--ink-2); }
+.bar-col i { display: block; width: 56%; max-height: calc(100% - 24px); background: #7ba295; border-radius: 4px 4px 0 0; }
+.bar-col.today i { background: var(--accent); }
+.bar-col small { position: absolute; top: 100%; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--faint); padding-top: 5px; }
+.bar-col.none b { color: var(--faint); }
+
+/* 右侧阅读提示 */
+.reading {
+  padding: 16px 18px;
+  border: 1px solid var(--primary-line);
+  border-left: 3px solid var(--primary);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--primary-soft);
+}
+.reading .kicker { font: 11px/1.5 var(--font-mono); letter-spacing: 0.04em; color: var(--primary-strong); text-transform: uppercase; }
+.reading h3 { margin: 6px 0 8px; font: 700 17px/1.45 var(--font-serif); }
+.reading p { font-size: 13px; line-height: 1.75; color: var(--ink-2); }
+.reading .text-btn { margin-top: 10px; }
+
+.week-progress { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; }
+.week-progress .bar { flex: 1; height: 5px; }
+.week-progress span { font: 11px/1 var(--font-mono); color: var(--muted); }
+
+/* ---------- 日历 ---------- */
+.toolbar { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+.month-nav { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); padding: 2px; }
+.month-nav button { width: 26px; height: 24px; border: 0; background: none; border-radius: 4px; color: var(--muted); cursor: pointer; }
+.month-nav button:hover { background: var(--surface-2); color: var(--ink); }
+.month-nav b { padding: 0 10px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.legend { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+.legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.cal-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+.cal-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px 14px; }
+.cal-head, .cal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) 84px; gap: 5px; }
+.cal-head { font-size: 11px; color: var(--faint); padding: 2px 2px 7px; }
+.cal-head span { padding-left: 2px; }
+.cal-row + .cal-row { margin-top: 5px; }
+.cell {
+  position: relative;
+  height: 62px;
+  padding: 5px 7px;
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+.cell:hover { border-color: var(--primary-line); }
+.cell.other { background: transparent; border-color: transparent; color: var(--faint); }
+.cell.other.has { background: var(--surface-2); border-color: var(--line-soft); }
+.cell .d { font: 11px/1 var(--font-mono); color: var(--muted); }
+.cell .n { align-self: flex-end; font: 600 14px/1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--ink-2); }
+.cell.h1 { background: #edf3f0; border-color: #dbe8e3; }
+.cell.h2 { background: #d7e6e0; border-color: #c2d9d0; }
+.cell.h3 { background: #b4d0c5; border-color: #9ec1b3; }
+.cell.h4 { background: #86b0a1; border-color: #6f9f8e; }
+.cell.h3 .d, .cell.h4 .d { color: #2a4a41; }
+.cell.h4 .n { color: #17322b; }
+.cell.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.cell.today .d { color: var(--accent-strong); font-weight: 700; }
+.cell .dom { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; display: flex; }
+.cell .dom i { display: block; height: 100%; }
+.dom .w { background: var(--dom-work); }
+.dom .s { background: var(--dom-study); }
+.dom .p { background: var(--dom-personal); }
+.dom .m { background: var(--dom-meta); }
+.weekrep {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 7px;
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.weekrep b { font: 500 10.5px/1.5 var(--font-mono); color: var(--primary-strong); }
+.weekrep.none { background: var(--surface-2); border-color: transparent; color: var(--faint); }
+.weekrep.none b { color: var(--faint); }
+
+.peek { border-top: 2px solid var(--ink); padding-top: 12px; }
+.peek-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.peek-head h2 { font-size: 16px; font-weight: 650; }
+.peek-head span { font-size: 11.5px; color: var(--muted); }
+.peek .entry { padding: 9px 0; border-top: 1px solid var(--line-soft); font-size: 13px; line-height: 1.65; }
+.peek .entry .t { font: 10.5px/1 var(--font-mono); color: var(--faint); margin-right: 7px; }
+.peek .entry p { margin-top: 3px; color: var(--ink-2); font-size: 12.5px; }
+.peek-stat { display: flex; gap: 22px; margin: 14px 0 12px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.peek-stat div span { display: block; font-size: 11px; color: var(--muted); }
+.peek-stat div b { font: 600 20px/1.3 var(--font-sans); font-variant-numeric: tabular-nums; }
+
+/* ---------- 某天 / 页签 / 筛选 ---------- */
+.day-headline { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.day-headline h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+.day-headline h1 small { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 8px; }
+.daynav { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+.daynav a:hover { color: var(--primary-strong); }
+.tabline { display: flex; gap: 20px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.tabline button {
+  position: relative;
+  border: 0;
+  background: none;
+  padding: 0 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tabline button:hover { color: var(--ink); }
+.tabline button.on { color: var(--ink); font-weight: 650; }
+.tabline button.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--primary); }
+.tabline button b { font: 400 10.5px/1 var(--font-mono); color: var(--faint); margin-left: 3px; }
+.filterbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.filterbar .seg { background: var(--surface); border: 1px solid var(--line); padding: 2px; }
+.filterbar .seg button.on { background: var(--primary-soft); color: var(--primary-strong); box-shadow: none; }
+.input {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--faint);
+  font-size: 12.5px;
+  min-width: 190px;
+}
+.input kbd { margin-left: auto; }
+.filterbar .spacer { flex: 1; }
+
+.timeline { border-top: 1px solid var(--line); }
+.tl-entry { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--line-soft); }
+.tl-time { font: 11px/1.7 var(--font-mono); color: var(--faint); padding-top: 1px; }
+.tl-body { min-width: 0; }
+.tl-title { font-size: 13.5px; line-height: 1.7; color: var(--ink); }
+.tl-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+.tl-sub { margin: 6px 0 0; padding-left: 15px; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
+.tl-sub li { margin: 2px 0; }
+.tl-title code { padding: 1px 5px; border-radius: 4px; background: var(--surface-2); font: 11.5px var(--font-mono); color: var(--ink-2); }
+
+.rail { border-top: 2px solid var(--ink); padding-top: 12px; }
+.rail + .rail { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 16px; }
+.rail h3 { font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; margin-bottom: 9px; }
+.rail-stats { display: flex; gap: 24px; margin-bottom: 10px; }
+.rail-stats span { display: block; font-size: 11px; color: var(--faint); }
+.rail-stats b { font: 600 22px/1.3 var(--font-sans); font-variant-numeric: tabular-nums; }
+.rail-stats b small { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 3px; }
+.dist-bar { display: flex; height: 6px; gap: 2px; border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
+.dist-bar i { display: block; height: 100%; }
+.dist-bar .w { background: var(--dom-work); }
+.dist-bar .s { background: var(--dom-study); }
+.dist-bar .p { background: var(--dom-personal); }
+.dist-bar .m { background: var(--dom-meta); }
+.dist-legend { display: grid; gap: 5px; font-size: 12px; color: var(--ink-2); }
+.dist-legend span { display: flex; align-items: center; gap: 7px; }
+.dist-legend b { margin-left: auto; font: 400 11px/1 var(--font-mono); color: var(--faint); }
+.rail-link { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); font-size: 12.5px; }
+.rail-link:last-child { border-bottom: 0; }
+.rail-link span { font-size: 11px; color: var(--faint); }
+.rail-link b { font: 500 11px/1 var(--font-mono); color: var(--ink-2); }
+.rail-link i { margin-left: auto; font-style: normal; color: var(--faint); }
+.rail-link:hover b, .rail-link:hover i { color: var(--primary-strong); }
+.rail-toc a { display: block; padding: 4px 0; font-size: 12.5px; color: var(--muted); }
+.rail-toc a:hover, .rail-toc a.on { color: var(--primary-strong); }
+.rail-toc a.on { font-weight: 600; }
+
+/* ---------- 任务 ---------- */
+.task-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 14px; }
+.task-head h1 { font-size: 25px; font-weight: 700; letter-spacing: -0.02em; }
+.task-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 8px; }
+.task-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.sum-item span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+.sum-item b { font-size: 14px; font-weight: 600; }
+.sum-item small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--faint); }
+.sum-progress { display: flex; align-items: center; gap: 10px; }
+.sum-progress .bar { flex: 1; height: 7px; }
+.sum-progress .pct { font: 600 15px/1 var(--font-sans); color: var(--ink); }
+.task-track { padding: 8px 2px 16px; margin-bottom: 6px; }
+.track-line { position: relative; height: 8px; border-radius: 999px; background: var(--surface-3); margin: 18px 0 12px; }
+.track-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 78%; border-radius: 999px; background: var(--primary); }
+.track-dot { position: absolute; top: 50%; width: 8px; height: 8px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--primary); box-shadow: 0 0 0 2px var(--surface); }
+.track-dot.open { background: var(--surface); border: 1.5px solid var(--accent); }
+.track-today { position: absolute; top: -8px; bottom: -8px; width: 2px; background: var(--accent); border-radius: 1px; }
+.track-scale { display: flex; justify-content: space-between; font: 10.5px/1.5 var(--font-mono); color: var(--faint); }
+.track-note { margin-top: 4px; font-size: 11.5px; color: var(--muted); text-align: center; }
+
+.checklist { border-top: 1px solid var(--line); }
+.check-group { padding: 12px 0 4px; border-bottom: 1px solid var(--line-soft); }
+.check-group-head { display: flex; align-items: center; gap: 9px; padding: 2px 0 7px; }
+.check-group-head .check { flex: none; }
+.check-group-head h3 { flex: 1; font-size: 13.5px; font-weight: 600; }
+.check-group-head .gprog { display: flex; align-items: center; gap: 7px; flex: 0 0 150px; }
+.check-group-head .gprog .bar { flex: 1; height: 5px; }
+.check-group-head .gprog span { font: 10.5px/1 var(--font-mono); color: var(--faint); }
+.check { width: 15px; height: 15px; border: 1.5px solid var(--line-strong); border-radius: 4px; display: inline-grid; place-items: center; flex: none; background: var(--surface); }
+.check.done { background: var(--ok); border-color: var(--ok); color: #fff; font-size: 10px; line-height: 1; }
+.check-item { display: flex; align-items: baseline; gap: 9px; padding: 5px 0 5px 26px; font-size: 13px; color: var(--ink-2); }
+.check-item.done { color: var(--faint); }
+.check-item .date { margin-left: auto; font: 10.5px/1.5 var(--font-mono); color: var(--faint); flex: none; }
+.check-item .check { width: 14px; height: 14px; position: relative; top: 2px; }
+
+/* ---------- 知识库 ---------- */
+.reader { display: grid; grid-template-columns: 292px minmax(0, 1fr); gap: 26px; align-items: start; }
+.doc-list-head { font-size: 11.5px; color: var(--muted); padding: 0 0 8px; border-bottom: 1px solid var(--line); }
+.doc-item { display: block; padding: 10px 10px 10px 12px; border-bottom: 1px solid var(--line-soft); transition: background 0.12s; }
+.doc-item:hover { background: var(--surface-2); }
+.doc-item.on { background: var(--primary-soft); box-shadow: inset 2px 0 0 var(--primary); }
+.doc-item .t { font-size: 13px; font-weight: 550; line-height: 1.55; color: var(--ink); }
+.doc-item.on .t { color: var(--primary-strong); }
+.doc-item .m { margin-top: 3px; font-size: 11px; color: var(--muted); }
+.article { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px 34px 30px; }
+.article .kicker { font-size: 11.5px; color: var(--primary-strong); letter-spacing: 0.02em; }
+.article h2 { margin: 8px 0 6px; font: 700 25px/1.4 var(--font-serif); letter-spacing: -0.01em; }
+.article .doc-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+.article .md { max-width: 700px; font-size: 15px; line-height: 1.85; color: var(--ink-2); }
+.article .md p { margin: 0 0 14px; }
+.article .md h3 { margin: 22px 0 8px; font-size: 17px; font-weight: 650; color: var(--ink); }
+.article .md code { padding: 1px 5px; border-radius: 4px; background: var(--surface-2); font: 12px var(--font-mono); color: var(--ink-2); }
+.callout { margin: 18px 0; padding: 12px 15px; border-left: 3px solid var(--primary); background: var(--primary-soft); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: 13.5px; line-height: 1.75; color: var(--ink-2); }
+.callout b { display: block; font-size: 12px; color: var(--primary-strong); margin-bottom: 3px; }
+.article-foot { display: flex; gap: 16px; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.5px; }
+
+/* ---------- 样式规范 ---------- */
+.spec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 40px; }
+.spec-block { padding-top: 14px; border-top: 2px solid var(--ink); }
+.spec-block h2 { font-size: 15.5px; font-weight: 650; margin-bottom: 4px; }
+.spec-block .hint { font-size: 12px; color: var(--muted); margin-bottom: 14px; line-height: 1.7; }
+.swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.swatch { border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--surface); }
+.swatch i { display: block; height: 40px; }
+.swatch span { display: block; padding: 5px 7px 6px; font-size: 11px; color: var(--ink-2); }
+.swatch b { display: block; font: 500 10px/1.4 var(--font-mono); color: var(--faint); }
+.type-row { display: flex; align-items: baseline; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line-soft); }
+.type-row span { flex: 0 0 92px; font-size: 11px; color: var(--faint); }
+.demo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; }
+.demo-row + .demo-row { border-top: 1px solid var(--line-soft); }
+.demo-row .label { flex: 0 0 92px; font-size: 11px; color: var(--faint); }
+.style-note { font-size: 12.5px; line-height: 1.8; color: var(--ink-2); }
+.style-note li { margin: 3px 0; }
+.style-note code { padding: 1px 5px; border-radius: 4px; background: var(--surface-2); font: 11.5px var(--font-mono); }
+.spec-list { margin: 0; padding: 0; list-style: none; }
+.spec-list li { padding: 7px 0; border-bottom: 1px solid var(--line-soft); font-size: 12.5px; color: var(--ink-2); }
+.spec-list li b { color: var(--ink); font-weight: 600; }
+
+/* ---------- 学习：问答列表 ---------- */
+.qa { border-top: 1px solid var(--line); }
+.qa-item { border-bottom: 1px solid var(--line-soft); }
+.qa-item summary {
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 11px 0;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--ink);
+  cursor: pointer;
+}
+.qa-item summary::-webkit-details-marker { display: none; }
+.qa-item summary .chip { margin-left: auto; flex: none; }
+.qa-item[open] summary { color: var(--primary-strong); }
+.qa-idx { font: 10.5px/1.6 var(--font-mono); color: var(--faint); flex: none; }
+.qa-body { padding: 0 0 15px 27px; max-width: 700px; font-size: 14px; line-height: 1.85; color: var(--ink-2); }
+.qa-body p { margin: 0 0 10px; }
+.qa-body p:last-child { margin-bottom: 0; }
+.qa-body code { padding: 1px 5px; border-radius: 4px; background: var(--surface-2); font: 12px var(--font-mono); color: var(--ink-2); }
+.step-rail { display: grid; gap: 9px; }
+.step-rail a { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; padding: 2px 0; }
+.step-rail span { font: 10.5px/1.6 var(--font-mono); color: var(--faint); flex: none; }
+.step-rail b { font-weight: 500; color: var(--ink-2); }
+.step-rail a.done b { color: var(--faint); text-decoration: line-through; }
+.step-rail a.now b { color: var(--accent-strong); font-weight: 600; }
+.step-rail a:hover b { color: var(--primary-strong); }
+
+@media (max-width: 900px) {
+  .cols, .split, .cal-layout, .reader, .spec-grid { grid-template-columns: 1fr; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric:nth-child(3) { border-left: 0; padding-left: 0; }
+  .mainnav { display: none; }
+  .searchbtn { display: none; }
+  .task-summary { grid-template-columns: 1fr; }
+  .row-progress { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="#" onclick="return false"><span class="brand-mark">册</span>Almanac</a>
+    <nav class="mainnav">
+      <button data-nav="home" class="on">首页</button>
+      <button data-nav="task">工作</button>
+      <button data-nav="study">学习</button>
+      <button data-nav="knowledge">知识库</button>
+      <button data-nav="calendar">回顾</button>
+    </nav>
+    <div class="top-right">
+      <button class="searchbtn">搜索或跳转 <kbd>Ctrl K</kbd></button>
+    </div>
+  </div>
+</header>
+
+<div class="proto-bar">
+  <div class="proto-bar-in">
+    <strong>视觉重设计原型</strong>
+    <span>切换页面：</span>
+    <button data-nav="home" class="on">首页</button>
+    <button data-nav="calendar">日志日历</button>
+    <button data-nav="day">某一天</button>
+    <button data-nav="task">任务详情</button>
+    <button data-nav="study">学习</button>
+    <button data-nav="knowledge">知识库</button>
+    <button data-nav="review">回顾</button>
+    <button data-nav="spec">样式规范</button>
+  </div>
+</div>
+
+<!-- ============================== 首页 ============================== -->
+<main class="page on" id="view-home">
+  <header class="page-head">
+    <div>
+      <h1>12 月 24 日 <small>星期四</small></h1>
+      <p class="lede">今日 1 条流水 · 1 项任务进行中 · 2 个问题待跟进</p>
+    </div>
+    <div class="head-actions">
+      <button class="btn">查看今天</button>
+      <button class="btn primary">添加记录</button>
+    </div>
+  </header>
+
+  <div class="metrics">
+    <a class="metric" href="#" onclick="return false"><span>今日流水</span><b>1</b><small>昨日 1 条</small></a>
+    <a class="metric" href="#" onclick="return false"><span>进行中任务</span><b>1</b><small>12 月 31 日到期</small></a>
+    <a class="metric" href="#" onclick="return false"><span>待跟进问题</span><b class="accent">2</b><small>共 21 个问题</small></a>
+    <a class="metric" href="#" onclick="return false"><span>本周学习</span><b>0 / 4</b><small>计划 5.5 小时</small></a>
+  </div>
+
+  <div class="cols">
+    <div>
+      <section class="block">
+        <div class="block-head"><h2>待处理</h2><a class="more" href="#">全部任务与问题 →</a></div>
+        <div class="list">
+          <a class="row" href="#">
+            <span class="dot open"></span>
+            <div class="row-main">
+              <div class="row-title">配置审计平台：采集部分 <span class="chip id">T-001</span></div>
+              <div class="row-sub"><span>任务</span><span>·</span><span>下一项：生产跳板机</span></div>
+            </div>
+            <div class="row-progress"><span class="bar"><i style="width:78%"></i></span><span class="pct">78%</span></div>
+            <div class="row-side">12 月 31 日<small>还剩 7 天</small></div>
+          </a>
+          <a class="row" href="#">
+            <span class="dot open"></span>
+            <div class="row-main">
+              <div class="row-title">Kafka 新脚本输出格式与审计约定的来源分组格式不一致</div>
+              <div class="row-sub"><span>问题</span><span>·</span><span>进行中</span><span>·</span><span>配置审计平台</span></div>
+            </div>
+            <div class="row-side">12-22<small>2 天前</small></div>
+          </a>
+          <a class="row no-border" href="#">
+            <span class="dot open"></span>
+            <div class="row-main">
+              <div class="row-title">Kafka node-role 在节点 IP 上连上了但找不到持有端口的进程</div>
+              <div class="row-sub"><span>问题</span><span>·</span><span>进行中</span><span>·</span><span>配置审计平台</span></div>
+            </div>
+            <div class="row-side">12-21<small>3 天前</small></div>
+          </a>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="block-head">
+          <h2>记录趋势</h2>
+          <div class="seg"><button class="on">近 7 天</button><button>近 14 天</button></div>
+        </div>
+        <div class="chart-meta">12 月 18 日至 24 日 · 226 条流水 · 5 天有记录</div>
+        <div class="bars">
+          <div class="bar-col"><b>52</b><i style="height:56px"></i><small>18</small></div>
+          <div class="bar-col none"><b>–</b><small>19</small></div>
+          <div class="bar-col none"><b>–</b><small>20</small></div>
+          <div class="bar-col"><b>82</b><i style="height:88px"></i><small>21</small></div>
+          <div class="bar-col"><b>90</b><i style="height:98px"></i><small>22</small></div>
+          <div class="bar-col"><b>1</b><i style="height:3px"></i><small>23</small></div>
+          <div class="bar-col today"><b>1</b><i style="height:3px"></i><small>24</small></div>
+        </div>
+      </section>
+
+      <section class="block last">
+        <div class="block-head"><h2>最近动态</h2><a class="more" href="#">按日回顾 →</a></div>
+        <div class="list">
+          <a class="row no-border" href="#">
+            <span class="dot personal"></span>
+            <div class="row-main">
+              <div class="row-title">Kafka 入口填的是 IP，为什么还报域名解析失败？</div>
+              <div class="row-sub"><span>开发实践</span><span>·</span><span>配置审计平台</span></div>
+            </div>
+            <div class="row-side">12-22</div>
+          </a>
+        </div>
+      </section>
+    </div>
+
+    <aside>
+      <section class="block">
+        <div class="block-head"><h2>本周学习</h2><a class="more" href="#">周计划 →</a></div>
+        <div class="week-progress"><span class="bar"><i style="width:0%"></i></span><span>0 / 4</span></div>
+        <div class="list">
+          <a class="row" href="#"><span class="dot study"></span><div class="row-main"><div class="row-title">Kafka 基础概念</div><div class="row-sub">约 2h</div></div></a>
+          <a class="row" href="#"><span class="dot study"></span><div class="row-main"><div class="row-title">Docker：第 2 步 镜像</div><div class="row-sub">约 1.5h · 有学习路线</div></div></a>
+          <a class="row no-border" href="#"><span class="dot study"></span><div class="row-main"><div class="row-title">采集器 runner 任务设计</div><div class="row-sub">约 1h</div></div></a>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="reading">
+          <div class="kicker">最近开发学习 · 12.21</div>
+          <h3>Kafka 断连，先查什么？</h3>
+          <p>从一次误判开始，读懂连接、进程权限与任务作用域。先分清观察和推测，再决定查哪一步。</p>
+          <button class="text-btn">阅读 4 个问题 →</button>
+        </div>
+      </section>
+
+      <section class="block last">
+        <div class="block-head"><h2>快速进入</h2></div>
+        <a class="rail-link" href="#"><span>日志</span><b>12 月</b><i>›</i></a>
+        <a class="rail-link" href="#"><span>任务</span><b>1 进行中</b><i>›</i></a>
+        <a class="rail-link" href="#"><span>知识库</span><b>32 篇笔记</b><i>›</i></a>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<!-- ============================== 日历 ============================== -->
+<main class="page" id="view-calendar">
+  <header class="page-head">
+    <div>
+      <h1>日志</h1>
+      <p class="lede">2026 年 12 月 · 18 天有记录 · 4,056 条流水</p>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="month-nav"><button>‹</button><b>2026 年 12 月</b><button>›</button></div>
+    <div class="legend">
+      <span>少</span><i style="background:#edf3f0"></i><i style="background:#d7e6e0"></i><i style="background:#b4d0c5"></i><i style="background:#86b0a1"></i><span>多</span>
+    </div>
+  </div>
+
+  <div class="cal-layout">
+    <div class="cal-panel">
+      <div class="cal-head">
+        <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span><span>周报</span>
+      </div>
+      <div class="cal-row">
+        <span class="cell other has"><span class="d">30</span><span class="n">132</span></span>
+        <span class="cell h2"><span class="d">1</span><span class="n">111</span><span class="dom"><i class="w" style="flex:4"></i><i class="s" style="flex:1"></i></span></span>
+        <span class="cell h2"><span class="d">2</span><span class="n">104</span><span class="dom"><i class="w" style="flex:1"></i><i class="p" style="flex:3"></i><i class="m" style="flex:1"></i></span></span>
+        <span class="cell h4"><span class="d">3</span><span class="n">578</span><span class="dom"><i class="w" style="flex:1"></i><i class="p" style="flex:2"></i></span></span>
+        <span class="cell h3"><span class="d">4</span><span class="n">291</span><span class="dom"><i class="w" style="flex:3"></i><i class="p" style="flex:1"></i></span></span>
+        <span class="cell"><span class="d">5</span></span>
+        <span class="cell"><span class="d">6</span></span>
+        <a class="weekrep" href="#"><b>W49</b><span>周报</span></a>
+      </div>
+      <div class="cal-row">
+        <span class="cell h2"><span class="d">7</span><span class="n">265</span><span class="dom"><i class="w" style="flex:1"></i><i class="p" style="flex:3"></i></span></span>
+        <span class="cell h3"><span class="d">8</span><span class="n">417</span><span class="dom"><i class="w" style="flex:1"></i><i class="p" style="flex:1"></i></span></span>
+        <span class="cell h3"><span class="d">9</span><span class="n">425</span><span class="dom"><i class="w" style="flex:3"></i><i class="p" style="flex:1"></i></span></span>
+        <span class="cell h2"><span class="d">10</span><span class="n">333</span><span class="dom"><i class="w" style="flex:1"></i><i class="p" style="flex:2"></i></span></span>
+        <span class="cell h2"><span class="d">11</span><span class="n">127</span><span class="dom"><i class="w" style="flex:2"></i><i class="p" style="flex:1"></i></span></span>
+        <span class="cell"><span class="d">12</span></span>
+        <span class="cell"><span class="d">13</span></span>
+        <a class="weekrep" href="#"><b>W50</b><span>周报</span></a>
+      </div>
+      <div class="cal-row">
+        <span class="cell h2"><span class="d">14</span><span class="n">150</span><span class="dom"><i class="w" style="flex:1"></i><i class="p" style="flex:2"></i></span></span>
+        <span class="cell h2"><span class="d">15</span><span class="n">158</span><span class="dom"><i class="w" style="flex:1"></i><i class="p" style="flex:1"></i></span></span>
+        <span class="cell h2"><span class="d">16</span><span class="n">120</span><span class="dom"><i class="w" style="flex:1"></i><i class="p" style="flex:2"></i></span></span>
+        <span class="cell h2"><span class="d">17</span><span class="n">145</span><span class="dom"><i class="w" style="flex:1"></i><i class="p" style="flex:2"></i></span></span>
+        <span class="cell h2"><span class="d">18</span><span class="n">150</span><span class="dom"><i class="w" style="flex:1"></i><i class="p" style="flex:2"></i></span></span>
+        <span class="cell"><span class="d">19</span></span>
+        <span class="cell"><span class="d">20</span></span>
+        <a class="weekrep" href="#"><b>W51</b><span>周报</span></a>
+      </div>
+      <div class="cal-row">
+        <span class="cell h3"><span class="d">21</span><span class="n">321</span><span class="dom"><i class="w" style="flex:1"></i><i class="p" style="flex:3"></i></span></span>
+        <span class="cell h3"><span class="d">22</span><span class="n">359</span><span class="dom"><i class="w" style="flex:2"></i><i class="p" style="flex:2"></i></span></span>
+        <span class="cell h1"><span class="d">23</span><span class="n">1</span><span class="dom"><i class="m" style="flex:1"></i></span></span>
+        <span class="cell today h1"><span class="d">24</span><span class="n">1</span><span class="dom"><i class="w" style="flex:1"></i></span></span>
+        <span class="cell other"><span class="d">25</span></span>
+        <span class="cell other"><span class="d">26</span></span>
+        <span class="cell other"><span class="d">27</span></span>
+        <span class="weekrep none"><b>W52</b></span>
+      </div>
+      <div class="cal-row">
+        <span class="cell other"><span class="d">28</span></span>
+        <span class="cell other"><span class="d">29</span></span>
+        <span class="cell other"><span class="d">30</span></span>
+        <span class="cell other"><span class="d">31</span></span>
+        <span class="cell other"><span class="d">1</span></span>
+        <span class="cell other"><span class="d">2</span></span>
+        <span class="cell other"><span class="d">3</span></span>
+        <span class="weekrep none"><b>W53</b></span>
+      </div>
+    </div>
+
+    <aside class="peek">
+      <div class="peek-head"><h2>12 月 24 日 <small style="font-size:12px;color:var(--muted)">星期四</small></h2><span>1 条</span></div>
+      <div class="entry"><span class="t">09:00</span>上午继续参加萤石新人培训</div>
+      <div class="peek-stat">
+        <div><span>本月记录</span><b>4,056</b></div>
+        <div><span>有记录</span><b>18 天</b></div>
+      </div>
+      <button class="btn">查看当天 →</button>
+      <div class="rail" style="margin-top:22px">
+        <h3>本月总结</h3>
+        <a class="rail-link" href="#"><span>月报</span><b>2026-12</b><i>未生成</i></a>
+        <a class="rail-link" href="#"><span>周报</span><b>W52</b><i>未生成</i></a>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- ============================== 某一天 ============================== -->
+<main class="page" id="view-day">
+  <div class="day-headline">
+    <div>
+      <h1>2026-12-03 <small>星期四</small></h1>
+      <p class="lede">578 条记录 · 工作 191 · 个人 378 · 学习 9</p>
+    </div>
+    <div class="daynav"><a href="#">← 12 月 2 日</a><a href="#">12 月 4 日 →</a></div>
+  </div>
+
+  <div class="split">
+    <div>
+      <div class="tabline">
+        <button class="on">流水 <b>578</b></button>
+        <button>整理</button>
+      </div>
+      <div class="filterbar">
+        <div class="seg"><button class="on">全部</button><button>工作</button><button>学习</button><button>个人</button></div>
+        <label class="input">筛选当前条目 <kbd>/</kbd></label>
+        <span class="spacer"></span>
+        <button class="btn">类型：全部</button>
+      </div>
+      <div class="timeline">
+        <div class="tl-entry">
+          <span class="tl-time">09:12</span>
+          <div class="tl-body">
+            <div class="tl-title">整理「配置审计平台」原型稿，确认采集、审计和状态页的布局</div>
+            <div class="tl-meta"><span class="chip"><i class="dot work"></i>工作</span><span class="chip">决定</span><span class="chip">原型</span></div>
+            <ul class="tl-sub">
+              <li>理由：先固定信息层级，再补交互细节，避免后面反复返工。</li>
+              <li>待确认：详情页的关联问题是否放到右侧栏。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="tl-entry">
+          <span class="tl-time">10:35</span>
+          <div class="tl-body">
+            <div class="tl-title">为采集器补<a href="#" style="color:var(--primary-strong);text-decoration:underline;text-underline-offset:2px">端口占用排查</a>记录，确认监听地址与进程权限</div>
+            <div class="tl-meta"><span class="chip"><i class="dot work"></i>工作</span><span class="chip">排查</span></div>
+            <ul class="tl-sub">
+              <li>先看 <code>ss -lntp</code> 再查进程能否读到 fd；两步分开记录。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="tl-entry">
+          <span class="tl-time">14:20</span>
+          <div class="tl-body">
+            <div class="tl-title">读完 Kafka 认证与端口排查资料，整理成「先分清哪一步失败」的判断顺序</div>
+            <div class="tl-meta"><span class="chip"><i class="dot study"></i>学习</span><span class="chip">学到</span><span class="chip">Kafka</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside>
+      <div class="rail">
+        <h3>这一天</h3>
+        <div class="rail-stats">
+          <div><span>记录</span><b>578<small>条</small></b></div>
+          <div><span>归属</span><b>3<small>类</small></b></div>
+        </div>
+        <div class="dist-bar"><i class="w" style="flex:191"></i><i class="s" style="flex:9"></i><i class="p" style="flex:378"></i></div>
+        <div class="dist-legend">
+          <span><i class="dot personal"></i>个人 <b>378</b></span>
+          <span><i class="dot work"></i>工作 <b>191</b></span>
+          <span><i class="dot study"></i>学习 <b>9</b></span>
+        </div>
+      </div>
+      <div class="rail">
+        <h3>相关总结</h3>
+        <a class="rail-link" href="#"><span>本周</span><b>2026-W49</b><i>›</i></a>
+        <a class="rail-link" href="#"><span>本月</span><b>2026-12</b><i>›</i></a>
+      </div>
+      <div class="rail rail-toc">
+        <h3>本页目录</h3>
+        <a href="#" class="on">工作整理</a>
+        <a href="#">配置审计平台</a>
+        <a href="#">本机服务与工具</a>
+        <a href="#">其他整理</a>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- ============================== 任务详情 ============================== -->
+<main class="page" id="view-task">
+  <a class="crumb" href="#">← 工作任务</a>
+  <div class="task-head">
+    <div>
+      <h1>配置审计平台：采集部分</h1>
+      <div class="task-meta">
+        <span class="status open">进行中</span>
+        <span class="chip id">T-001</span>
+        <span class="chip"><i class="dot work"></i>配置审计平台</span>
+        <span class="chip">截止 2026-12-31 · 还剩 7 天</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="task-summary">
+    <div class="sum-item">
+      <span>子任务进度</span>
+      <div class="sum-progress"><span class="bar"><i style="width:78%"></i></span><span class="pct">78%</span></div>
+      <small>32 / 41 项已完成</small>
+    </div>
+    <div class="sum-item"><span>下一项</span><b>生产跳板机</b><small>节点 12-24</small></div>
+    <div class="sum-item"><span>待决</span><b>7 项</b><small>相关问题 1 个</small></div>
+  </div>
+
+  <div class="task-track">
+    <div class="track-line">
+      <i class="track-fill"></i>
+      <span class="track-dot" style="left:6%"></span>
+      <span class="track-dot" style="left:18%"></span>
+      <span class="track-dot" style="left:32%"></span>
+      <span class="track-dot" style="left:45%"></span>
+      <span class="track-dot" style="left:58%"></span>
+      <span class="track-dot" style="left:66%"></span>
+      <span class="track-today" style="left:74%"></span>
+      <span class="track-dot open" style="left:82%"></span>
+      <span class="track-dot open" style="left:92%"></span>
+    </div>
+    <div class="track-scale"><span>11-19</span><span>01-12</span></div>
+    <div class="track-note">松绿填充 = 完成度 · 实心点 = 已完成 · 空心点 = 待完成 · 竖线 = 今天</div>
+  </div>
+
+  <div class="tabline">
+    <button class="on">子任务 <b>32/41</b></button>
+    <button>节点 <b>28</b></button>
+    <button>待决 <b>7</b></button>
+    <button>资料</button>
+    <button>流水 <b>430</b></button>
+    <button>相关问题 <b>1</b></button>
+  </div>
+
+  <div class="split">
+    <div class="checklist">
+      <div class="check-group">
+        <div class="check-group-head">
+          <span class="check done">✓</span>
+          <h3>原型与采集展示</h3>
+          <div class="gprog"><span class="bar"><i style="width:100%"></i></span><span>3/3</span></div>
+        </div>
+        <div class="check-item done"><span class="check done">✓</span><span>完成初版原型图，交给新丰查看</span><span class="date">11-23</span></div>
+        <div class="check-item done"><span class="check done">✓</span><span>与坤鹏的原型图对齐：采集产出内容与格式</span><span class="date">11-24</span></div>
+        <div class="check-item done"><span class="check done">✓</span><span>合并采集与审计两套原型，重做完整版原型图</span><span class="date">11-24</span></div>
+      </div>
+      <div class="check-group">
+        <div class="check-group-head">
+          <span class="check"></span>
+          <h3>MySQL 采集接入</h3>
+          <div class="gprog"><span class="bar"><i style="width:86%"></i></span><span>6/7</span></div>
+        </div>
+        <div class="check-item done"><span class="check done">✓</span><span>简易脚本编写</span><span class="date">12-04</span></div>
+        <div class="check-item done"><span class="check done">✓</span><span>执行器服务编写</span><span class="date">12-07</span></div>
+        <div class="check-item"><span class="check"></span><span>生产跳板机联调</span><span class="date">12-24</span></div>
+      </div>
+      <div class="check-group" style="border-bottom:0">
+        <div class="check-group-head">
+          <span class="check"></span>
+          <h3>Kafka 采集接入</h3>
+          <div class="gprog"><span class="bar"><i style="width:27%"></i></span><span>3/11</span></div>
+        </div>
+        <div class="check-item done"><span class="check done">✓</span><span>核对 broker 与控制器监听端口</span><span class="date">12-21</span></div>
+        <div class="check-item"><span class="check"></span><span>来源分组格式与审计对齐</span><span class="date">待排期</span></div>
+      </div>
+    </div>
+
+    <aside>
+      <div class="rail">
+        <h3>待决问题</h3>
+        <div class="list">
+          <a class="row" href="#" style="padding:8px 0"><span class="dot open"></span><div class="row-main"><div class="row-title" style="font-size:12.5px;font-weight:500">来源分组字段由前端还是后端拼接？</div></div></a>
+          <a class="row no-border" href="#" style="padding:8px 0"><span class="dot open"></span><div class="row-main"><div class="row-title" style="font-size:12.5px;font-weight:500">生产环境的审计窗口时间范围</div></div></a>
+        </div>
+      </div>
+      <div class="rail">
+        <h3>相关问题</h3>
+        <div class="list">
+          <a class="row no-border" href="#" style="padding:8px 0"><span class="dot open"></span><div class="row-main"><div class="row-title" style="font-size:12.5px;font-weight:500">Kafka 脚本输出格式与审计来源分组不一致</div><div class="row-sub">进行中 · 12-22</div></div></a>
+        </div>
+      </div>
+      <div class="rail">
+        <h3>最近节点</h3>
+        <a class="rail-link" href="#"><span>12-24</span><b>生产跳板机联调</b></a>
+        <a class="rail-link" href="#"><span>12-21</span><b>核对监听端口</b></a>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- ============================== 学习 ============================== -->
+<main class="page" id="view-study">
+  <header class="page-head">
+    <div>
+      <h1>学习</h1>
+      <p class="lede">第 52 周 · 计划 5.5 小时 · 4 项学习内容</p>
+    </div>
+    <div class="head-actions"><button class="btn">学习主线 →</button></div>
+  </header>
+
+  <div class="tabline">
+    <button class="on">每日学习</button>
+    <button>周计划</button>
+    <button>学习路线</button>
+  </div>
+
+  <div class="split">
+    <div>
+      <div class="block-head">
+        <h2>12 月 21 日 · 开发实践</h2>
+        <a class="more" href="#">完整笔记 →</a>
+      </div>
+      <p class="block-note">昨天最值得记住的一件事：先分清观察和推测，再决定查哪一步。</p>
+      <div class="qa">
+        <details class="qa-item" open>
+          <summary><span class="qa-idx">01</span><span>Kafka 提示缺认证，为什么先查连到了谁？</span><span class="chip">网络</span></summary>
+          <div class="qa-body">
+            <p>连接断开是观察，缺少认证是推测。客户端通过入口拿到节点地址簿，后续查询可能再按其中某台 broker 公布的地址连接。</p>
+            <p>核对实际目标后发现，这次把供控制器协调使用的监听端口当成了普通客户端入口。先把「连到了哪里」和「服务端怎么拒绝」分开，再决定查端口还是查认证。</p>
+          </div>
+        </details>
+        <details class="qa-item">
+          <summary><span class="qa-idx">02</span><span>端口明明在监听，脚本为什么说找不到进程？</span><span class="chip">系统</span></summary>
+          <div class="qa-body">
+            <p>执行账号无法读取进程的文件描述符。没有权限观察和确实不存在，需要分开报告。</p>
+          </div>
+        </details>
+        <details class="qa-item">
+          <summary><span class="qa-idx">03</span><span>对象名去重了，为什么还报「任务合并异常」？</span><span class="chip">后端</span></summary>
+          <div class="qa-body">
+            <p>集群级结果可以被多个成员共享，执行地点与结果作用域是两个不同的判断。</p>
+          </div>
+        </details>
+        <details class="qa-item">
+          <summary><span class="qa-idx">04</span><span>LSV 显示「已退出」，为什么应该允许启动？</span><span class="chip">服务</span></summary>
+          <div class="qa-body">
+            <p>旧 PID 文件仍在。退出可以提醒，端口冲突才需要阻止启动。</p>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <aside>
+      <div class="rail">
+        <h3>本周计划 · 第 52 周</h3>
+        <div class="week-progress"><span class="bar"><i style="width:0%"></i></span><span>0 / 4</span></div>
+        <div class="list">
+          <a class="row" href="#" style="padding:8px 0"><span class="check"></span><div class="row-main"><div class="row-title" style="font-size:12.5px;font-weight:500">Kafka 基础概念</div><div class="row-sub">约 2h</div></div></a>
+          <a class="row" href="#" style="padding:8px 0"><span class="check"></span><div class="row-main"><div class="row-title" style="font-size:12.5px;font-weight:500">Docker：第 2 步 镜像</div><div class="row-sub">约 1.5h · 有学习路线</div></div></a>
+          <a class="row" href="#" style="padding:8px 0"><span class="check"></span><div class="row-main"><div class="row-title" style="font-size:12.5px;font-weight:500">采集器 runner 任务设计</div><div class="row-sub">约 1h</div></div></a>
+          <a class="row no-border" href="#" style="padding:8px 0"><span class="check"></span><div class="row-main"><div class="row-title" style="font-size:12.5px;font-weight:500">上周代码精读</div><div class="row-sub">约 1h</div></div></a>
+        </div>
+      </div>
+      <div class="rail">
+        <h3>学习路线</h3>
+        <div class="step-rail">
+          <a href="#" class="done"><span>01</span><b>概念与环境</b></a>
+          <a href="#" class="now"><span>02</span><b>镜像</b></a>
+          <a href="#"><span>03</span><b>运行</b></a>
+          <a href="#"><span>04</span><b>Compose（可选）</b></a>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- ============================== 知识库 ============================== -->
+<main class="page" id="view-knowledge">
+  <header class="page-head">
+    <div>
+      <h1>知识库</h1>
+      <p class="lede">32 篇笔记 · 按类型、领域和项目筛选</p>
+    </div>
+  </header>
+
+  <div class="filterbar">
+    <label class="input" style="flex:1 1 280px;max-width:420px">搜索标题、正文或关键词 <kbd>/</kbd></label>
+    <button class="btn">类型：全部 ▾</button>
+    <button class="btn">领域：全部 ▾</button>
+    <button class="btn">项目：全部 ▾</button>
+  </div>
+
+  <div class="reader">
+    <section aria-label="笔记列表">
+      <div class="doc-list-head">32 篇笔记 · 按更新时间</div>
+      <a class="doc-item on" href="#" onclick="return false">
+        <div class="t">Kafka 入口填的是 IP，为什么还报域名解析失败？</div>
+        <div class="m">开发实践 · 配置审计平台 · 12-22</div>
+      </a>
+      <a class="doc-item" href="#" onclick="return false">
+        <div class="t">导航已经在最上层，为什么还看得见列表文字？</div>
+        <div class="m">开发实践 · 本机服务与工具 · 12-22</div>
+      </a>
+      <a class="doc-item" href="#" onclick="return false">
+        <div class="t">脚本输出为什么只认一个 JSON 对象？</div>
+        <div class="m">代码精读 · 配置审计平台 · 12-21</div>
+      </a>
+      <a class="doc-item" href="#" onclick="return false">
+        <div class="t">提交索引为什么不能超出脚本目录？</div>
+        <div class="m">代码精读 · 配置审计平台 · 12-21</div>
+      </a>
+      <a class="doc-item" href="#" onclick="return false">
+        <div class="t">任务重传为什么会建出两份？</div>
+        <div class="m">代码精读 · 后端 · 12-21</div>
+      </a>
+      <a class="doc-item" href="#" onclick="return false">
+        <div class="t">TLS 握手：连接已经加密，为什么还要验证证书？</div>
+        <div class="m">技术专题 · 未关联 · 12-18</div>
+      </a>
+      <a class="doc-item" href="#" onclick="return false">
+        <div class="t">CMDB 与监控的边界</div>
+        <div class="m">技术专题 · 未关联 · 12-18</div>
+      </a>
+    </section>
+
+    <article class="article">
+      <div class="kicker">开发实践 / 配置审计平台</div>
+      <h2>Kafka 入口填的是 IP，为什么还报域名解析失败？</h2>
+      <div class="doc-meta">
+        <span class="chip"><i class="dot work"></i>Kafka</span>
+        <span class="chip">网络</span>
+        <span>2026-12-22</span>
+      </div>
+      <div class="md">
+        <p>采集脚本想知道某台服务器的配置。发起查询的程序扮演客户端，Go 项目引入的 franz-go 是帮它说 Kafka 协议的客户端库，平常用的 SDK 在这里指这套开发工具。</p>
+        <p>在 <code>scripts/kafka/runner/session.go</code>，<code>kgo.SeedBrokers</code> 给出敲门用的初始地址，<code>kgo.NewClient</code> 创建客户端。创建成功还不能证明请求成功：客户端通过入口拿到集群的节点地址簿，后续查询可能再按其中某台 broker 公布的地址连接。</p>
+        <h3>为什么修完还有两项失败？</h3>
+        <p>12 月 21 日，配置审计采集先后遇到了两次不同的失败：第一次请求后连接被关，库提示可能缺少 SASL 认证；核对实际目标后发现，这次把供控制器协调使用的监听端口当成了普通客户端入口，改用 broker 的客户端监听地址后，集群和分区查询成功。</p>
+        <p>随后部分查询仍报 <code>no such host</code>。入口 IP 可用，但采集器无法把地址簿里的名字解析为 IP，项目用 CMDB 映射在建立连接时替换命中的主机名，保留端口，未命中仍交给系统解析。</p>
+        <div class="callout"><b>记住这一点</b>验证时从采集器所在环境重跑先前失败的查询，只测入口不够。映射代码、单测通过和现场复验需要分别记录。</div>
+      </div>
+      <div class="article-foot">
+        <a class="text-btn" href="#">回到关联项目 →</a>
+        <a class="text-btn" href="#">打开原始文档 →</a>
+      </div>
+    </article>
+  </div>
+</main>
+
+<!-- ============================== 回顾 ============================== -->
+<main class="page" id="view-review">
+  <header class="page-head">
+    <div>
+      <h1>回顾</h1>
+      <p class="lede">按周、按月回看记录、任务和学习</p>
+    </div>
+  </header>
+  <div class="cols">
+    <div>
+      <section class="block">
+        <div class="block-head"><h2>最近 7 天</h2><a class="more" href="#">全部日志 →</a></div>
+        <div class="list">
+          <a class="row" href="#"><span class="dot work"></span><div class="row-main"><div class="row-title">12 月 24 日 星期四</div><div class="row-sub">1 条流水 · 上午继续参加萤石新人培训</div></div><div class="row-side">今天</div></a>
+          <a class="row" href="#"><span class="dot personal"></span><div class="row-main"><div class="row-title">12 月 23 日 星期三</div><div class="row-sub">1 条流水</div></div><div class="row-side">昨天</div></a>
+          <a class="row" href="#"><span class="dot work"></span><div class="row-main"><div class="row-title">12 月 22 日 星期二</div><div class="row-sub">359 条流水 · 配置审计平台，Kafka 来源分组</div></div><div class="row-side">2 天前</div></a>
+          <a class="row no-border" href="#"><span class="dot work"></span><div class="row-main"><div class="row-title">12 月 21 日 星期一</div><div class="row-sub">321 条流水 · 开发学习：4 个问题</div></div><div class="row-side">3 天前</div></a>
+        </div>
+      </section>
+      <section class="block last">
+        <div class="block-head"><h2>总结</h2><a class="more" href="#">全部总结 →</a></div>
+        <div class="list">
+          <a class="row" href="#"><span class="dot study"></span><div class="row-main"><div class="row-title">第 51 周总结</div><div class="row-sub">TLS 握手、协议与长连接</div></div><div class="row-side">2026-W51</div></a>
+          <a class="row no-border" href="#"><span class="dot study"></span><div class="row-main"><div class="row-title">11 月总结</div><div class="row-sub">月度回顾</div></div><div class="row-side">2026-11</div></a>
+        </div>
+      </section>
+    </div>
+    <aside>
+      <div class="rail">
+        <h3>本月记录</h3>
+        <div class="rail-stats"><div><span>流水</span><b>4,056</b></div><div><span>有记录</span><b>18 天</b></div></div>
+        <div class="week-progress"><span class="bar"><i style="width:60%"></i></span><span>11 / 18 天</span></div>
+      </div>
+      <div class="rail">
+        <h3>本周学习</h3>
+        <div class="week-progress"><span class="bar"><i style="width:0%"></i></span><span>0 / 4</span></div>
+        <p class="block-note" style="margin:0">计划 5.5 小时，第 52 周</p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- ============================== 样式规范 ============================== -->
+<main class="page" id="view-spec">
+  <header class="page-head">
+    <div>
+      <h1>样式规范</h1>
+      <p class="lede">颜色、字体、组件与使用规则</p>
+    </div>
+  </header>
+
+  <div class="spec-grid">
+    <section class="spec-block">
+      <h2>01 颜色令牌</h2>
+      <p class="hint">中性色占 90%，主色用于链接、选中、进度，赤陶只用于今天、进行中、逾期等需要留意的当前项。</p>
+      <div class="swatches">
+        <div class="swatch"><i style="background:#f4f3ef"></i><span>纸底<b>#F4F3EF</b></span></div>
+        <div class="swatch"><i style="background:#ffffff"></i><span>表面<b>#FFFFFF</b></span></div>
+        <div class="swatch"><i style="background:#edebe4"></i><span>次级表面<b>#EDEBE4</b></span></div>
+        <div class="swatch"><i style="background:#dedcd4"></i><span>分割线<b>#DEDCD4</b></span></div>
+        <div class="swatch"><i style="background:#1e211d"></i><span>主文字<b>#1E211D</b></span></div>
+        <div class="swatch"><i style="background:#6e746d"></i><span>次文字<b>#6E746D</b></span></div>
+        <div class="swatch"><i style="background:#92978f"></i><span>弱文字<b>#92978F</b></span></div>
+        <div class="swatch"><i style="background:#2f5d50"></i><span>主色<b>#2F5D50</b></span></div>
+        <div class="swatch"><i style="background:#c25a3e"></i><span>提醒色<b>#C25A3E</b></span></div>
+        <div class="swatch"><i style="background:#3f7a5f"></i><span>成功<b>#3F7A5F</b></span></div>
+        <div class="swatch"><i style="background:#a2732a"></i><span>注意<b>#A2732A</b></span></div>
+        <div class="swatch"><i style="background:#b2453c"></i><span>危险<b>#B2453C</b></span></div>
+      </div>
+    </section>
+
+    <section class="spec-block">
+      <h2>02 字体与字号</h2>
+      <p class="hint">界面用系统无衬线，数据和时间用等宽数字；衬线只留给文章与报告标题。</p>
+      <div class="type-row"><span>页面标题 26 / 700</span><strong style="font-size:26px;letter-spacing:-0.025em">12 月 24 日 星期四</strong></div>
+      <div class="type-row"><span>文章标题 25 / 衬线</span><strong style="font:700 25px/1.4 var(--font-serif)">Kafka 入口为什么报域名错？</strong></div>
+      <div class="type-row"><span>区块标题 16 / 650</span><strong style="font-size:16px">待处理</strong></div>
+      <div class="type-row"><span>正文 14 / 1.65</span><span style="flex:none">Kafka 新脚本输出格式与审计约定的来源分组格式不一致</span></div>
+      <div class="type-row"><span>阅读正文 15 / 1.85</span><span style="flex:none;line-height:1.85">采集脚本想知道某台服务器的配置，发起查询的程序扮演客户端。</span></div>
+      <div class="type-row"><span>辅助 12 / muted</span><span style="flex:none;color:var(--muted)">配置审计平台 · 12-22</span></div>
+      <div class="type-row" style="border-bottom:0"><span>数字与时间 等宽</span><span class="mono" style="flex:none">14:20  32/41  2026-12-24</span></div>
+    </section>
+
+    <section class="spec-block">
+      <h2>03 标签与状态</h2>
+      <p class="hint">普通标签只做中性胶囊，靠小圆点区分归属；只有状态才使用浅色底，避免满屏彩色。</p>
+      <div class="demo-row">
+        <span class="label">归属标签</span>
+        <span class="chip"><i class="dot work"></i>工作</span>
+        <span class="chip"><i class="dot study"></i>学习</span>
+        <span class="chip"><i class="dot personal"></i>个人</span>
+        <span class="chip"><i class="dot meta"></i>维护</span>
+      </div>
+      <div class="demo-row">
+        <span class="label">类型标签</span>
+        <span class="chip">决定</span><span class="chip">排查</span><span class="chip">学到</span><span class="chip">原型</span>
+      </div>
+      <div class="demo-row">
+        <span class="label">状态</span>
+        <span class="status open">进行中</span><span class="status done">已解决</span><span class="status hold">搁置</span>
+      </div>
+      <div class="demo-row">
+        <span class="label">编号</span>
+        <span class="chip id">T-001</span><span class="chip id">2026-W51</span>
+      </div>
+    </section>
+
+    <section class="spec-block">
+      <h2>04 按钮与输入</h2>
+      <p class="hint">一个视图只保留一个主按钮；其他操作使用描边按钮或文字按钮。聚焦状态用主色 2px 外框。</p>
+      <div class="demo-row">
+        <span class="label">按钮</span>
+        <button class="btn primary">添加记录</button>
+        <button class="btn">查看今天</button>
+        <button class="text-btn">打开任务 →</button>
+      </div>
+      <div class="demo-row">
+        <span class="label">分段控件</span>
+        <div class="seg"><button class="on">近 7 天</button><button>近 14 天</button></div>
+        <div class="seg"><button class="on">全部</button><button>工作</button><button>学习</button></div>
+      </div>
+      <div class="demo-row">
+        <span class="label">输入框</span>
+        <label class="input">搜索或筛选 <kbd>/</kbd></label>
+      </div>
+      <div class="demo-row">
+        <span class="label">进度</span>
+        <span class="bar" style="width:180px"><i style="width:78%"></i></span><span class="mono" style="font-size:11px;color:var(--muted)">78%</span>
+      </div>
+    </section>
+
+    <section class="spec-block">
+      <h2>05 版式与容器</h2>
+      <ul class="spec-list">
+        <li><b>页面宽度</b>　数据页 1120px；阅读页 1040px；阅读正文最大行宽 720px。</li>
+        <li><b>留白</b>　基础 4px；页面左右 24px；区块间距 22px；阅读行高 1.85。</li>
+        <li><b>圆角</b>　容器 8px；小控件 6px；标签用全圆角。</li>
+        <li><b>描边</b>　普通内容只用 1px 分割线；<code>shadow</code> 只给浮层和下拉面板。</li>
+        <li><b>内容容器</b>　优先用连续列表和区块；一个屏幕最多保留一个强调容器（浅色底或描边卡片）。</li>
+        <li><b>对齐</b>　时间列、日期列、计数使用等宽数字，右对齐；标题左对齐。</li>
+      </ul>
+    </section>
+
+    <section class="spec-block">
+      <h2>06 状态与反馈</h2>
+      <ul class="spec-list">
+        <li><b>悬停</b>　列表行只改变底色或标题颜色，不位移、不弹阴影。</li>
+        <li><b>选中</b>　统一为浅色底 + 主色文字 + 左侧 2px 主色线或底部 2px 下划线。</li>
+        <li><b>今天 / 当前</b>　只用赤陶：日历今天描边、时间轴竖线、当前任务状态、逾期日期。</li>
+        <li><b>完成 / 历史</b>　统一松墨绿或浅灰文字；完成项用划线或降低对比度，不与当前项抢注意力。</li>
+        <li><b>空状态</b>　一句话说明 + 一个动作，不做大空白卡片。</li>
+        <li><b>动效</b>　只保留 120–160ms 的底色和边框过渡。</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<script>
+const views = document.querySelectorAll('.page');
+const navs = document.querySelectorAll('[data-nav]');
+function show(name) {
+  views.forEach((v) => v.classList.toggle('on', v.id === 'view-' + name));
+  navs.forEach((b) => b.classList.toggle('on', b.dataset.nav === name));
+  window.scrollTo({ top: 0 });
+}
+navs.forEach((b) => b.addEventListener('click', () => show(b.dataset.nav)));
+</script>
+</body>
+</html>

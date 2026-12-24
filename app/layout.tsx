@@ -49,7 +49,6 @@ function navKey(): string {
 }
 
 function Topbar() {
-  const todayLine = `${new Date().getMonth() + 1}月${new Date().getDate()}日 周${'日一二三四五六'[new Date().getDay()]}`;
   return (
     <header id="topbar">
       <div class="topbar-in">
@@ -71,9 +70,18 @@ function Topbar() {
             </a>
           ))}
         </nav>
-        <span class="top-date" title="今天">
-          {todayLine}
-        </span>
+        <div class="top-right">
+          <button
+            type="button"
+            class="search-btn"
+            aria-label="搜索或跳转"
+            onClick={() => (paletteOpen.value = true)}
+          >
+            <Icon name="search" size={14} />
+            <span>搜索或跳转</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+        </div>
       </div>
     </header>
   );
@@ -115,17 +123,24 @@ function Filters() {
         })}
       </div>
       <div id="tags" class="chips">
-        {topTags(tagCounts, idx?.config.domains ?? {}).map((tag) => (
-          <button
-            type="button"
-            key={tag}
-            class={`chip ${CHIP_CLASS[tag] ?? ''} ${selectedTags.value.includes(tag) ? 'on' : ''}`}
-            onClick={() => toggleTag(tag)}
-          >
-            {tagLabel(tag)}
-            <b>{tagCounts.get(tag) ?? 0}</b>
-          </button>
-        ))}
+        <details class="tag-menu">
+          <summary class="chip">
+            {selectedTags.value.length ? `类型：已选 ${selectedTags.value.length}` : '类型：全部'} ▾
+          </summary>
+          <div class="tag-menu-pop">
+            {topTags(tagCounts, idx?.config.domains ?? {}).map((tag) => (
+              <button
+                type="button"
+                key={tag}
+                class={`chip ${CHIP_CLASS[tag] ?? ''} ${selectedTags.value.includes(tag) ? 'on' : ''}`}
+                onClick={() => toggleTag(tag)}
+              >
+                {tagLabel(tag)}
+                <b>{tagCounts.get(tag) ?? 0}</b>
+              </button>
+            ))}
+          </div>
+        </details>
         {isFiltering() ? (
           <button type="button" class="chip clear" onClick={resetFilters}>
             清除筛选

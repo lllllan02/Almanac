@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Summary } from '../api.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
-import { dayHref, docHref, knowledgeHref, learningHref, workHref } from '../router.ts';
+import { dayHref, docHref, knowledgeHref, learningHref, taskHref, workHref } from '../router.ts';
 import { index } from '../store.ts';
 import { isoWeekKey, pct, todayKey } from '../utils.tsx';
 
@@ -162,7 +162,7 @@ export function OverviewPage() {
       key: t.path,
       title: t.project ? `${t.project} · ${t.title}` : t.title,
       desc: `任务　·　${t.due ? `${cnDate(t.due)}到期` : t.status}`,
-      href: workHref(t.project),
+      href: taskHref(t.path),
     })),
     ...activeIssues.map((i) => ({
       key: i.path,
@@ -209,10 +209,8 @@ export function OverviewPage() {
         </a>
       </div>
 
-      <Trend today={today} />
-
       <div class="ws-cols">
-        <div class="ws-stack">
+        <div class="ws-stack ws-main">
           <div class="ws-box">
             <h2>工作跟进</h2>
             {workRows.length ? (
@@ -226,6 +224,7 @@ export function OverviewPage() {
               <p class="ws-empty">没有进行中的任务或问题</p>
             )}
           </div>
+          <Trend today={today} />
           <div class="ws-box">
             <h2>最近动态</h2>
             {recentNotes.map((note) => (
@@ -242,9 +241,40 @@ export function OverviewPage() {
             </button>
           </div>
         </div>
-        <div class="ws-stack">
+        <div class="ws-stack ws-side">
+          <div class="ws-box">
+            <h2>本周学习</h2>
+            {weekly?.progress ? (
+              <span
+                class="meter ws-progress"
+                role="img"
+                aria-label={`本周学习进度 ${stats.done}/${stats.total}`}
+              >
+                <i style={{ width: `${pct(stats.done, stats.total)}%` }} />
+              </span>
+            ) : null}
+            {upcoming.length ? (
+              upcoming.slice(0, 4).map((item) => (
+                <a class="ws-row" href={learningHref('weekly')} key={item.text}>
+                  {item.text}
+                  <small>{item.duration ? `约 ${item.duration}` : '本周计划'}</small>
+                </a>
+              ))
+            ) : stats.items.length ? (
+              <p class="ws-empty">本周计划项都已完成</p>
+            ) : (
+              <p class="ws-empty">本周还没有学习计划</p>
+            )}
+            <button
+              type="button"
+              class="ws-action"
+              onClick={() => (location.hash = learningHref('weekly'))}
+            >
+              打开周计划 ↗
+            </button>
+          </div>
           {heroNote ? (
-            <div class="ws-box ws-hero">
+            <div class="ws-hero">
               <small>
                 昨日开发学习　/　{Number(heroDate.slice(5, 7))}.{heroDate.slice(8, 10)}
               </small>
@@ -260,7 +290,7 @@ export function OverviewPage() {
               </button>
             </div>
           ) : (
-            <div class="ws-box ws-hero">
+            <div class="ws-hero">
               <small>开发学习</small>
               <h2>昨天还没有学习笔记</h2>
               <p>从当天遇到的问题开始，记下关键判断和下次怎么验证。</p>
@@ -273,32 +303,11 @@ export function OverviewPage() {
               </button>
             </div>
           )}
-          <div class="ws-box">
-            <h2>本周学习</h2>
-            {upcoming.length ? (
-              upcoming.slice(0, 4).map((item) => (
-                <a class="ws-row" href={learningHref('weekly')} key={item.text}>
-                  {item.text}
-                  <small>{item.duration ? `约 ${item.duration}` : '本周计划'}</small>
-                </a>
-              ))
-            ) : stats.items.length ? (
-              <p class="ws-empty">本周计划项都已完成</p>
-            ) : (
-              <p class="ws-empty">本周还没有学习计划</p>
-            )}
-            {weekly?.progress ? (
-              <span
-                class="meter ws-progress"
-                role="img"
-                aria-label={`本周学习进度 ${stats.done}/${stats.total}`}
-              >
-                <i style={{ width: `${pct(stats.done, stats.total)}%` }} />
-              </span>
-            ) : null}
-            <button type="button" class="ws-action" onClick={() => (location.hash = '#/knowledge')}>
-              浏览知识库 ↗
-            </button>
+          <div class="ws-box ws-quick">
+            <h2>快速进入</h2>
+            <a href="#/days">日志日历</a>
+            <a href="#/tasks">工作任务</a>
+            <a href="#/knowledge">知识库</a>
           </div>
         </div>
       </div>

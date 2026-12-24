@@ -57,9 +57,6 @@ test('概览：工作跟进能进任务详情，学习能进周计划', async ({
     .locator('.ws-box', { hasText: '工作跟进' })
     .locator('a.ws-row', { hasText: '配置审计平台：采集' });
   await taskRow.click();
-  await expect(page).toHaveURL(/#\/work\/[^/]+$/);
-  // 第一项默认展开，直接点里面的任务入口
-  await page.locator('a.ws-action', { hasText: '打开任务' }).first().click();
   await expect(page).toHaveURL(/#\/tasks\/audit$/);
   await expect(page.locator('#pagehead h1')).toContainText('配置审计平台：采集');
 

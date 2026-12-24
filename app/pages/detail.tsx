@@ -242,25 +242,6 @@ export function DayPage({ date }: { date: string }) {
             <p class="side-none">本周和本月都还没有总结</p>
           )}
         </section>
-        <section class="side-card side-tip">
-          <h3>快捷键</h3>
-          <dl class="side-keys">
-            <div>
-              <dt>
-                <kbd>[</kbd>
-                <kbd>]</kbd>
-              </dt>
-              <dd>切换前后一天</dd>
-            </div>
-            <div>
-              <dt>
-                <kbd>Ctrl</kbd>
-                <kbd>K</kbd>
-              </dt>
-              <dd>搜索全部内容</dd>
-            </div>
-          </dl>
-        </section>
         <Toc inline />
       </aside>
     </div>
@@ -339,6 +320,12 @@ export function TaskPage({ path }: { path: string }) {
               {dueText ? ` · ${dueText}` : ''}
             </span>
           ) : null}
+          {summaryTask?.next[0] ? (
+            <span class="tp-meta">
+              下一项 <b>{summaryTask.next[0].text}</b>
+            </span>
+          ) : null}
+          {task.pending.length ? <span class="tp-meta">待决 {task.pending.length} 项</span> : null}
           <span class="tp-sub">
             子任务 {task.progress.done}/{task.progress.total} ·{' '}
             {pct(task.progress.done, task.progress.total)}%
