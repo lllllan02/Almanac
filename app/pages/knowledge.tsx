@@ -32,7 +32,86 @@ function unique(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))];
 }
 
+function KnowledgeArticle({ path }: { path: string }) {
+  useEffect(() => {
+    canFilter.value = false;
+  }, []);
+  const notes = (index.value?.learning.notes ?? []).filter((n) => !n.daily);
+  const note = notes.find((n) => n.path === path);
+  const payload = useDocPayload(note?.path);
+  usePageHead(
+    () => (
+      <>
+        <div>
+          <a class="crumb" href="#/knowledge">
+            ← 知识库
+          </a>
+          <h1>{note?.title ?? '笔记'}</h1>
+          {note ? (
+            <p class="sub">
+              <span>
+                {note.category} · {note.projects[0] ?? '未关联'}
+              </span>
+              {note.tags.length ? <span>{note.tags.join(' · ')}</span> : null}
+              {note.updated ? <span>{note.updated.slice(0, 10)}</span> : null}
+            </p>
+          ) : null}
+        </div>
+      </>
+    ),
+    [note?.path, note?.title, note?.updated],
+  );
+
+  if (!note) {
+    return (
+      <div class="knowledge-article">
+        <p class="ws-empty">
+          没有找到这篇笔记。{' '}
+          <a class="text-link" href="#/knowledge">
+            回到知识库
+          </a>
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div class="knowledge-article">
+      {payload ? (
+        <Annotations
+          path={note.path}
+          html={payload.html ?? ''}
+          writable={!payload.foreign && note.path.startsWith('learning/')}
+          kind={payload.kind}
+        />
+      ) : (
+        <p class="ws-empty">加载中…</p>
+      )}
+      {note.takeaway ? (
+        <aside class="ws-aside">
+          <h3>记住这一点</h3>
+          <p>{note.takeaway}</p>
+        </aside>
+      ) : null}
+      {note.projects[0] ? (
+        <a class="ws-action" href={workHref(note.projects[0])}>
+          回到关联项目 ↗
+        </a>
+      ) : note.roadmap ? (
+        <a class="ws-action" href={learningHref('roadmap')}>
+          查看学习路线 ↗
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
 export function KnowledgePage({ path }: { path?: string }) {
+  if (path) return <KnowledgeArticle path={path} />;
+  return <KnowledgeList />;
+}
+
+function KnowledgeList() {
   useEffect(() => {
     canFilter.value = false;
   }, []);
@@ -67,8 +146,6 @@ export function KnowledgePage({ path }: { path?: string }) {
       return text.includes(keyword);
     })
     .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
-  const active = filtered.find((n) => n.path === path) ?? filtered[0];
-  const payload = useDocPayload(active?.path);
   const resetFilters = () => {
     setQ('');
     setCategory('');
@@ -123,73 +200,29 @@ export function KnowledgePage({ path }: { path?: string }) {
           ))}
         </select>
       </div>
-      <div class="ws-reader">
-        <section aria-label="笔记列表">
-          <small>{filtered.length} 篇笔记</small>
-          {filtered.map((note) => (
-            <a
-              class="ws-row"
-              key={note.path}
-              href={knowledgeHref(note.path)}
-              aria-current={active?.path === note.path}
-            >
-              {note.title}
-              <small>
+      <section aria-label="笔记列表" class="knowledge-list">
+        <small class="knowledge-count">{filtered.length} 篇笔记</small>
+        {filtered.map((note) => (
+          <a class="knowledge-item" key={note.path} href={knowledgeHref(note.path)}>
+            <span class="knowledge-item-title">{note.title}</span>
+            {note.excerpt ? <span class="knowledge-item-excerpt">{note.excerpt}</span> : null}
+            <span class="knowledge-item-meta">
+              <span>
                 {note.category} · {note.projects[0] ?? '未关联'}
-              </small>
-            </a>
-          ))}
-          {!filtered.length ? (
-            <p class="ws-empty">
-              没有符合条件的笔记。{' '}
-              <button type="button" class="ws-action" onClick={resetFilters}>
-                清空筛选 ↗
-              </button>
-            </p>
-          ) : null}
-        </section>
-        {active ? (
-          <div class="ws-reader-article">
-            <div class="ws-kicker">
-              {active.category}　/　{active.projects[0] ?? '未关联'}
-            </div>
-            <h2>{active.title}</h2>
-            <small class="ws-meta">
-              {active.tags.join(' · ')}
-              {active.updated ? ` · ${active.updated.slice(0, 10)}` : ''}
-            </small>
-            {payload ? (
-              <Annotations
-                path={active.path}
-                html={payload.html ?? ''}
-                writable={!payload.foreign && active.path.startsWith('learning/')}
-                kind={payload.kind}
-              />
-            ) : (
-              <p class="ws-empty">加载中…</p>
-            )}
-            {active.takeaway ? (
-              <aside class="ws-aside">
-                <h3>记住这一点</h3>
-                <p>{active.takeaway}</p>
-              </aside>
-            ) : null}
-            {active.projects[0] ? (
-              <a class="ws-action" href={workHref(active.projects[0])}>
-                回到关联项目 ↗
-              </a>
-            ) : active.roadmap ? (
-              <a class="ws-action" href={learningHref('roadmap')}>
-                查看学习路线 ↗
-              </a>
-            ) : null}
-          </div>
-        ) : (
-          <div class="ws-reader-article">
-            <p class="ws-empty">{notes.length ? '没有符合条件的笔记' : '知识库还是空的'}</p>
-          </div>
-        )}
-      </div>
+              </span>
+              {note.updated ? <span>{note.updated.slice(0, 10)}</span> : null}
+            </span>
+          </a>
+        ))}
+        {!filtered.length ? (
+          <p class="ws-empty">
+            没有符合条件的笔记。{' '}
+            <button type="button" class="ws-action" onClick={resetFilters}>
+              清空筛选 ↗
+            </button>
+          </p>
+        ) : null}
+      </section>
     </div>
   );
 }

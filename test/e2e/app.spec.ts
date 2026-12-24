@@ -186,15 +186,15 @@ test('工作页按项目筛选，知识库按类型和关键词筛选', async ({
   );
 
   await page.goto('/#/knowledge');
-  await expect(page.locator('.ws-reader-article > h2')).toBeVisible();
+  await expect(page.locator('.knowledge-item').first()).toBeVisible();
   await page.locator('select[aria-label="类型"]').selectOption('技术专题');
-  await expect(page.locator('.ws-reader .ws-row')).toHaveCount(3);
-  await expect(page.locator('.ws-reader .ws-row').first()).toContainText('技术专题');
+  await expect(page.locator('.knowledge-item')).toHaveCount(3);
+  await expect(page.locator('.knowledge-item').first()).toContainText('技术专题');
   await page.locator('select[aria-label="类型"]').selectOption('');
   await page.locator('input[aria-label="搜索笔记"]').fill('不存在的关键词');
-  await expect(page.locator('.ws-reader > section .ws-empty')).toContainText('没有符合条件的笔记');
+  await expect(page.locator('.knowledge-list .ws-empty')).toContainText('没有符合条件的笔记');
   await page.locator('button.ws-action', { hasText: '清空筛选' }).click();
-  await expect(page.locator('.ws-reader .ws-row').first()).toBeVisible();
+  await expect(page.locator('.knowledge-item').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -243,12 +243,12 @@ test('学习路线：步骤、知识点和本步笔记', async ({ page }) => {
 test('文档页：笔记正文和标题', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/knowledge');
-  await page.locator('.ws-reader .ws-row', { hasText: 'CMDB 与监控的边界' }).click();
-  await expect(page.locator('.ws-reader-article > h2')).toHaveText('CMDB 与监控的边界');
+  await page.locator('.knowledge-item', { hasText: 'CMDB 与监控的边界' }).click();
+  await expect(page.locator('#pagehead h1')).toHaveText('CMDB 与监控的边界');
   await expect(
-    page.locator('.ws-reader-article article.md h2', { hasText: '一句话' }),
+    page.locator('.knowledge-article article.md h2', { hasText: '一句话' }),
   ).toBeVisible();
-  await expect(page.locator('.ws-reader-article .ws-aside')).toContainText('边界在于是否描述配置');
+  await expect(page.locator('.knowledge-article .ws-aside')).toContainText('边界在于是否描述配置');
   expect(errors).toEqual([]);
 });
 
