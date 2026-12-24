@@ -3,7 +3,7 @@ import { intensityRangeLabel, intensityScale } from '../intensity.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { dayHref, docHref } from '../router.ts';
 import { days, index } from '../store.ts';
-import { domainLabel, inlineHtml, isoWeekKey, stripTags, todayKey } from '../utils.tsx';
+import { isoWeekKey, todayKey } from '../utils.tsx';
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -62,7 +62,6 @@ export function ReviewPage() {
   }, []);
   const firstMonth = days.value[0]?.date.slice(0, 7) ?? todayKey().slice(0, 7);
   const [month, setMonth] = useState(firstMonth);
-  const [picked, setPicked] = useState('');
   const counts = new Map(days.value.map((d) => [d.date, d.flat.length]));
   const rows = calendarRows(month, counts);
   // 等级按这个月实际出现的条数分布切档，不写死阈值
@@ -94,15 +93,6 @@ export function ReviewPage() {
   const reportsByWeek = new Map(
     reports.filter((r) => r.level === 'weekly').map((r) => [r.period, r]),
   );
-  const today = todayKey();
-  const fallbackDate = monthDays.some((d) => d.date === today) ? today : (monthDays[0]?.date ?? '');
-  const previewDate =
-    picked.startsWith(month) && days.value.some((d) => d.date === picked) ? picked : fallbackDate;
-  const previewDay = days.value.find((d) => d.date === previewDate);
-  const previewDomainRows: [string, number][] = Object.entries(
-    byDomain.get(previewDate) ?? {},
-  ).sort((a, b) => b[1] - a[1]);
-  const previewDomainTotal = previewDomainRows.reduce((n, [, v]) => n + v, 0);
 
   return (
     <div>
@@ -129,186 +119,110 @@ export function ReviewPage() {
           <span>多</span>
         </div>
         <span class="days-note">
-          点一天看当天的整理和流水，底色深浅表示条数（按本月分布分级），浅色格是邻月日期
+          点一天进当天看整理和流水，底色深浅表示条数（按本月分布分级），浅色格是邻月日期
         </span>
       </div>
 
-      <div class="cal-layout">
-        <section class="cal-month">
-          <div class="cal-head">
-            <span>
-              {monthDays.length} 天 · {monthDays.reduce((n, d) => n + d.flat.length, 0)} 条
-            </span>
-            {monthReport ? (
-              <a class="cal-sum" href={docHref(monthReport.path)} title={monthReport.title}>
-                月报
-              </a>
-            ) : (
-              <span class="cal-sum none">月报未生成</span>
-            )}
+      <section class="cal-month">
+        <div class="cal-head">
+          <span>
+            {monthDays.length} 天 · {monthDays.reduce((n, d) => n + d.flat.length, 0)} 条
+          </span>
+          {monthReport ? (
+            <a class="cal-sum" href={docHref(monthReport.path)} title={monthReport.title}>
+              月报
+            </a>
+          ) : (
+            <span class="cal-sum none">月报未生成</span>
+          )}
+        </div>
+        <div class="cal-week-head">
+          <div class="cal-days">
+            {['一', '二', '三', '四', '五', '六', '日'].map((d) => (
+              <span class="cal-wd" key={d}>
+                {d}
+              </span>
+            ))}
           </div>
-          <div class="cal-week-head">
-            <div class="cal-days">
-              {['一', '二', '三', '四', '五', '六', '日'].map((d) => (
-                <span class="cal-wd" key={d}>
-                  {d}
-                </span>
-              ))}
-            </div>
-            <span class="cal-wsum-label">周报</span>
-          </div>
-          {rows.map((row) => {
-            const rowStart = row.find((c) => c.date)?.date ?? `${month}-01`;
-            const weekKey = isoWeekKey(rowStart);
-            const week = reportsByWeek.get(weekKey);
-            return (
-              <div class="cal-week-row" key={weekKey}>
-                <div class="cal-days">
-                  {row.map((cell) => {
-                    const day = Number(cell.date.slice(8));
-                    const future = cell.date > todayKey();
-                    if (cell.other) {
-                      // 邻月日期只做视觉补齐，样式放浅，也不标今天
-                      const cls = `cal-cell other${cell.count ? ' has' : ''}${future ? ' future' : ''}`;
-                      const title = `${cell.date} · ${cell.count ? `${cell.count} 条` : '没有记录'}`;
-                      return cell.count ? (
-                        <a
-                          key={cell.date}
-                          class={cls}
-                          href={dayHref(cell.date)}
-                          title={title}
-                          onMouseEnter={() => setPicked(cell.date)}
-                        >
-                          <span class="cal-d">{day}</span>
-                          <span class="cal-c">{cell.count}</span>
-                        </a>
-                      ) : (
-                        <span
-                          key={cell.date}
-                          class={cls}
-                          title={title}
-                          aria-hidden={future || undefined}
-                        >
-                          <span class="cal-d">{day}</span>
-                        </span>
-                      );
-                    }
-                    const domains: Record<string, number> = byDomain.get(cell.date) ?? {};
-                    const tone = scale.tone(cell.count);
-                    const cls = `cal-cell${cell.count ? ` has lv-${tone}` : ' none'}${cell.today ? ' is-today' : ''}${future ? ' future' : ''}`;
-                    if (!cell.count) {
-                      return (
-                        <span
-                          key={cell.date}
-                          class={cls}
-                          title={`${cell.date} 还没有记录`}
-                          aria-hidden={future || undefined}
-                        >
-                          <span class="cal-d">{day}</span>
-                        </span>
-                      );
-                    }
-                    return (
-                      <a
-                        key={cell.date}
-                        class={cls}
-                        href={dayHref(cell.date)}
-                        title={`${cell.date} · ${cell.count} 条`}
-                        onMouseEnter={() => setPicked(cell.date)}
-                        onFocus={() => setPicked(cell.date)}
-                      >
+          <span class="cal-wsum-label">周报</span>
+        </div>
+        {rows.map((row) => {
+          const rowStart = row.find((c) => c.date)?.date ?? `${month}-01`;
+          const weekKey = isoWeekKey(rowStart);
+          const week = reportsByWeek.get(weekKey);
+          return (
+            <div class="cal-week-row" key={weekKey}>
+              <div class="cal-days">
+                {row.map((cell) => {
+                  const day = Number(cell.date.slice(8));
+                  const future = cell.date > todayKey();
+                  if (cell.other) {
+                    // 邻月日期只做视觉补齐，样式放浅，也不标今天
+                    const cls = `cal-cell other${cell.count ? ' has' : ''}${future ? ' future' : ''}`;
+                    const title = `${cell.date} · ${cell.count ? `${cell.count} 条` : '没有记录'}`;
+                    return cell.count ? (
+                      <a key={cell.date} class={cls} href={dayHref(cell.date)} title={title}>
                         <span class="cal-d">{day}</span>
                         <span class="cal-c">{cell.count}</span>
-                        <span class="cal-bar" aria-hidden="true">
-                          {Object.entries(domains).map(([key, n]) => (
-                            <i key={key} class={`dom-${key}`} style={{ flex: n }} />
-                          ))}
-                        </span>
                       </a>
+                    ) : (
+                      <span
+                        key={cell.date}
+                        class={cls}
+                        title={title}
+                        aria-hidden={future || undefined}
+                      >
+                        <span class="cal-d">{day}</span>
+                      </span>
                     );
-                  })}
-                </div>
-                {week ? (
-                  <a class="cal-wsum has" href={docHref(week.path)} title={week.title}>
-                    <b>{weekKey.slice(5)}</b>
-                    <span>周报</span>
-                  </a>
-                ) : (
-                  <span class="cal-wsum" title={`${weekKey} 还没有周报`}>
-                    <b>{weekKey.slice(5)}</b>
-                  </span>
-                )}
+                  }
+                  const domains: Record<string, number> = byDomain.get(cell.date) ?? {};
+                  const tone = scale.tone(cell.count);
+                  const cls = `cal-cell${cell.count ? ` has lv-${tone}` : ' none'}${cell.today ? ' is-today' : ''}${future ? ' future' : ''}`;
+                  if (!cell.count) {
+                    return (
+                      <span
+                        key={cell.date}
+                        class={cls}
+                        title={`${cell.date} 还没有记录`}
+                        aria-hidden={future || undefined}
+                      >
+                        <span class="cal-d">{day}</span>
+                      </span>
+                    );
+                  }
+                  return (
+                    <a
+                      key={cell.date}
+                      class={cls}
+                      href={dayHref(cell.date)}
+                      title={`${cell.date} · ${cell.count} 条`}
+                    >
+                      <span class="cal-d">{day}</span>
+                      <span class="cal-c">{cell.count}</span>
+                      <span class="cal-bar" aria-hidden="true">
+                        {Object.entries(domains).map(([key, n]) => (
+                          <i key={key} class={`dom-${key}`} style={{ flex: n }} />
+                        ))}
+                      </span>
+                    </a>
+                  );
+                })}
               </div>
-            );
-          })}
-        </section>
-
-        <aside class="day-preview" aria-label="当天预览">
-          <div class="peek-head">
-            <h2>
-              {previewDay
-                ? `${Number(previewDate.slice(5, 7))} 月 ${Number(previewDate.slice(8, 10))} 日`
-                : '选择一天'}
-            </h2>
-            <span>
-              {previewDay?.weekday ?? ''}
-              {previewDay ? ` · ${previewDay.flat.length} 条` : ''}
-            </span>
-          </div>
-          {previewDay ? (
-            <>
-              {previewDay.flat.length ? (
-                previewDay.flat.slice(0, 4).map((entry) => (
-                  <a class="peek-entry" href={dayHref(previewDay.date)} key={entry.line}>
-                    {entry.time ? <span class="time">{entry.time}</span> : null}
-                    <span
-                      dangerouslySetInnerHTML={{ __html: inlineHtml(stripTags(entry.title)) }}
-                    />
-                    {entry.tags.length ? (
-                      <p>{entry.tags.map((tag) => `#${tag}`).join(' ')}</p>
-                    ) : null}
-                  </a>
-                ))
-              ) : (
-                <p class="peek-empty">当天还没有记录</p>
-              )}
-              <div class="peek-stat">
-                <div>
-                  <span>记录</span>
-                  <b>{previewDay.flat.length}</b>
-                </div>
-                <div>
-                  <span>归属</span>
-                  <b>{previewDomainRows.length}</b>
-                </div>
-              </div>
-              {previewDomainTotal ? (
-                <div class="side-legend">
-                  {previewDomainRows.map(([key, n]) => (
-                    <span key={key}>
-                      <i class={`sw dom-${key}`} />
-                      {domainLabel(key)}
-                      <b>{n}</b>
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-              <div class="peek-links">
-                <a class="ws-action" href={dayHref(previewDay.date)}>
-                  查看当天 →
+              {week ? (
+                <a class="cal-wsum has" href={docHref(week.path)} title={week.title}>
+                  <b>{weekKey.slice(5)}</b>
+                  <span>周报</span>
                 </a>
-                {monthReport ? (
-                  <a class="ws-action" href={docHref(monthReport.path)}>
-                    本月总结 {monthReport.period}
-                  </a>
-                ) : null}
-              </div>
-            </>
-          ) : (
-            <p class="peek-empty">本月还没有记录</p>
-          )}
-        </aside>
-      </div>
+              ) : (
+                <span class="cal-wsum" title={`${weekKey} 还没有周报`}>
+                  <b>{weekKey.slice(5)}</b>
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </section>
     </div>
   );
 }

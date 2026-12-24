@@ -198,18 +198,16 @@ test('工作页按项目筛选，知识库按类型和关键词筛选', async ({
   expect(errors).toEqual([]);
 });
 
-test('回顾页用月历回看：日历、周报和右侧当天预览', async ({ page }) => {
+test('回顾页用月历回看：日历、周报和月报', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/review');
   await expect(page.locator('#pagehead h1')).toHaveText('回顾');
   await expect(page.locator('.cal-month')).toBeVisible();
-  await expect(page.locator('.day-preview .peek-head h2')).toBeVisible();
+  await expect(page.locator('.day-preview')).toHaveCount(0);
   await expect(page.locator('.cal-wsum.has').first()).toBeVisible();
-  // 点日历里的某天，右侧预览跟着换
-  const cell = page.locator('.cal-cell.has').first();
-  const day = await cell.locator('.cal-d').textContent();
-  await cell.hover();
-  await expect(page.locator('.day-preview .peek-head h2')).toContainText(`${Number(day)} 日`);
+  // 点某天直接进当天页，不在列表页做悬浮预览
+  await page.locator('.cal-cell.has').first().click();
+  await expect(page).toHaveURL(/#\/day\/\d{4}-\d{2}-\d{2}/);
   expect(errors).toEqual([]);
 });
 
