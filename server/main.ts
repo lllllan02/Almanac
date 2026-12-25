@@ -4,6 +4,8 @@ import { createServer, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../core/config.ts';
+import { type AiProvider, OpenCodeProvider } from './ai.ts';
+import { FakeAiProvider } from './ai-fake.ts';
 import { handle } from './api.ts';
 import { Store } from './index.ts';
 import { Repo, resolveRoot } from './repo.ts';
@@ -54,6 +56,8 @@ export interface ViewerOptions {
   /** 启动前自动 vite build（默认开，dist 比源码新时跳过） */
   build?: boolean;
   watch?: boolean;
+  /** 助手后端；传 false 关闭助手，不传则用本机 OpenCode 服务 */
+  ai?: AiProvider | false;
 }
 
 /** 监听仓库内容变化，更新索引并推送事件 */
@@ -155,9 +159,24 @@ export async function startViewer(options: ViewerOptions = {}): Promise<Viewer> 
   const events = new EventHub();
   const stopWatch = options.watch === false ? () => {} : watchRepo(store, events);
 
+  // 助手默认接本机 OpenCode 服务，工作目录就是内容仓库；测试可注入假 provider 或关掉
+  let ai: AiProvider | undefined;
+  if (options.ai === false || process.env.AI_ENABLED === '0') {
+    ai = undefined;
+  } else if (options.ai) {
+    ai = options.ai;
+  } else if (process.env.ALMANAC_AI_FAKE === '1') {
+    ai = new FakeAiProvider({ cwd: root, model: process.env.OPENCODE_MODEL || undefined });
+  } else {
+    ai = new OpenCodeProvider({
+      cwd: process.env.AI_CWD || root,
+      model: process.env.OPENCODE_MODEL || undefined,
+    });
+  }
+
   const server = createServer(async (req, res) => {
     try {
-      await handle(req, res, store, { root, events, publicDir });
+      await handle(req, res, store, { root, events, publicDir, ai });
     } catch (err) {
       if (!res.headersSent) {
         res.writeHead(500, { 'content-type': 'application/json; charset=utf-8' });
@@ -187,6 +206,7 @@ export async function startViewer(options: ViewerOptions = {}): Promise<Viewer> 
       new Promise<void>((resolve) => {
         stopWatch();
         events.close();
+        void ai?.close();
         server.close(() => resolve());
       }),
   };

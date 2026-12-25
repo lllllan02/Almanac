@@ -1,0 +1,649 @@
+import { signal } from '@preact/signals';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type {
+  AiContext,
+  AiDecision,
+  AiEvent,
+  AiMessage,
+  AiPermission,
+  AiPermissionMode,
+  AiStatus,
+  AiTool,
+} from '../../core/ai.ts';
+import { dayOfDocPath } from '../../core/paths.ts';
+import { route } from '../router.ts';
+
+/** 助手抽屉开关；顶栏按钮和快捷键都改这里 */
+export const aiOpen = signal(false);
+
+const modelKey = (m: { providerID: string; id: string }) => `${m.providerID}/${m.id}`;
+
+/** 当前页面能提供的上下文：文档路径、标题和选中的原文 */
+export function currentContext(): AiContext {
+  const r = route.value;
+  const path =
+    r.name === 'doc' || r.name === 'task'
+      ? r.path
+      : r.name === 'day'
+        ? `daily/${r.date.slice(0, 4)}/${r.date}.md`
+        : undefined;
+  const title =
+    (document.querySelector('#pagehead h1') as HTMLElement | null)?.textContent?.trim() ||
+    undefined;
+  let selection: string | undefined;
+  const sel = window.getSelection();
+  const content = document.getElementById('content');
+  if (sel && !sel.isCollapsed && content && sel.anchorNode && content.contains(sel.anchorNode)) {
+    const text = sel.toString().trim();
+    if (text) selection = text.slice(0, 4000);
+  }
+  let routeLabel = location.hash || '#/';
+  if (r.name === 'doc' && r.path.startsWith('learning/')) routeLabel = '文档阅读页';
+  else if (r.name === 'day') routeLabel = `工作日志 ${r.date}`;
+  return { path, title, selection, route: routeLabel };
+}
+
+async function postJson<T>(url: string, body: unknown, method = 'POST'): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(data.error || `请求失败（${res.status}）`);
+  return data;
+}
+
+/** 助手回复按站点 Markdown 样式渲染；流式时防抖，失败退回纯文本 */
+function AssistantText({ sessionID, text }: { sessionID: string; text: string }) {
+  const [html, setHtml] = useState('');
+  useEffect(() => {
+    if (!sessionID || !text) {
+      setHtml('');
+      return;
+    }
+    let alive = true;
+    const timer = setTimeout(async () => {
+      try {
+        const out = await postJson<{ html?: string }>(
+          `/api/ai/session/${encodeURIComponent(sessionID)}/render`,
+          { text },
+        );
+        if (alive && out.html) setHtml(out.html);
+      } catch {
+        if (alive) setHtml('');
+      }
+    }, 220);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [sessionID, text]);
+  if (!html && !text) return null;
+  if (!html) return <div class="ai-text plain">{text}</div>;
+  return <div class="md ai-text" dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+function toolSummary(tool: AiTool): string {
+  const input = tool.input as Record<string, unknown> | undefined;
+  if (!input || typeof input !== 'object') return '';
+  for (const key of ['filePath', 'path', 'command', 'pattern', 'query', 'url', 'description']) {
+    const value = input[key];
+    if (typeof value === 'string' && value)
+      return value.length > 120 ? `${value.slice(0, 120)}…` : value;
+  }
+  return '';
+}
+
+function ToolCard({ tool }: { tool: AiTool }) {
+  const detail = JSON.stringify(tool.input ?? {}, null, 2);
+  const output = tool.output ?? tool.error ?? '';
+  return (
+    <details class={`ai-tool ${tool.status}`}>
+      <summary>
+        <span class="ai-tool-dot" aria-hidden="true" />
+        <span class="ai-tool-name">{tool.name}</span>
+        <span class="ai-tool-brief">{toolSummary(tool)}</span>
+        <span class="ai-tool-state">
+          {tool.status === 'running' ? '执行中…' : tool.status === 'done' ? '完成' : '失败'}
+        </span>
+      </summary>
+      {detail !== '{}' ? <pre class="ai-tool-pre">{detail}</pre> : null}
+      {output ? <pre class="ai-tool-pre">{output.slice(0, 4000)}</pre> : null}
+    </details>
+  );
+}
+
+function MessageView({
+  sessionID,
+  message,
+  streaming,
+}: {
+  sessionID: string;
+  message: AiMessage;
+  streaming: boolean;
+}) {
+  if (message.role === 'user') {
+    return (
+      <div class="ai-msg user">
+        <div class="ai-bubble">{message.text}</div>
+      </div>
+    );
+  }
+  return (
+    <div class="ai-msg assistant">
+      {message.reasoning ? (
+        <details class="ai-reasoning" open={streaming && !message.text}>
+          <summary>思考过程</summary>
+          <div class="ai-reasoning-text">{message.reasoning}</div>
+        </details>
+      ) : null}
+      {message.tools?.map((tool) => (
+        <ToolCard key={tool.id} tool={tool} />
+      ))}
+      {message.text ? <AssistantText sessionID={sessionID} text={message.text} /> : null}
+      {streaming && !message.text && !message.tools?.length ? (
+        <div class="ai-typing" role="status" aria-label="助手正在思考">
+          <span />
+          <span />
+          <span />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function PermissionCard({
+  permission,
+  onDecide,
+}: {
+  permission: AiPermission;
+  onDecide: (decision: AiDecision) => void;
+}) {
+  const detail = permission.metadata ? JSON.stringify(permission.metadata, null, 2) : '';
+  return (
+    <div class="ai-perm" role="alert">
+      <div class="ai-perm-head">
+        <strong>需要确认</strong>
+        <span class="ai-perm-action">{permission.action || '操作'}</span>
+      </div>
+      {permission.resources.length ? (
+        <div class="ai-perm-res">{permission.resources.join('\n')}</div>
+      ) : null}
+      {permission.message ? <p class="ai-perm-msg">{permission.message}</p> : null}
+      {detail && detail !== '{}' ? (
+        <details class="ai-perm-more">
+          <summary>详细信息</summary>
+          <pre class="ai-tool-pre">{detail}</pre>
+        </details>
+      ) : null}
+      <div class="ai-perm-actions">
+        <button type="button" class="ai-btn primary" onClick={() => onDecide('once')}>
+          允许一次
+        </button>
+        <button type="button" class="ai-btn" onClick={() => onDecide('always')}>
+          始终允许
+        </button>
+        <button type="button" class="ai-btn danger" onClick={() => onDecide('reject')}>
+          拒绝
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const SUGGESTIONS = ['总结这篇文档的要点', '这个仓库最近改了什么？', '帮我找相关的日志和任务'];
+
+export function Assistant() {
+  const [status, setStatus] = useState<AiStatus | null>(null);
+  const [sessionID, setSessionID] = useState('');
+  const [messages, setMessages] = useState<AiMessage[]>([]);
+  const [permissions, setPermissions] = useState<AiPermission[]>([]);
+  const [input, setInput] = useState('');
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+  const [permissionMode, setPermissionMode] = useState<AiPermissionMode>('ask');
+  const [model, setModel] = useState('');
+  const [context, setContext] = useState<AiContext | null>(null);
+  const [contextDismissed, setContextDismissed] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const sessionRef = useRef('');
+  const runningSessionRef = useRef('');
+
+  const open = aiOpen.value;
+
+  useEffect(() => {
+    sessionRef.current = sessionID;
+    runningSessionRef.current = sessionID;
+  }, [sessionID]);
+
+  // 打开时取一次服务状态
+  useEffect(() => {
+    if (!open || status) return;
+    let alive = true;
+    fetch('/api/ai/status')
+      .then((res) => res.json() as Promise<AiStatus>)
+      .then((st) => {
+        if (!alive) return;
+        setStatus(st);
+        setModel((prev) => prev || st.model);
+        setPermissionMode(st.permissions);
+      })
+      .catch((err: unknown) => {
+        if (alive) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open, status]);
+
+  // 事件流：只认当前会话
+  useEffect(() => {
+    if (!open) return;
+    const source = new EventSource('/api/ai/events');
+    source.addEventListener('ai', (raw) => {
+      const event = JSON.parse((raw as MessageEvent<string>).data) as AiEvent;
+      const sid = runningSessionRef.current;
+      if (!sid || event.sessionID !== sid) return;
+      if (event.type === 'execution') {
+        if (event.state === 'started') {
+          setRunning(true);
+          setError('');
+        } else {
+          setRunning(false);
+          if (event.state === 'failed') setError(event.error || '助手执行失败');
+        }
+      } else if (event.type === 'text' || event.type === 'reasoning') {
+        setMessages((prev) => {
+          const next = [...prev];
+          let i = next.findIndex((m) => m.id === event.messageID);
+          if (i < 0) {
+            next.push({ id: event.messageID || `live-${Date.now()}`, role: 'assistant', text: '' });
+            i = next.length - 1;
+          }
+          const msg = next[i];
+          next[i] =
+            event.type === 'text'
+              ? { ...msg, text: msg.text + event.delta }
+              : { ...msg, reasoning: (msg.reasoning ?? '') + event.delta };
+          return next;
+        });
+      } else if (event.type === 'tool') {
+        setMessages((prev) => {
+          const next = [...prev];
+          let i = next.findIndex((m) => m.id === event.messageID);
+          if (i < 0) {
+            next.push({ id: event.messageID || `live-${Date.now()}`, role: 'assistant', text: '' });
+            i = next.length - 1;
+          }
+          const msg = next[i];
+          const tools = [...(msg.tools ?? [])];
+          const tool: AiTool = {
+            id: event.id,
+            name: event.name,
+            input: event.input,
+            status: 'running',
+          };
+          const at = tools.findIndex((t) => t.id === event.id);
+          if (at >= 0) tools[at] = tool;
+          else tools.push(tool);
+          next[i] = { ...msg, tools };
+          return next;
+        });
+      } else if (event.type === 'tool-done') {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.role !== 'assistant' || !msg.tools?.some((t) => t.id === event.id)
+              ? msg
+              : {
+                  ...msg,
+                  tools: msg.tools.map((t) =>
+                    t.id === event.id
+                      ? {
+                          ...t,
+                          status: event.ok ? 'done' : 'error',
+                          output: event.output ? (t.output ?? '') + event.output : t.output,
+                          error: event.error,
+                        }
+                      : t,
+                  ),
+                },
+          ),
+        );
+      } else if (event.type === 'permission') {
+        setPermissions((prev) =>
+          prev.some((p) => p.id === event.permission.id) ? prev : [...prev, event.permission],
+        );
+      } else if (event.type === 'permission-resolved') {
+        setPermissions((prev) => prev.filter((p) => p.id !== event.requestID));
+      }
+    });
+    return () => source.close();
+  }, [open]);
+
+  // 自动滚到底部
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages, permissions, running]);
+
+  // 路由变化后重新读取页面上下文，并恢复“附带上下文”
+  useEffect(() => {
+    if (!open) return;
+    const refresh = () => {
+      setContext(currentContext());
+      setContextDismissed(false);
+    };
+    refresh();
+    const onSel = () => setContext(currentContext());
+    window.addEventListener('hashchange', refresh);
+    document.addEventListener('mouseup', onSel);
+    document.addEventListener('keyup', onSel);
+    return () => {
+      window.removeEventListener('hashchange', refresh);
+      document.removeEventListener('mouseup', onSel);
+      document.removeEventListener('keyup', onSel);
+    };
+  }, [open, route.value]);
+
+  // 打开时聚焦输入框
+  useEffect(() => {
+    if (open) inputRef.current?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') aiOpen.value = false;
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  if (!open) return null;
+
+  const ensureSession = async (): Promise<string> => {
+    if (sessionRef.current) return sessionRef.current;
+    const out = await postJson<{ id: string }>('/api/ai/session', {
+      title: 'Almanac 助手',
+      model,
+      permissions: permissionMode,
+    });
+    sessionRef.current = out.id;
+    setSessionID(out.id);
+    return out.id;
+  };
+
+  const send = async (text: string) => {
+    const question = text.trim();
+    if (!question || sending || running) return;
+    if (!status?.available) return;
+    setSending(true);
+    setError('');
+    try {
+      const sid = await ensureSession();
+      const ctx = contextDismissed ? undefined : (context ?? currentContext());
+      setMessages((prev) => [...prev, { id: `user-${Date.now()}`, role: 'user', text: question }]);
+      setInput('');
+      await postJson(`/api/ai/session/${encodeURIComponent(sid)}/prompt`, {
+        text: question,
+        context: ctx ?? {},
+      });
+      setRunning(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const stop = async () => {
+    if (!sessionID) return;
+    try {
+      await postJson(`/api/ai/session/${encodeURIComponent(sessionID)}/interrupt`, {});
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const decide = async (permission: AiPermission, decision: AiDecision) => {
+    try {
+      await postJson(`/api/ai/session/${encodeURIComponent(sessionID)}/permission`, {
+        requestID: permission.id,
+        decision,
+      });
+      setPermissions((prev) => prev.filter((p) => p.id !== permission.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const newSession = async () => {
+    const old = sessionRef.current;
+    sessionRef.current = '';
+    setSessionID('');
+    setMessages([]);
+    setPermissions([]);
+    setRunning(false);
+    setError('');
+    if (old) {
+      fetch(`/api/ai/session/${encodeURIComponent(old)}`, { method: 'DELETE' }).catch(() => {});
+    }
+    inputRef.current?.focus();
+  };
+
+  const changeModel = async (next: string) => {
+    setModel(next);
+    if (sessionID) {
+      try {
+        await postJson(
+          `/api/ai/session/${encodeURIComponent(sessionID)}`,
+          { model: next },
+          'PATCH',
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    }
+  };
+
+  const changePermissionMode = async (next: AiPermissionMode) => {
+    setPermissionMode(next);
+    if (sessionID) {
+      try {
+        await postJson(
+          `/api/ai/session/${encodeURIComponent(sessionID)}`,
+          { permissions: next },
+          'PATCH',
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    }
+  };
+
+  const ctxPath = context?.path ?? (route.value.name === 'doc' ? route.value.path : '');
+  const ctxLabel = context?.title || ctxPath || context?.route || '当前页面';
+  const ctxTitle = context?.title && ctxPath ? `${context.title} · ${ctxPath}` : ctxLabel;
+
+  return (
+    <aside class="ai-panel" aria-label="Almanac 助手">
+      <header class="ai-head">
+        <div class="ai-title">
+          <span class="ai-mark" aria-hidden="true" />
+          <h2>Almanac 助手</h2>
+        </div>
+        <div class="ai-head-actions">
+          <button
+            type="button"
+            class="ai-icon-btn"
+            title="新对话"
+            onClick={() => void newSession()}
+          >
+            新对话
+          </button>
+          <button
+            type="button"
+            class="ai-icon-btn"
+            title="关闭（Esc）"
+            aria-label="关闭助手"
+            onClick={() => (aiOpen.value = false)}
+          >
+            ×
+          </button>
+        </div>
+      </header>
+
+      <div class="ai-controls">
+        <label class="ai-control">
+          <span>模型</span>
+          <select
+            value={model}
+            disabled={!status?.available || !status.models.length}
+            onChange={(e) => void changeModel((e.target as HTMLSelectElement).value)}
+          >
+            {!status?.models.some((m) => modelKey(m) === model) && model ? (
+              <option value={model}>{model}</option>
+            ) : null}
+            {(status?.models ?? []).map((m) => (
+              <option key={modelKey(m)} value={modelKey(m)}>
+                {m.name || modelKey(m)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label class="ai-control">
+          <span>权限</span>
+          <select
+            value={permissionMode}
+            disabled={!status?.available}
+            onChange={(e) =>
+              void changePermissionMode((e.target as HTMLSelectElement).value as AiPermissionMode)
+            }
+          >
+            <option value="ask">改动前询问</option>
+            <option value="allow">全部允许</option>
+          </select>
+        </label>
+        {sessionID ? (
+          <button
+            type="button"
+            class="ai-icon-btn ai-close-session"
+            onClick={() => void newSession()}
+          >
+            切到新会话
+          </button>
+        ) : null}
+      </div>
+
+      {status && !status.available ? (
+        <div class="ai-offline">
+          <strong>助手暂时不可用</strong>
+          <p>{status.reason || '没有连上 OpenCode 服务'}</p>
+          <p class="ai-offline-hint">在终端执行 `opencode service start` 后重试。</p>
+        </div>
+      ) : null}
+
+      <div class="ai-list" ref={listRef}>
+        {!messages.length && status?.available ? (
+          <div class="ai-empty">
+            <p>
+              可以直接提问，我会读这个仓库里的日志、任务和文档；需要改动文件或执行命令时会先问你。
+            </p>
+            <div class="ai-sugs">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  type="button"
+                  key={s}
+                  class="ai-sug"
+                  disabled={running || sending}
+                  onClick={() => void send(s)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {messages.map((msg) => (
+          <MessageView
+            key={msg.id}
+            sessionID={sessionID}
+            message={msg}
+            streaming={running && msg.role === 'assistant' && msg === messages[messages.length - 1]}
+          />
+        ))}
+        {permissions.map((permission) => (
+          <PermissionCard
+            key={permission.id}
+            permission={permission}
+            onDecide={(decision) => void decide(permission, decision)}
+          />
+        ))}
+      </div>
+
+      {error ? <div class="ai-error">{error}</div> : null}
+
+      <footer class="ai-foot">
+        {context && !contextDismissed ? (
+          <div class="ai-ctx">
+            <span class="ai-ctx-tag">上下文</span>
+            <span class="ai-ctx-text" title={ctxTitle}>
+              {ctxLabel}
+              {ctxPath && context.title ? ` · ${ctxPath}` : ''}
+              {context.selection ? ` · 已选 ${context.selection.length} 字` : ''}
+            </span>
+            <button
+              type="button"
+              class="ai-ctx-x"
+              aria-label="不附带页面上下文"
+              title="不附带页面上下文"
+              onClick={() => setContextDismissed(true)}
+            >
+              ×
+            </button>
+          </div>
+        ) : null}
+        <div class="ai-compose">
+          <textarea
+            ref={inputRef}
+            rows={2}
+            value={input}
+            placeholder={
+              status?.available ? '问点什么…（Enter 发送，Shift+Enter 换行）' : '助手未连接'
+            }
+            disabled={!status?.available}
+            onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                e.preventDefault();
+                void send(input);
+              }
+            }}
+          />
+          {running ? (
+            <button type="button" class="ai-btn danger" onClick={() => void stop()}>
+              停止
+            </button>
+          ) : (
+            <button
+              type="button"
+              class="ai-btn primary"
+              disabled={!input.trim() || sending || !status?.available}
+              onClick={() => void send(input)}
+            >
+              {sending ? '发送中…' : '发送'}
+            </button>
+          )}
+        </div>
+        <div class="ai-foot-note">
+          {status?.available
+            ? `工作目录：${status.cwd}`
+            : '助手默认用本机 OpenCode 服务，工作目录是内容仓库'}
+        </div>
+      </footer>
+    </aside>
+  );
+}

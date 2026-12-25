@@ -11,6 +11,9 @@ if (existsSync(libs) && !(process.env.LD_LIBRARY_PATH ?? '').includes(libs)) {
 
 const PORT = 8811;
 
+// e2e 用假助手，不调真实模型；要打真实 OpenCode 时显式传 ALMANAC_AI_FAKE=0
+if (process.env.ALMANAC_AI_FAKE === undefined) process.env.ALMANAC_AI_FAKE = '1';
+
 export default defineConfig({
   testDir: 'test/e2e',
   testMatch: '**/*.spec.ts',
@@ -31,6 +34,7 @@ export default defineConfig({
     env: {
       PORT: String(PORT),
       LOG_ROOT: path.resolve('test/fixtures/repo'),
+      ALMANAC_AI_FAKE: process.env.ALMANAC_AI_FAKE,
     },
     reuseExistingServer: true,
     timeout: 180_000,

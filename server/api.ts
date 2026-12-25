@@ -1,12 +1,15 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import type { AiContext, AiDecision, AiPermissionMode } from '../core/ai.ts';
 import {
   AnnotationError,
   addAnnotation,
   removeAnnotation,
   updateAnnotation,
 } from '../core/annotations.ts';
+import { renderMarkdown } from '../core/markdown/render.ts';
+import type { AiProvider } from './ai.ts';
 import type { Store } from './index.ts';
 import { Repo } from './repo.ts';
 
@@ -77,7 +80,7 @@ async function serveAttachment(res: ServerResponse, root: string, name: string):
 }
 
 /** 解析 JSON 请求体，超过上限直接拒绝 */
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+export async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
@@ -101,7 +104,127 @@ function stamp(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
-const str = (value: unknown) => (typeof value === 'string' ? value : '');
+function str(value: unknown) {
+  return typeof value === 'string' ? value : '';
+}
+
+/** 助手接口：/api/ai/* 全部走注入的 AiProvider，不直接碰具体 agent */
+async function handleAi(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  ai: AiProvider | undefined,
+  store: Store,
+): Promise<void> {
+  if (!ai) return json(res, 503, { error: '助手未配置' });
+  const p = url.pathname;
+  const method = req.method ?? 'GET';
+
+  if (p === '/api/ai/status' && method === 'GET') {
+    return json(res, 200, await ai.status());
+  }
+  if (p === '/api/ai/events' && method === 'GET') {
+    res.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-store',
+      connection: 'keep-alive',
+      'x-accel-buffering': 'no',
+    });
+    res.write('retry: 1000\n\n');
+    const unsubscribe = ai.subscribe((event) => {
+      res.write(`event: ai\ndata: ${JSON.stringify(event)}\n\n`);
+    });
+    req.on('close', unsubscribe);
+    return;
+  }
+  if (p === '/api/ai/session' && method === 'POST') {
+    const body = await readJson(req);
+    const permissions: AiPermissionMode = body.permissions === 'allow' ? 'allow' : 'ask';
+    const title = str(body.title).slice(0, 80);
+    const model = str(body.model);
+    try {
+      const id = await ai.create({ title, model, permissions });
+      return json(res, 200, { id });
+    } catch (err) {
+      return json(res, 502, { error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  const m = p.match(
+    /^\/api\/ai\/session\/([^/]+)(?:\/(prompt|interrupt|permission|messages|render))?$/,
+  );
+  if (!m) return json(res, 404, { error: 'unknown api' });
+  const sessionID = decodeURIComponent(m[1]);
+  const action = m[2] ?? '';
+  try {
+    if (!action && method === 'DELETE') {
+      await ai.closeSession?.(sessionID);
+      return json(res, 200, { ok: true });
+    }
+    if (!action && method === 'PATCH') {
+      // 会话中途改模型或权限模式
+      const body = await readJson(req);
+      const input: { model?: string; permissions?: AiPermissionMode } = {};
+      if (typeof body.model === 'string' && body.model) input.model = body.model;
+      if (body.permissions === 'ask' || body.permissions === 'allow') {
+        input.permissions = body.permissions;
+      }
+      if (!ai.configure) return json(res, 501, { error: '当前助手不支持修改配置' });
+      await ai.configure(sessionID, input);
+      return json(res, 200, { ok: true });
+    }
+    if (!action && method === 'PATCH') {
+      const body = await readJson(req);
+      const input: { model?: string; permissions?: AiPermissionMode } = {};
+      if (typeof body.model === 'string' && body.model) input.model = body.model;
+      if (body.permissions === 'ask' || body.permissions === 'allow') {
+        input.permissions = body.permissions;
+      }
+      if (input.model || input.permissions) await ai.configure?.(sessionID, input);
+      return json(res, 200, { ok: true });
+    }
+    if (action === 'messages' && method === 'GET') {
+      return json(res, 200, { messages: await ai.messages(sessionID) });
+    }
+    if (action === 'prompt' && method === 'POST') {
+      const body = await readJson(req);
+      const text = str(body.text).trim();
+      if (!text) return json(res, 400, { error: '问题不能为空' });
+      if (text.length > 20000) return json(res, 400, { error: '问题太长了' });
+      const rawContext = (body.context ?? {}) as Record<string, unknown>;
+      const context: AiContext = {
+        path: str(rawContext.path).slice(0, 300) || undefined,
+        title: str(rawContext.title).slice(0, 200) || undefined,
+        selection: str(rawContext.selection).slice(0, 4000) || undefined,
+        route: str(rawContext.route).slice(0, 200) || undefined,
+      };
+      await ai.prompt(sessionID, text, context);
+      return json(res, 200, { ok: true });
+    }
+    if (action === 'interrupt' && method === 'POST') {
+      await ai.interrupt(sessionID);
+      return json(res, 200, { ok: true });
+    }
+    if (action === 'permission' && method === 'POST') {
+      const body = await readJson(req);
+      const requestID = str(body.requestID);
+      const decision = str(body.decision);
+      if (!requestID || !['once', 'always', 'reject'].includes(decision)) {
+        return json(res, 400, { error: '权限回复格式不对' });
+      }
+      await ai.replyPermission(sessionID, requestID, decision as AiDecision);
+      return json(res, 200, { ok: true });
+    }
+    if (action === 'render' && method === 'POST') {
+      // 助手回复按站点样式渲染成 HTML；只接受纯 Markdown 文本
+      const body = await readJson(req);
+      const html = renderMarkdown(str(body.text).slice(0, 100000), { config: store.config });
+      return json(res, 200, { html });
+    }
+    return json(res, 404, { error: 'unknown api' });
+  } catch (err) {
+    return json(res, 502, { error: err instanceof Error ? err.message : String(err) });
+  }
+}
 
 /**
  * 批注写入：Almanac 唯一的写入口。
@@ -220,11 +343,12 @@ export async function handle(
   req: IncomingMessage,
   res: ServerResponse,
   store: Store,
-  opts: { root: string; events: EventHub; publicDir: string },
+  opts: { root: string; events: EventHub; publicDir: string; ai?: AiProvider },
 ): Promise<void> {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
   const p = url.pathname;
 
+  if (p.startsWith('/api/ai/')) return handleAi(req, res, url, opts.ai, store);
   if (p === '/api/index') return json(res, 200, store.summary());
   if (p === '/api/days') {
     const from = url.searchParams.get('from') ?? '';

@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from './api.ts';
+import { Assistant, aiOpen } from './components/Assistant.tsx';
 import {
   isFiltering,
   query,
@@ -85,6 +86,17 @@ function Topbar() {
             <Icon name="search" size={14} />
             <span>搜索或跳转</span>
             <kbd>Ctrl K</kbd>
+          </button>
+          <button
+            type="button"
+            class={`ai-toggle${aiOpen.value ? ' active' : ''}`}
+            aria-label="打开助手"
+            aria-pressed={aiOpen.value}
+            title="Almanac 助手（Alt J）"
+            onClick={() => (aiOpen.value = !aiOpen.value)}
+          >
+            <span class="ai-toggle-mark" aria-hidden="true" />
+            <span class="ai-toggle-text">助手</span>
           </button>
         </div>
       </div>
@@ -387,6 +399,10 @@ function Help() {
           </dt>
           <dd>某一天里，上一天 / 下一天</dd>
           <dt>
+            <kbd>Alt</kbd> <kbd>J</kbd>
+          </dt>
+          <dd>打开 / 关闭助手</dd>
+          <dt>
             <kbd>?</kbd>
           </dt>
           <dd>打开这份快捷键</dd>
@@ -561,9 +577,15 @@ function Keyboard() {
         paletteOpen.value = !paletteOpen.value;
         return;
       }
+      if (e.altKey && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        aiOpen.value = !aiOpen.value;
+        return;
+      }
       if (e.key === 'Escape') {
         paletteOpen.value = false;
         helpOpen.value = false;
+        aiOpen.value = false;
         if (isFiltering()) resetFilters();
         return;
       }
@@ -681,6 +703,7 @@ export function Layout({ children }: { children: ComponentChildren }) {
       <ToTop />
       <Palette />
       <Help />
+      <Assistant />
       <Lightbox />
       <Keyboard />
       {loading.value ? <div class="loading-bar" /> : null}
