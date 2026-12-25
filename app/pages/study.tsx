@@ -73,9 +73,6 @@ function DailyTab({ selectedPath }: { selectedPath?: string }) {
           <h2>
             {dateLabel} · {note.category}
           </h2>
-          <a class="ws-action" href={docHref(note.path)}>
-            完整笔记 ↗
-          </a>
         </div>
         {note.excerpt ? <p class="ws-lead">{note.excerpt}</p> : null}
         {!payload ? (
