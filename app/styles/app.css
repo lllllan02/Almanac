@@ -2397,41 +2397,6 @@ a.cal-cell.is-today:hover {
 }
 
 /* ---------- 学习 ---------- */
-.ws-study .ws-filters {
-  gap: 20px;
-}
-.ws-study .ws-filters > a {
-  padding: 0 0 8px;
-  margin-right: 0;
-  font-size: 13px;
-}
-.ws-study .ws-subtabs {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 3px;
-  margin-bottom: 18px;
-  background: #eeeae2;
-  border-radius: 999px;
-}
-.ws-subtabs button {
-  border: 0;
-  background: none;
-  border-radius: 999px;
-  padding: 4px 12px;
-  font-size: 11.5px;
-  color: var(--muted);
-  cursor: pointer;
-}
-.ws-subtabs button:hover {
-  color: var(--ink);
-}
-.ws-subtabs button[aria-pressed="true"] {
-  background: var(--surface);
-  color: var(--primary-strong);
-  font-weight: 600;
-  box-shadow: var(--shadow-sm);
-}
 .ws-study .ws-box {
   padding-bottom: 6px;
 }

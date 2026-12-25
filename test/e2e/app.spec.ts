@@ -261,6 +261,7 @@ test('文档：混排、跨类型搜索、打开后返回保留筛选', async ({
   await page.locator('.knowledge-item', { hasText: '12-01 开发实践' }).click();
   await expect(page.locator('#pagehead h1')).toHaveText('每日学习');
   await expect(page.locator('.ws-fold').first()).toContainText('浮动表头高度');
+  await expect(page.locator('.ws-study .ws-filters, .ws-subtabs')).toHaveCount(0);
   await page.locator('a.crumb').click();
   await page.locator('.knowledge-item', { hasText: '2026-W48' }).click();
   await expect(page.locator('#pagehead h1')).toHaveText('周计划');

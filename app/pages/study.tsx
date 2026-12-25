@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { DocPayload } from '../api.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
-import { docHref, learningHref, roadmapHref } from '../router.ts';
+import { docHref, roadmapHref } from '../router.ts';
 import { getDoc, index, revision } from '../store.ts';
 
 const TABS = [
@@ -53,14 +53,7 @@ function hoursOf(items: { duration: string }[]): string {
 function DailyTab({ selectedPath }: { selectedPath?: string }) {
   const notes = (index.value?.learning.notes ?? []).filter((n) => n.daily);
   const sorted = [...notes].sort((a, b) => b.path.localeCompare(a.path));
-  const [selected, setSelected] = useState(selectedPath ?? sorted[0]?.path ?? '');
-  useEffect(() => {
-    if (selectedPath && sorted.some((n) => n.path === selectedPath)) setSelected(selectedPath);
-  }, [selectedPath, sorted.map((n) => n.path).join('|')]);
-  useEffect(() => {
-    if (!sorted.some((n) => n.path === selected)) setSelected(sorted[0]?.path ?? '');
-  }, [selected, sorted.map((n) => n.path).join('|')]);
-  const note = sorted.find((n) => n.path === selected) ?? sorted[0];
+  const note = sorted.find((n) => n.path === selectedPath) ?? sorted[0];
   const payload = useDocPayload(note?.path);
   if (!note)
     return (
@@ -75,23 +68,6 @@ function DailyTab({ selectedPath }: { selectedPath?: string }) {
   const sections = (payload?.sections ?? []).filter((s) => /^\d+[.、]\s*/.test(s.head));
   return (
     <>
-      {sorted.length > 1 ? (
-        <div class="ws-subtabs">
-          {sorted.map((item) => {
-            const d = item.path.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? '';
-            return (
-              <button
-                type="button"
-                key={item.path}
-                aria-pressed={item.path === note.path}
-                onClick={() => setSelected(item.path)}
-              >
-                {Number(d.slice(5, 7))} 月 {Number(d.slice(8, 10))} 日
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
       <div class="ws-box">
         <div class="ws-line">
           <h2>
@@ -126,14 +102,7 @@ function WeeklyTab({ selectedPath }: { selectedPath?: string }) {
   const weekly = [...(index.value?.learning.weekly ?? [])].sort((a, b) =>
     b.path.localeCompare(a.path),
   );
-  const [selected, setSelected] = useState(selectedPath ?? weekly[0]?.path ?? '');
-  useEffect(() => {
-    if (selectedPath && weekly.some((w) => w.path === selectedPath)) setSelected(selectedPath);
-  }, [selectedPath, weekly.map((w) => w.path).join('|')]);
-  useEffect(() => {
-    if (!weekly.some((w) => w.path === selected)) setSelected(weekly[0]?.path ?? '');
-  }, [selected, weekly.map((w) => w.path).join('|')]);
-  const current = weekly.find((w) => w.path === selected) ?? weekly[0];
+  const current = weekly.find((w) => w.path === selectedPath) ?? weekly[0];
   if (!current)
     return (
       <div class="ws-box">
@@ -147,20 +116,6 @@ function WeeklyTab({ selectedPath }: { selectedPath?: string }) {
   const label = weekLabel(current.path, current.title);
   return (
     <>
-      {weekly.length > 1 ? (
-        <div class="ws-subtabs">
-          {weekly.map((week) => (
-            <button
-              type="button"
-              key={week.path}
-              aria-pressed={week.path === current.path}
-              onClick={() => setSelected(week.path)}
-            >
-              {weekLabel(week.path, week.title)}
-            </button>
-          ))}
-        </div>
-      ) : null}
       <div class="ws-box">
         <div class="ws-line">
           <h2>
@@ -277,18 +232,6 @@ export function StudyPage({ tab, item }: { tab?: string; item?: string }) {
   );
   return (
     <div class="ws-study">
-      <div class="ws-filters">
-        {TABS.map((item) => (
-          <a
-            key={item.key}
-            href={learningHref(item.key)}
-            aria-current={current === item.key}
-            class={current === item.key ? 'on' : undefined}
-          >
-            {item.label}
-          </a>
-        ))}
-      </div>
       {current === 'daily' ? (
         <DailyTab selectedPath={item} />
       ) : current === 'weekly' ? (
