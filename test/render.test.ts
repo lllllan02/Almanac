@@ -23,7 +23,7 @@ test('渲染：任务编号变成可复制标签', () => {
 
 test('渲染：跨仓库链接指向 #/doc/仓库:路径', () => {
   const html = renderMarkdown('[设计](audit-platform:docs/x.md)', { config });
-  assert.match(html, /href="#\/doc\/audit-platform%3Adocs%2Fx\.md"/);
+  assert.match(html, /href="#\/doc\/audit-platform%3Adocs\/x\.md"/);
 });
 
 test('渲染：站内链接标 text-link，站外链接额外标 ext 并新开标签页', () => {
@@ -33,7 +33,7 @@ test('渲染：站内链接标 text-link，站外链接额外标 ext 并新开�
   );
   assert.match(
     html,
-    /href="#\/doc\/tasks%2Faudit-collection\.md" class="md-link text-link wikilink"/,
+    /href="#\/doc\/tasks\/audit-collection\.md" class="md-link text-link wikilink"/,
   );
   assert.doesNotMatch(html, /wikilink[^>]*target="_blank"/);
   assert.match(html, /class="md-link text-link ext" target="_blank" rel="noopener"/);

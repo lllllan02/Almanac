@@ -29,7 +29,8 @@ export function parseDoc(md: string, filePath: string, config: Config): ParsedDo
   if (p.startsWith('issues/')) return parseIssue(md, filePath, config);
   if (p.startsWith('learning/weekly/')) return parseWeekly(md, filePath, config);
   if (p.startsWith('learning/roadmaps/')) return parseRoadmap(md, filePath, config);
-  if (p.startsWith('learning/notes/')) return parseNote(md, filePath, config);
+  if (p.startsWith('learning/notes/') || p.startsWith('learning/daily/'))
+    return parseNote(md, filePath, config);
   if (p.startsWith('reports/')) return parseReport(md, filePath, config);
 
   const { meta } = parseFrontMatter(md);

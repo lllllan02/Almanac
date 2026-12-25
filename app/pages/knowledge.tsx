@@ -2,9 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import type { DocPayload } from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
 import { canFilter, usePageHead } from '../layout.tsx';
-import { roadmapHref } from '../router.ts';
+import { docHref } from '../router.ts';
 import { getDoc, index, revision } from '../store.ts';
-import { DocumentsPage } from './documents.tsx';
 
 function useDocPayload(path: string | undefined): DocPayload | null {
   const [payload, setPayload] = useState<DocPayload | null>(null);
@@ -91,15 +90,10 @@ export function KnowledgeArticle({ path }: { path: string }) {
         </aside>
       ) : null}
       {note.roadmap ? (
-        <a class="ws-action" href={roadmapHref(`learning/roadmaps/${note.roadmap}.md`)}>
+        <a class="ws-action" href={docHref(`learning/roadmaps/${note.roadmap}.md`)}>
           查看学习路线 ↗
         </a>
       ) : null}
     </div>
   );
-}
-
-export function KnowledgePage({ path }: { path?: string }) {
-  if (path) return <KnowledgeArticle path={path} />;
-  return <DocumentsPage />;
 }

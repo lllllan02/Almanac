@@ -61,7 +61,7 @@ test('概览：工作跟进能进任务详情，学习能进周计划', async ({
   await expect(page).toHaveURL(/#\/tasks\/audit$/);
   await expect(page.locator('#pagehead h1')).toContainText('配置审计平台：采集');
 
-  await page.goto('/#/learning/weekly');
+  await page.goto('/#/doc/learning/weekly/2026-W48.md');
   await expect(page.locator('.ws-fold').first()).toBeVisible();
   await expect(page.locator('#pagehead h1')).toHaveText('周计划');
   expect(errors).toEqual([]);
@@ -97,8 +97,8 @@ test('回顾：日历上直接看月报和周报', async ({ page }) => {
   await expect(nov30.locator('.cal-d')).toHaveText('30');
   await expect(nov30).not.toHaveClass(/lv-/);
   await expect(page.locator('.cal-cell.pad')).toHaveCount(0);
-  await expect(page.locator('.cal-sum')).toHaveAttribute('href', /reports%2F2026-12\.md/);
-  await expect(page.locator('.cal-wsum.has').first()).toHaveAttribute('href', /reports%2F/);
+  await expect(page.locator('.cal-sum')).toHaveAttribute('href', /doc\/reports\/2026-12\.md/);
+  await expect(page.locator('.cal-wsum.has').first()).toHaveAttribute('href', /doc\/reports\//);
   await page.locator('.cal-wsum.has').first().click();
   await expect(page.locator('#pagehead h1')).toHaveText('2026 年第 49 周总结');
   await page.goto('/#/reports');
@@ -291,7 +291,7 @@ test('问题、学习、内容检查', async ({ page }) => {
   await page.goto('/#/issues');
   await expect(page.locator('.doc-row').first()).toBeVisible();
 
-  await page.goto('/#/learning/weekly');
+  await page.goto('/#/doc/learning/weekly/2026-W48.md');
   await expect(page.locator('.ws-fold').first()).toBeVisible();
   await expect(page.locator('.ws-fold').first()).toContainText('读 CMDB 资料');
 
@@ -303,7 +303,9 @@ test('问题、学习、内容检查', async ({ page }) => {
 test('学习路线：步骤、知识点和本步笔记', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/learning/roadmap');
-  await page.locator('a.ws-action', { hasText: '打开路线' }).first().click();
+  await expect(page.locator('#pagehead h1')).toHaveText('文档');
+  await expect(page.locator('.ws-doc-kinds button.on')).toContainText('学习路线');
+  await page.locator('.knowledge-item', { hasText: 'CMDB 学习路线' }).click();
   await expect(page.locator('.rm-track .rm-step')).toHaveCount(2);
   await expect(page.locator('.rm-leaf').first()).toBeVisible();
   await expect(page.locator('.step-notes a', { hasText: '边界' })).toBeVisible();
@@ -314,6 +316,50 @@ test('学习路线：步骤、知识点和本步笔记', async ({ page }) => {
   await leaf.locator('summary.rm-text').click();
   await expect(leaf.locator('.rm-more')).toBeVisible();
   await expect(leaf.locator('.rm-res li', { hasText: '维基' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('文档：地址统一为文件路径，旧链接兼容', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/#/documents');
+  await expect(page.locator('.knowledge-item', { hasText: 'CMDB 与监控的边界' })).toHaveAttribute(
+    'href',
+    '#/doc/learning/notes/cmdb-boundary.md',
+  );
+  await expect(page.locator('.knowledge-item', { hasText: '12-01 开发实践' })).toHaveAttribute(
+    'href',
+    '#/doc/learning/daily/2026-12-01.md',
+  );
+  await expect(page.locator('.knowledge-item', { hasText: '2026-W48' })).toHaveAttribute(
+    'href',
+    '#/doc/learning/weekly/2026-W48.md',
+  );
+  await expect(page.locator('.knowledge-item', { hasText: 'CMDB 学习路线' })).toHaveAttribute(
+    'href',
+    '#/doc/learning/roadmaps/cmdb.md',
+  );
+
+  // 旧知识库、学习页和路线地址都落到同一份文档
+  await page.goto('/#/knowledge/learning%2Fnotes%2Fcmdb-boundary.md');
+  await expect(page.locator('#pagehead h1')).toHaveText('CMDB 与监控的边界');
+  await expect(page.locator('.knowledge-article article.md')).toBeVisible();
+
+  await page.goto('/#/learning/daily/learning%2Fnotes%2Fpractice-2026-12-01.md');
+  await expect(page.locator('#pagehead h1')).toHaveText('每日学习');
+  await expect(page.locator('.ws-fold').first()).toContainText('浮动表头高度');
+
+  await page.goto('/#/learning/weekly/learning%2Fweekly%2F2026-W48.md');
+  await expect(page.locator('#pagehead h1')).toHaveText('周计划');
+  await expect(page.locator('.ws-progress')).toHaveAttribute('aria-label', /周计划完成 0\/1/);
+
+  await page.goto('/#/roadmap/cmdb');
+  await expect(page.locator('#pagehead h1')).toHaveText('CMDB 学习路线');
+  await expect(page.locator('.rm-track .rm-step')).toHaveCount(2);
+
+  await page.goto('/#/learning/roadmap');
+  await expect(page.locator('#pagehead h1')).toHaveText('文档');
+  await expect(page.locator('.ws-doc-kinds button.on')).toContainText('学习路线');
+  await expect(page.locator('.knowledge-item')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -463,6 +509,8 @@ test('文档页：批注入口滚动时吸附在顶栏下面', async ({ page }) 
 test('文档页：选中跨过批注数字时，引用的原文不带数字', async ({ page }) => {
   await page.goto('/#/doc/learning%2Fnotes%2Fannotated.md');
   await expect(page.locator('mark.annot-mark')).toContainText('digest');
+  // 等批注层的 selection 监听挂上再选中
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))));
 
   const ok = await page.evaluate(() => {
     const p = [...document.querySelectorAll('article.md p')].find((el) =>

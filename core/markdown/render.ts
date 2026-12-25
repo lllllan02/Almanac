@@ -11,6 +11,7 @@ import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { SKIP, visit } from 'unist-util-visit';
 import type { Config } from '../model.ts';
+import { encodeDocPath } from '../paths.ts';
 import { rehypeAnnotations, remarkHighlights } from './annotations.ts';
 import { rehypeHighlight } from './highlight.ts';
 import { rehypeWeeklyPlan } from './weekly.ts';
@@ -150,11 +151,11 @@ export function remarkLinks(config: Config) {
         return;
       }
       if (repo && Object.hasOwn(config.repos, repo[1])) {
-        node.url = `#/doc/${encodeURIComponent(`${repo[1]}:${repo[2]}`)}`;
+        node.url = `#/doc/${encodeDocPath(`${repo[1]}:${repo[2]}`)}`;
         mark(node, ['repo-link']);
         return;
       }
-      node.url = `#/doc/${encodeURIComponent(href.replace(/^\.?\//, ''))}`;
+      node.url = `#/doc/${encodeDocPath(href)}`;
       mark(node, ['wikilink']);
     });
     visit(tree, 'image', (node: Image) => {

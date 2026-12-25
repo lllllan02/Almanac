@@ -13,7 +13,7 @@ async function withViewer(fn: (viewer: Viewer, root: string) => Promise<void>): 
   const root = await mkdtemp(path.join(tmpdir(), 'almanac-workspace-'));
   await cp(FIXTURE, root, { recursive: true });
   await writeFile(
-    path.join(root, 'learning/notes/practice-2026-12-01.md'),
+    path.join(root, 'learning/daily/2026-12-01.md'),
     '---\ntitle: 12-01 开发实践\ntype: note\ntags: [开发实践, CSS]\ncreated: 2026-12-01 20:00:00\nupdated: 2026-12-01 20:00:00\n---\n\n## 一句话\n\n先量后改。\n\n## 1. 浮动表头高度\n\n- [ ] 复现\n- [x] 测宽度\n',
   );
   const viewer = await startViewer({ root, port: 0 });
@@ -48,7 +48,7 @@ test('workspace：每日学习笔记、分类推断和摘要', async () => {
       takeaway: string;
       questionCount: number;
     }[];
-    const daily = notes.find((n) => n.path === 'learning/notes/practice-2026-12-01.md');
+    const daily = notes.find((n) => n.path === 'learning/daily/2026-12-01.md');
     assert.ok(daily);
     assert.equal(daily.daily, true);
     assert.equal(daily.category, '每日学习');

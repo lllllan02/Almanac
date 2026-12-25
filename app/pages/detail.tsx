@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Roadmap, Subtask, Task } from '../../core/model.ts';
+import { isDailyNotePath } from '../../core/paths.ts';
 import type { DocPayload } from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
 import { EntryList } from '../components/EntryList.tsx';
@@ -20,6 +21,8 @@ import {
   TaskTimeline,
   todayKey,
 } from '../utils.tsx';
+import { KnowledgeArticle } from './knowledge.tsx';
+import { StudyPage } from './study.tsx';
 
 function useDoc(path: string): { payload: DocPayload | null; error: string } {
   const [payload, setPayload] = useState<DocPayload | null>(null);
@@ -483,7 +486,14 @@ export function RoadmapPage({ topic }: { topic: string }) {
   const { payload, error } = useDoc(path);
   const roadmap = payload?.data as Roadmap | undefined;
   usePageHead(
-    () => <h1>{roadmap?.title ?? payload?.title ?? '学习路线'}</h1>,
+    () => (
+      <>
+        <a class="crumb" href="#/documents">
+          ← 文档
+        </a>
+        <h1>{roadmap?.title ?? payload?.title ?? '学习路线'}</h1>
+      </>
+    ),
     [roadmap?.title, payload?.title],
   );
   if (error) return <Empty>{error}</Empty>;
@@ -646,19 +656,25 @@ function stepLabel(state: string): string {
         : '未规划';
 }
 
-export function DocPage({ path }: { path: string }) {
+function GenericDocPage({ path }: { path: string }) {
   useEffect(() => {
     canFilter.value = false;
   }, []);
   const { payload, error } = useDoc(path);
+  const learningDoc = path.startsWith('learning/');
   usePageHead(
     () => (
       <>
+        {learningDoc ? (
+          <a class="crumb" href="#/documents">
+            ← 文档
+          </a>
+        ) : null}
         {payload?.meta ? <MetaBar meta={payload.meta} /> : null}
         <h1>{payload?.title ?? path}</h1>
       </>
     ),
-    [payload?.title],
+    [payload?.title, path],
   );
 
   if (error) return <Empty>{error}</Empty>;
@@ -700,6 +716,19 @@ export function DocPage({ path }: { path: string }) {
       ) : null}
     </div>
   );
+}
+
+export function DocPage({ path }: { path: string }) {
+  const clean = path.replace(/^\.?\//, '');
+  if (isDailyNotePath(clean) || clean.startsWith('learning/daily/'))
+    return <StudyPage tab="daily" item={clean} />;
+  if (clean.startsWith('learning/weekly/')) return <StudyPage tab="weekly" item={clean} />;
+  if (clean.startsWith('learning/roadmaps/')) {
+    const topic = clean.replace(/^learning\/roadmaps\//, '').replace(/\.md$/, '');
+    return <RoadmapPage topic={topic} />;
+  }
+  if (clean.startsWith('learning/notes/')) return <KnowledgeArticle path={clean} />;
+  return <GenericDocPage path={clean} />;
 }
 
 export { dayHref, domainLabel, TagChip };

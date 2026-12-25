@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { access, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './core/config.ts';
@@ -167,22 +167,38 @@ async function cmdMigrate(name: string): Promise<number> {
     out(`用法：log migrate <${Object.keys(MIGRATIONS).join('|')}> [--write]`);
     return 2;
   }
+  const write = hasFlag('--write');
   const files = await listContentFiles(ROOT);
   let changed = 0;
   for (const file of files) {
     const abs = path.join(ROOT, file);
     const before = await readFile(abs, 'utf8');
+    const dest = migration.rename?.(file) ?? file;
+    const renamed = dest !== file;
     const after = migration.apply(file, before);
-    if (after === null || after === before) continue;
+    const edited = after !== null && after !== before;
+    if (!renamed && !edited) continue;
     changed++;
-    if (hasFlag('--write')) {
-      await writeFile(abs, after, 'utf8');
-      out(`改：${file}`);
+    if (!write) {
+      if (renamed) out(`移：${file} → ${dest}`);
+      if (edited) out(diff(renamed ? dest : file, before, after));
+      continue;
+    }
+    const destAbs = path.join(ROOT, dest);
+    if (renamed && (await exists(destAbs))) {
+      out(`目标已存在：${dest}`);
+      return 1;
+    }
+    if (renamed) await mkdir(path.dirname(destAbs), { recursive: true });
+    await writeFile(destAbs, after ?? before, 'utf8');
+    if (renamed) {
+      await rm(abs);
+      out(`移：${file} → ${dest}`);
     } else {
-      out(diff(file, before, after));
+      out(`改：${file}`);
     }
   }
-  out(`\n${changed} 个文件${hasFlag('--write') ? '已写入' : '有改动（加 --write 才写入）'}`);
+  out(`\n${changed} 个文件${write ? '已写入' : '有改动（加 --write 才写入）'}`);
   return 0;
 }
 
@@ -315,6 +331,23 @@ async function cmdNew(kind: string, args: string[]): Promise<number> {
     );
     return 0;
   }
+  if (kind === 'daily') {
+    const rest = [...args];
+    let day = date;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rest[0] ?? '')) day = rest.shift() ?? date;
+    if (Number.isNaN(new Date(`${day}T00:00:00`).getTime())) {
+      out(`日期无效：${day}`);
+      return 2;
+    }
+    await writeNew(
+      `learning/daily/${day}.md`,
+      await fillTemplate('daily-note.md', {
+        TITLE: rest.join(' ') || `${day} 开发实践`,
+        DATETIME: now,
+      }),
+    );
+    return 0;
+  }
   if (kind === 'roadmap') {
     const [topic, ...rest] = args;
     checkSlug(topic ?? '');
@@ -351,7 +384,7 @@ async function cmdNew(kind: string, args: string[]): Promise<number> {
     );
     return 0;
   }
-  out('用法：log new [day|task|issue|note|roadmap|weekly|report] ...');
+  out('用法：log new [day|daily|task|issue|note|roadmap|weekly|report] ...');
   return 2;
 }
 

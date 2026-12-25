@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { canFilter, usePageHead } from '../layout.tsx';
-import { docHref, knowledgeHref, learningHref, roadmapHref } from '../router.ts';
+import { docHref } from '../router.ts';
 import { index } from '../store.ts';
 
 type DocKind = 'note' | 'daily' | 'weekly' | 'roadmap' | 'plan';
@@ -60,7 +60,7 @@ function entriesOf(): DocEntry[] {
         projects: note.projects,
         tags: note.tags,
         author: note.author,
-        href: learningHref('daily', note.path),
+        href: docHref(note.path),
       });
     } else {
       out.push({
@@ -75,7 +75,7 @@ function entriesOf(): DocEntry[] {
         projects: note.projects,
         tags: note.tags,
         author: note.author,
-        href: knowledgeHref(note.path),
+        href: docHref(note.path),
       });
     }
   }
@@ -92,7 +92,7 @@ function entriesOf(): DocEntry[] {
       projects: [],
       tags: [],
       author: '',
-      href: learningHref('weekly', week.path),
+      href: docHref(week.path),
     });
   }
   for (const roadmap of learning.roadmaps) {
@@ -108,7 +108,7 @@ function entriesOf(): DocEntry[] {
       projects: [],
       tags: [],
       author: '',
-      href: roadmapHref(roadmap.path),
+      href: docHref(roadmap.path),
     });
   }
   if (learning.plan) {
@@ -132,7 +132,17 @@ function entriesOf(): DocEntry[] {
   );
 }
 
-export function DocumentsPage() {
+export function DocumentsPage({ initialKind }: { initialKind?: string } = {}) {
+  useEffect(() => {
+    if (!initialKind) return;
+    query.value = '';
+    kind.value = KIND_LABELS.some((item) => item.key === initialKind)
+      ? (initialKind as KindFilter)
+      : 'all';
+    category.value = '';
+    area.value = '';
+    project.value = '';
+  }, [initialKind]);
   useEffect(() => {
     canFilter.value = false;
   }, []);

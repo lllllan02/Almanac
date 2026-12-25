@@ -25,7 +25,7 @@ function expectedType(file: string): string | null {
   if (file.startsWith('issues/')) return 'issue';
   if (file.startsWith('learning/weekly/')) return 'weekly';
   if (file.startsWith('learning/roadmaps/')) return 'roadmap';
-  if (file.startsWith('learning/notes/')) return 'note';
+  if (file.startsWith('learning/notes/') || file.startsWith('learning/daily/')) return 'note';
   if (file.startsWith('reports/')) return 'report';
   return null;
 }

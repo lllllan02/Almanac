@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { dayOfDocPath, encodeDocPath } from '../core/paths.ts';
 
 export type Route =
   | { name: 'overview' }
@@ -8,25 +9,49 @@ export type Route =
   | { name: 'task'; path: string }
   | { name: 'issues' }
   | { name: 'learning'; tab?: string; item?: string }
-  | { name: 'knowledge'; path?: string }
-  | { name: 'documents' }
+  | { name: 'documents'; kind?: string }
   | { name: 'review' }
   | { name: 'problems' }
-  | { name: 'roadmap'; topic: string }
   | { name: 'doc'; path: string }
   | { name: 'missing'; hash: string };
 
-const DAY_PATH_RE = /^daily\/\d{4}\/(\d{4}-\d{2}-\d{2})\.md$/;
+export { dayOfDocPath };
 
-/** 文档路径如果指向某一天的流水，取出日期；其他路径返回 null */
-export function dayOfDocPath(path: string): string | null {
-  return path.replace(/^\.?\//, '').match(DAY_PATH_RE)?.[1] ?? null;
+function withMd(path: string): string {
+  return path.endsWith('.md') ? path : `${path}.md`;
+}
+
+function docRoute(path: string): Route {
+  const clean = path.replace(/^\.?\//, '').replace(/\/+$/, '');
+  const date = dayOfDocPath(clean);
+  if (date) return { name: 'day', date };
+  return { name: 'doc', path: clean };
+}
+
+function roadmapPath(topic: string): string {
+  const name = topic
+    .replace(/^\.?\//, '')
+    .replace(/^learning\/roadmaps\//, '')
+    .replace(/\.md$/, '');
+  return `learning/roadmaps/${name}.md`;
+}
+
+/** 旧学习页地址里的 item 可能是完整路径，也可能只有文件名 */
+function legacyLearningPath(tab: string, item: string): string {
+  const p = item.replace(/^\.?\//, '');
+  if (p.startsWith('learning/')) return withMd(p);
+  if (tab === 'daily') {
+    if (/^practice-\d{4}-\d{2}-\d{2}\.md$/.test(p)) return `learning/notes/${p}`;
+    if (/^\d{4}-\d{2}-\d{2}\.md$/.test(p)) return `learning/daily/${p}`;
+  }
+  if (tab === 'weekly') return withMd(`learning/weekly/${p}`);
+  return withMd(p);
 }
 
 export function parseRoute(hash: string): Route {
   const raw = hash.replace(/^#/, '') || '/';
   const [encodedPath, qs] = raw.split('?');
-  // docHref 会把路径里的 / 编成 %2F，decodeURI 不处理它，得用 decodeURIComponent
+  // 旧 docHref 会把路径里的 / 编成 %2F，decodeURI 不处理它，得用 decodeURIComponent
   let path = encodedPath;
   try {
     path = decodeURIComponent(encodedPath);
@@ -42,7 +67,8 @@ export function parseRoute(hash: string): Route {
   if (head === 'review') return { name: 'review' };
   if (head === 'documents') return { name: 'documents' };
   if (head === 'knowledge') {
-    return rest.length ? { name: 'knowledge', path: rest.join('/') } : { name: 'documents' };
+    if (!rest.length) return { name: 'documents' };
+    return docRoute(withMd(rest.join('/')));
   }
   if (head === 'days' || head === 'timeline') return { name: 'days' };
   if (head === 'tasks') {
@@ -51,31 +77,29 @@ export function parseRoute(hash: string): Route {
   }
   if (head === 'issues') return { name: 'issues' };
   if (head === 'learning') {
-    if (rest[0] === 'roadmaps' && rest[1]) return { name: 'roadmap', topic: rest[1] };
-    if (['daily', 'weekly', 'roadmap'].includes(rest[0] ?? '')) {
-      return { name: 'learning', tab: rest[0], item: rest[1] };
+    const tab = rest[0] ?? '';
+    if (tab === 'roadmap') {
+      if (rest[1]) return docRoute(roadmapPath(rest.slice(1).join('/')));
+      return { name: 'documents', kind: 'roadmap' };
+    }
+    if (tab === 'roadmaps' && rest[1]) return docRoute(roadmapPath(rest.slice(1).join('/')));
+    if (tab === 'daily' || tab === 'weekly') {
+      const item = rest.slice(1).join('/');
+      if (item) return docRoute(legacyLearningPath(tab, item));
+      // 旧主页快捷入口只带类型：仍打开该类型最新一篇
+      return { name: 'learning', tab };
     }
     return { name: 'documents' };
   }
   if (head === 'problems') return { name: 'problems' };
   if (head === 'reports') {
-    if (rest.length) return { name: 'doc', path: `reports/${rest.join('/')}` };
+    if (rest.length) return docRoute(`reports/${rest.join('/')}`);
     return { name: 'days' };
   }
   if (head === 'day' && rest[0]) return { name: 'day', date: rest[0] };
-  if (head === 'roadmap' && rest[0]) return { name: 'roadmap', topic: rest[0] };
-  if (head === 'doc' && rest.length) {
-    const requested = rest.join('/');
-    const date = dayOfDocPath(requested);
-    if (date) return { name: 'day', date };
-    return { name: 'doc', path: requested };
-  }
-  if (head === 'file' && rest.length) {
-    const requested = rest.join('/');
-    const date = dayOfDocPath(requested);
-    if (date) return { name: 'day', date };
-    return { name: 'doc', path: requested };
-  }
+  if (head === 'roadmap' && rest[0]) return docRoute(roadmapPath(rest.join('/')));
+  if (head === 'doc' && rest.length) return docRoute(rest.join('/'));
+  if (head === 'file' && rest.length) return docRoute(rest.join('/'));
   return { name: 'missing', hash: raw };
 }
 
@@ -90,9 +114,10 @@ export function navigate(hash: string): void {
 }
 
 export function docHref(path: string): string {
-  const date = dayOfDocPath(path);
+  const clean = path.replace(/^\.?\//, '');
+  const date = dayOfDocPath(clean);
   if (date) return dayHref(date);
-  return `#/doc/${encodeURIComponent(path)}`;
+  return `#/doc/${encodeDocPath(clean)}`;
 }
 
 export function taskHref(path: string): string {
@@ -100,20 +125,6 @@ export function taskHref(path: string): string {
   return `#/tasks/${encodeURIComponent(rel)}`;
 }
 
-export function roadmapHref(path: string): string {
-  return `#/roadmap/${encodeURIComponent(path.replace(/^learning\/roadmaps\//, '').replace(/\.md$/, ''))}`;
-}
-
 export function dayHref(date: string): string {
   return `#/day/${date}`;
-}
-
-export function learningHref(tab?: string, item?: string): string {
-  if (!tab) return '#/documents';
-  const base = `#/learning/${encodeURIComponent(tab)}`;
-  return item ? `${base}/${encodeURIComponent(item)}` : base;
-}
-
-export function knowledgeHref(path?: string): string {
-  return path ? `#/knowledge/${encodeURIComponent(path)}` : '#/knowledge';
 }

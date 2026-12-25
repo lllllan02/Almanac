@@ -17,3 +17,5 @@
 |---|---|---|
 | 在哪里合并 | 前端共用列表 | [统一文档列表](../../../app/pages/documents.tsx)汇总索引里的笔记、周计划、路线和主线，每日学习属于笔记 |
 | 如何保留阅读体验 | 列表统一查找，打开后按内容呈现 | [学习视图](../../../app/pages/study.tsx)和[笔记阅读](../../../app/pages/knowledge.tsx)已有专用功能 |
+| 页面地址怎么定 | 文档统一 `#/doc/<仓库内相对路径>`，`/` 不编码成 `%2F`；流水仍 `#/day/YYYY-MM-DD` | 页面地址直接对应文件位置，旧 `#/knowledge`、`#/learning/...`、`#/roadmap/...` 由 [router.ts](../../../app/router.ts) 解析到同一文档 |
+| 每日学习存哪里 | `learning/daily/YYYY-MM-DD.md`；旧 `learning/notes/practice-YYYY-MM-DD.md` 仍识别 | 与文档类型和日期一致，专题笔记继续放 `learning/notes/` |

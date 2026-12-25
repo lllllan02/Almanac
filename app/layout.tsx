@@ -33,14 +33,13 @@ const NAV: NavItem[] = [
 
 function navKey(): string {
   const r = route.value;
-  if (r.name === 'day' || r.name === 'days' || r.name === 'doc') {
-    if (r.name === 'doc' && r.path.startsWith('learning/')) return 'documents';
-    if (r.name === 'doc' && r.path.startsWith('reports/')) return 'review';
-    if (r.name === 'day' || r.name === 'days') return 'review';
+  if (r.name === 'day' || r.name === 'days') return 'review';
+  if (r.name === 'doc') {
+    if (r.path.startsWith('learning/')) return 'documents';
     return 'review';
   }
   if (r.name === 'task' || r.name === 'tasks' || r.name === 'issues') return 'tasks';
-  if (r.name === 'roadmap' || r.name === 'knowledge' || r.name === 'learning') return 'documents';
+  if (r.name === 'learning') return 'documents';
   return r.name;
 }
 
@@ -236,7 +235,7 @@ function PaletteBox() {
     })),
     ...(index.value?.issues ?? []).map((i) => ({ path: docHref(i.path), title: i.title })),
     ...(index.value?.learning.roadmaps ?? []).map((r) => ({
-      path: `#/roadmap/${r.path.replace(/^learning\/roadmaps\//, '').replace(/\.md$/, '')}`,
+      path: docHref(r.path),
       title: r.title,
     })),
     ...(index.value?.reports ?? []).map((r) => ({ path: docHref(r.path), title: r.title })),

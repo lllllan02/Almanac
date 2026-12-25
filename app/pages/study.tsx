@@ -1,14 +1,31 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { DocPayload } from '../api.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
-import { docHref, roadmapHref } from '../router.ts';
 import { getDoc, index, revision } from '../store.ts';
 
 const TABS = [
   { key: 'daily', label: '每日学习' },
   { key: 'weekly', label: '周计划' },
-  { key: 'roadmap', label: '学习路线' },
 ] as const;
+
+function dailySortKey(path: string): string {
+  return path.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? '';
+}
+
+/** 旧地址里的 practice-YYYY-MM-DD.md 已迁到 learning/daily/YYYY-MM-DD.md 时自动对上 */
+function resolveDailyPath(
+  selectedPath: string | undefined,
+  notes: { path: string }[],
+): string | undefined {
+  if (!selectedPath) return undefined;
+  if (notes.some((n) => n.path === selectedPath)) return selectedPath;
+  const legacy = selectedPath.match(/^learning\/notes\/practice-(\d{4}-\d{2}-\d{2})\.md$/);
+  if (legacy) {
+    const canonical = `learning/daily/${legacy[1]}.md`;
+    if (notes.some((n) => n.path === canonical)) return canonical;
+  }
+  return selectedPath;
+}
 
 function useDocPayload(path: string | undefined): DocPayload | null {
   const [payload, setPayload] = useState<DocPayload | null>(null);
@@ -52,13 +69,17 @@ function hoursOf(items: { duration: string }[]): string {
 
 function DailyTab({ selectedPath }: { selectedPath?: string }) {
   const notes = (index.value?.learning.notes ?? []).filter((n) => n.daily);
-  const sorted = [...notes].sort((a, b) => b.path.localeCompare(a.path));
-  const note = sorted.find((n) => n.path === selectedPath) ?? sorted[0];
+  const sorted = [...notes].sort(
+    (a, b) =>
+      dailySortKey(b.path).localeCompare(dailySortKey(a.path)) || b.path.localeCompare(a.path),
+  );
+  const wanted = resolveDailyPath(selectedPath, notes);
+  const note = wanted ? sorted.find((n) => n.path === wanted) : sorted[0];
   const payload = useDocPayload(note?.path);
   if (!note)
     return (
       <div class="ws-box">
-        <p class="ws-empty">还没有每日开发学习笔记</p>
+        <p class="ws-empty">{selectedPath ? '没有找到这篇每日学习' : '还没有每日开发学习笔记'}</p>
       </div>
     );
   const date = note.path.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? '';
@@ -99,11 +120,11 @@ function WeeklyTab({ selectedPath }: { selectedPath?: string }) {
   const weekly = [...(index.value?.learning.weekly ?? [])].sort((a, b) =>
     b.path.localeCompare(a.path),
   );
-  const current = weekly.find((w) => w.path === selectedPath) ?? weekly[0];
+  const current = selectedPath ? weekly.find((w) => w.path === selectedPath) : weekly[0];
   if (!current)
     return (
       <div class="ws-box">
-        <p class="ws-empty">还没有周计划</p>
+        <p class="ws-empty">{selectedPath ? '没有找到这份周计划' : '还没有周计划'}</p>
       </div>
     );
   const items = current.items ?? [];
@@ -119,9 +140,6 @@ function WeeklyTab({ selectedPath }: { selectedPath?: string }) {
             {label} · {hours ? `约 ${hours}` : current.status}
             {valid.length ? ` · 完成 ${done}/${valid.length}` : ''}
           </h2>
-          <a class="ws-action" href={docHref(current.path)}>
-            打开周计划 ↗
-          </a>
         </div>
         {valid.length ? (
           <span
@@ -168,48 +186,6 @@ function WeeklyTab({ selectedPath }: { selectedPath?: string }) {
   );
 }
 
-function RoadmapTab() {
-  const roadmaps = index.value?.learning.roadmaps ?? [];
-  if (!roadmaps.length)
-    return (
-      <div class="ws-box">
-        <p class="ws-empty">还没有学习路线</p>
-      </div>
-    );
-  return (
-    <div class="ws-stack">
-      {roadmaps.map((roadmap) => (
-        <div class="ws-box" key={roadmap.path}>
-          <div class="ws-line">
-            <h2>{roadmap.title}</h2>
-            <a class="ws-action" href={roadmapHref(roadmap.path)}>
-              打开路线 ↗
-            </a>
-          </div>
-          {(roadmap.steps ?? []).map((step, i) => (
-            <details class="ws-fold" key={step.title} open={i === 0 || step.state === 'current'}>
-              <summary>
-                <span>{step.title}</span>
-                <small>
-                  {step.state === 'done'
-                    ? '已完成'
-                    : step.state === 'current'
-                      ? '进行中'
-                      : step.state === 'locked'
-                        ? '未展开'
-                        : '未规划'}
-                  {step.total ? ` · ${step.done}/${step.total}` : ''}
-                </small>
-              </summary>
-              <div class="ws-fold-body">{step.notes ? <p>{step.notes}</p> : null}</div>
-            </details>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function StudyPage({ tab, item }: { tab?: string; item?: string }) {
   useEffect(() => {
     canFilter.value = false;
@@ -229,13 +205,7 @@ export function StudyPage({ tab, item }: { tab?: string; item?: string }) {
   );
   return (
     <div class="ws-study">
-      {current === 'daily' ? (
-        <DailyTab selectedPath={item} />
-      ) : current === 'weekly' ? (
-        <WeeklyTab selectedPath={item} />
-      ) : (
-        <RoadmapTab />
-      )}
+      {current === 'daily' ? <DailyTab selectedPath={item} /> : <WeeklyTab selectedPath={item} />}
     </div>
   );
 }

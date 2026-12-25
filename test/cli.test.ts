@@ -127,3 +127,65 @@ test('cli：--baseline 忽略已知问题，仍报新问题', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('cli：新建每日学习按日期写到 learning/daily', async () => {
+  const dir = await tempRepo();
+  try {
+    const out = run(['new', 'daily', '2026-12-02', '12 月 2 日开发实践'], dir);
+    assert.match(out, /learning\/daily\/2026-12-02\.md/);
+    const md = await readFile(path.join(dir, 'learning/daily/2026-12-02.md'), 'utf8');
+    assert.match(md, /^title: 12 月 2 日开发实践$/m);
+    assert.match(md, /^type: note$/m);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('cli：migrate daily-learning 移动旧每日学习并同步链接，可重复运行', async () => {
+  const dir = await tempRepo();
+  try {
+    const legacy = path.join(dir, 'learning/notes/practice-2026-12-02.md');
+    const body = [
+      '---',
+      'title: 12-02 开发实践',
+      'type: note',
+      'created: 2026-12-02 20:00:00',
+      'updated: 2026-12-02 20:00:00',
+      'tags: []',
+      '---',
+      '',
+      '## 1. 旧路径',
+      '',
+      '内容。',
+      '',
+    ].join('\n');
+    await writeFile(legacy, body, 'utf8');
+    const day = path.join(dir, 'daily/2026/2026-12-02.md');
+    await writeFile(
+      day,
+      `${await readFile(day, 'utf8')}\n- 10:00 #study #learn [12-02 开发实践](learning/notes/practice-2026-12-02.md)\n`,
+      'utf8',
+    );
+
+    const preview = run(['migrate', 'daily-learning'], dir);
+    assert.match(
+      preview,
+      /移：learning\/notes\/practice-2026-12-02\.md → learning\/daily\/2026-12-02\.md/,
+    );
+    assert.match(preview, /\+.*learning\/daily\/2026-12-02\.md/);
+    assert.match(await readFile(legacy, 'utf8'), /旧路径/);
+
+    run(['migrate', 'daily-learning', '--write'], dir);
+    const moved = await readFile(path.join(dir, 'learning/daily/2026-12-02.md'), 'utf8');
+    assert.match(moved, /旧路径/);
+    const dayAfter = await readFile(day, 'utf8');
+    assert.match(dayAfter, /learning\/daily\/2026-12-02\.md/);
+    assert.doesNotMatch(dayAfter, /learning\/notes\/practice-2026-12-02\.md/);
+    await assert.rejects(readFile(legacy, 'utf8'));
+
+    const second = run(['migrate', 'daily-learning'], dir);
+    assert.match(second, /0 个文件有改动/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

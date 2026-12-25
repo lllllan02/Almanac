@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Summary } from '../api.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
-import { dayHref, docHref, knowledgeHref, learningHref, taskHref } from '../router.ts';
+import { dayHref, docHref, taskHref } from '../router.ts';
 import { index } from '../store.ts';
 import { isoWeekKey, pct, todayKey } from '../utils.tsx';
 
@@ -164,9 +164,14 @@ export function OverviewPage() {
     .filter((t) => t.due)
     .sort((a, b) => a.due.localeCompare(b.due))[0];
   const weekly = currentWeekly();
+  const weeklyHref = weekly ? docHref(weekly.path) : '#/documents';
   const stats = weeklyStats(weekly);
   const studyPct = pct(stats.done, stats.total);
-  const dailyNotes = notes.filter((n) => n.daily).sort((a, b) => b.path.localeCompare(a.path));
+  const dailyNotes = notes
+    .filter((n) => n.daily)
+    .sort(
+      (a, b) => noteDate(b.path).localeCompare(noteDate(a.path)) || b.path.localeCompare(a.path),
+    );
   const heroNote = dailyNotes.find((n) => noteDate(n.path) === yesterday) ?? dailyNotes[0];
   const heroDate = heroNote ? noteDate(heroNote.path) : yesterday;
   const heroTitle = heroNote?.title.split('｜').pop()?.trim() ?? '';
@@ -224,7 +229,7 @@ export function OverviewPage() {
             <span class="h">共 {idx?.issues.length ?? 0} 个问题</span>
           </span>
         </a>
-        <a class="home-fig" href={learningHref('weekly')}>
+        <a class="home-fig" href={weeklyHref}>
           <span class="l">本周学习</span>
           <span class="v">
             <b>
@@ -317,11 +322,7 @@ export function OverviewPage() {
           ) : null}
           {stats.items.length ? (
             stats.items.slice(0, 4).map((item) => (
-              <a
-                class={`home-plan${item.done ? ' done' : ''}`}
-                href={learningHref('weekly')}
-                key={item.text}
-              >
+              <a class={`home-plan${item.done ? ' done' : ''}`} href={weeklyHref} key={item.text}>
                 <span class="ring" />
                 <span class="p-title">{item.text}</span>
                 <span class="p-time">{item.duration || '—'}</span>
@@ -330,7 +331,7 @@ export function OverviewPage() {
           ) : (
             <p class="home-empty">本周还没有学习计划</p>
           )}
-          <a class="home-more" href={learningHref('weekly')}>
+          <a class="home-more" href={weeklyHref}>
             打开周计划 →
           </a>
         </section>
@@ -373,7 +374,7 @@ export function OverviewPage() {
               </span>
               <h3>{heroTitle || heroNote.title}</h3>
               <p>{heroNote.excerpt}</p>
-              <a class="home-more" href={learningHref('daily')}>
+              <a class="home-more" href={heroNote ? docHref(heroNote.path) : '#/documents'}>
                 {heroNote.questionCount ? `阅读 ${heroNote.questionCount} 个问题` : '打开每日学习'}{' '}
                 →
               </a>
@@ -383,7 +384,7 @@ export function OverviewPage() {
               <span class="k">开发学习</span>
               <h3>昨天还没有学习笔记</h3>
               <p>从当天遇到的问题开始，记下关键判断和下次怎么验证。</p>
-              <a class="home-more" href={learningHref('daily')}>
+              <a class="home-more" href="#/documents">
                 打开每日学习 →
               </a>
             </>
@@ -398,7 +399,7 @@ export function OverviewPage() {
           </div>
           {recentNotes.length ? (
             recentNotes.map((note) => (
-              <a class="home-k-note" href={knowledgeHref(note.path)} key={note.path}>
+              <a class="home-k-note" href={docHref(note.path)} key={note.path}>
                 <span class="t">{note.title}</span>
                 <small>
                   {note.category} · {note.projects[0] ?? '未关联'} ·{' '}

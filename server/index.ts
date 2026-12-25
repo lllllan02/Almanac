@@ -9,6 +9,7 @@ import type { Config, Day, LinkRef, Note, ParsedDoc, Problem, Task } from '../co
 import { weekdayOf } from '../core/parse/day.ts';
 import { parseDoc } from '../core/parse/doc.ts';
 import { leafNodes } from '../core/parse/task.ts';
+import { isDailyNotePath } from '../core/paths.ts';
 import { Repo } from './repo.ts';
 
 interface Backlink {
@@ -46,14 +47,6 @@ function splitSections(md: string): { lead: string; sections: { head: string; bo
     lead: lead.join('\n'),
     sections: sections.map((s) => ({ head: s.head, body: s.body.join('\n') })),
   };
-}
-
-const DAILY_NOTE_RE = /^learning\/notes\/practice-(\d{4}-\d{2}-\d{2})\.md$/;
-
-/** 文件名完整匹配 practice-YYYY-MM-DD.md 且日期有效，才是每日开发学习笔记 */
-export function isDailyNotePath(file: string): boolean {
-  const date = file.match(DAILY_NOTE_RE)?.[1];
-  return Boolean(date && !Number.isNaN(new Date(`${date}T00:00:00`).getTime()));
 }
 
 function plainText(md: string): string {
@@ -445,7 +438,9 @@ export class Store {
     const roadmaps = [...this.docs.values()].filter((d) => d.kind === 'roadmap');
     const weekly = [...this.docs.values()].filter((d) => d.kind === 'weekly');
     const notes = [...this.docs.values()].filter(
-      (d): d is Note => d.kind === 'note' && d.path.startsWith('learning/notes/'),
+      (d): d is Note =>
+        d.kind === 'note' &&
+        (d.path.startsWith('learning/notes/') || d.path.startsWith('learning/daily/')),
     );
     const reports = [...this.docs.values()].filter((d) => d.kind === 'report');
     const tagCounts: Record<string, number> = {};

@@ -4,6 +4,8 @@ export interface Migration {
   name: string;
   /** 返回改后的文本；没改动返回 null */
   apply: (file: string, text: string) => string | null;
+  /** 返回新的仓库相对路径；不改名返回 null */
+  rename?: (file: string) => string | null;
 }
 
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
@@ -108,12 +110,30 @@ export const taskComments: Migration = {
   },
 };
 
+/** 每日学习从 learning/notes/practice-YYYY-MM-DD.md 迁到 learning/daily/YYYY-MM-DD.md，并同步链接 */
+export const dailyLearning: Migration = {
+  name: 'daily-learning',
+  rename(file) {
+    const date = file.match(/^learning\/notes\/practice-(\d{4}-\d{2}-\d{2})\.md$/)?.[1];
+    if (!date || Number.isNaN(new Date(`${date}T00:00:00`).getTime())) return null;
+    return `learning/daily/${date}.md`;
+  },
+  apply(_file, text) {
+    const next = text.replace(
+      /learning\/notes\/practice-(\d{4}-\d{2}-\d{2})\.md/g,
+      'learning/daily/$1.md',
+    );
+    return next === text ? null : next;
+  },
+};
+
 export const MIGRATIONS: Record<string, Migration> = {
   'repo-links': repoLinks,
   'note-roadmap': noteRoadmap,
   'doc-h1': docH1,
   'report-period': reportPeriod,
   'task-comments': taskComments,
+  'daily-learning': dailyLearning,
 };
 
 /** 极简 unified diff（LCS），只用于给人看 */
