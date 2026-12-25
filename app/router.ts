@@ -8,7 +8,7 @@ export type Route =
   | { name: 'tasks' }
   | { name: 'task'; path: string }
   | { name: 'issues' }
-  | { name: 'documents'; kind?: string }
+  | { name: 'documents' }
   | { name: 'review' }
   | { name: 'problems' }
   | { name: 'doc'; path: string }

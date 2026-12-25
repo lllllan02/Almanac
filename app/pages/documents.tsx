@@ -5,7 +5,6 @@ import { docHref } from '../router.ts';
 import { index } from '../store.ts';
 
 type DocKind = 'note' | 'daily';
-type KindFilter = 'all' | DocKind;
 
 interface DocEntry {
   path: string;
@@ -22,16 +21,10 @@ interface DocEntry {
   href: string;
 }
 
-const KIND_LABELS: { key: KindFilter; label: string }[] = [
-  { key: 'all', label: '全部' },
-  { key: 'note', label: '笔记' },
-  { key: 'daily', label: '每日学习' },
-];
-const KIND_LABEL = (key: DocKind) => KIND_LABELS.find((item) => item.key === key)!.label;
+const KIND_LABEL: Record<DocKind, string> = { note: '笔记', daily: '每日学习' };
 
 // 筛选状态放在模块里：打开文档再返回时保留
 const query = signal('');
-const kind = signal<KindFilter>('all');
 const category = signal('');
 const area = signal('');
 const project = signal('');
@@ -50,8 +43,8 @@ function entriesOf(): DocEntry[] {
         path: note.path,
         title: note.title,
         kind: 'daily',
-        kindLabel: KIND_LABEL('daily'),
-        category: '',
+        kindLabel: KIND_LABEL.daily,
+        category: note.category,
         excerpt: note.excerpt,
         updated: note.updated ?? '',
         areas: note.areas,
@@ -65,7 +58,7 @@ function entriesOf(): DocEntry[] {
         path: note.path,
         title: note.title,
         kind: 'note',
-        kindLabel: KIND_LABEL('note'),
+        kindLabel: KIND_LABEL.note,
         category: note.category,
         excerpt: note.excerpt,
         updated: note.updated ?? '',
@@ -82,31 +75,19 @@ function entriesOf(): DocEntry[] {
   );
 }
 
-export function DocumentsPage({ initialKind }: { initialKind?: string } = {}) {
-  useEffect(() => {
-    if (!initialKind) return;
-    query.value = '';
-    kind.value = KIND_LABELS.some((item) => item.key === initialKind)
-      ? (initialKind as KindFilter)
-      : 'all';
-    category.value = '';
-    area.value = '';
-    project.value = '';
-  }, [initialKind]);
+export function DocumentsPage() {
   useEffect(() => {
     canFilter.value = false;
   }, []);
   usePageHead(() => <h1>文档</h1>, []);
   const entries = entriesOf();
   const notes = entries.filter((e) => e.kind === 'note' || e.kind === 'daily');
-  const categories = unique(entries.filter((e) => e.kind === 'note').map((e) => e.category));
+  const categories = unique(entries.map((e) => e.category));
   const areas = unique(notes.flatMap((n) => n.areas));
   const projects = unique(notes.map((n) => n.projects[0] ?? '未关联'));
   const keyword = query.value.toLowerCase().trim();
   const filtered = entries.filter((entry) => {
-    if (kind.value !== 'all' && entry.kind !== kind.value) return false;
-    if (category.value && (entry.kind !== 'note' || entry.category !== category.value))
-      return false;
+    if (category.value && entry.category !== category.value) return false;
     if (area.value && (entry.kind !== 'note' || !entry.areas.includes(area.value))) return false;
     if (
       project.value &&
@@ -130,14 +111,10 @@ export function DocumentsPage({ initialKind }: { initialKind?: string } = {}) {
   });
   const resetFilters = () => {
     query.value = '';
-    kind.value = 'all';
     category.value = '';
     area.value = '';
     project.value = '';
   };
-  const countOf = (key: KindFilter) =>
-    key === 'all' ? entries.length : entries.filter((e) => e.kind === key).length;
-
   return (
     <div class="ws-knowledge ws-documents">
       <div class="ws-doc-search">
@@ -148,21 +125,6 @@ export function DocumentsPage({ initialKind }: { initialKind?: string } = {}) {
           value={query.value}
           onInput={(e) => (query.value = (e.target as HTMLInputElement).value)}
         />
-      </div>
-      <div class="ws-filters ws-doc-kinds" role="tablist" aria-label="文档类型">
-        {KIND_LABELS.map((item) => (
-          <button
-            type="button"
-            role="tab"
-            key={item.key}
-            aria-selected={kind.value === item.key}
-            class={kind.value === item.key ? 'on' : undefined}
-            onClick={() => (kind.value = item.key)}
-          >
-            {item.label}
-            <small>{countOf(item.key)}</small>
-          </button>
-        ))}
       </div>
       <div class="ws-doc-filters">
         <select

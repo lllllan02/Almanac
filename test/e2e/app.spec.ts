@@ -177,7 +177,7 @@ test('任务：点编号复制有反馈，且不会离开列表', async ({ page,
   expect(errors).toEqual([]);
 });
 
-test('工作入口直达任务列表，文档按类型和关键词筛选', async ({ page }) => {
+test('工作入口直达任务列表，文档按分类和关键词筛选', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/work');
   await expect(page.locator('#pagehead h1')).toHaveText('任务');
@@ -190,13 +190,15 @@ test('工作入口直达任务列表，文档按类型和关键词筛选', async
   await expect(page.locator('.knowledge-item').first()).toBeVisible();
   await expect(page.locator('.knowledge-item')).toHaveCount(4);
   await expect(page.locator('.doc-kind')).toHaveText(['笔记', '每日学习', '笔记', '笔记']);
-  await page.locator('.ws-doc-kinds button', { hasText: '笔记' }).click();
-  await expect(page.locator('.knowledge-item')).toHaveCount(3);
+  // 文档类型不再单独一排页签，每日学习和笔记分类都进「分类」下拉
+  await expect(page.locator('.ws-doc-kinds')).toHaveCount(0);
   await page.locator('select[aria-label="分类"]').selectOption('技术专题');
   await expect(page.locator('.knowledge-item')).toHaveCount(3);
   await expect(page.locator('.knowledge-item').first()).toContainText('技术专题');
-  // 标题前的标签只表示文档类型；笔记分类（如 Wiki）只进分类筛选和元信息行
   await expect(page.locator('.doc-kind')).toHaveText(['笔记', '笔记', '笔记']);
+  await page.locator('select[aria-label="分类"]').selectOption('每日学习');
+  await expect(page.locator('.knowledge-item')).toHaveCount(1);
+  await expect(page.locator('.knowledge-item')).toContainText('12-01 开发实践');
   await page.locator('input[aria-label="搜索文档"]').fill('不存在的关键词');
   await expect(page.locator('.knowledge-list .ws-empty')).toContainText('没有符合条件的文档');
   await page.locator('button.ws-action', { hasText: '清空筛选' }).click();
@@ -224,22 +226,22 @@ test('文档：混排、跨类型搜索、打开后返回保留筛选', async ({
   await expect(page.locator('.knowledge-item')).toContainText('每日学习');
   await page.locator('input[aria-label="搜索文档"]').fill('');
 
-  // 选中类型筛选后打开文档
-  await page.locator('.ws-doc-kinds button', { hasText: '笔记' }).click();
+  // 选中分类筛选后打开文档
+  await page.locator('select[aria-label="分类"]').selectOption('技术专题');
   await page.locator('select[aria-label="领域"]').selectOption({ label: '配置管理' });
   await page.locator('.knowledge-item', { hasText: 'CMDB 与监控的边界' }).click();
   await expect(page.locator('#pagehead h1')).toHaveText('CMDB 与监控的边界');
   await expect(page.locator('.knowledge-article article.md')).toBeVisible();
 
-  // 返回列表仍保留类型和领域筛选
+  // 返回列表仍保留分类和领域筛选
   await page.locator('a.crumb').click();
   await expect(page.locator('#pagehead h1')).toHaveText('文档');
-  await expect(page.locator('.ws-doc-kinds button.on')).toContainText('笔记');
+  await expect(page.locator('select[aria-label="分类"]')).toHaveValue('技术专题');
   await expect(page.locator('select[aria-label="领域"]')).toHaveValue('配置管理');
   await expect(page.locator('.knowledge-item')).toHaveCount(1);
 
   // 每日学习按普通文档展示
-  await page.locator('.ws-doc-kinds button', { hasText: '全部' }).click();
+  await page.locator('select[aria-label="分类"]').selectOption('');
   await page.locator('select[aria-label="领域"]').selectOption('');
   await page.locator('.knowledge-item', { hasText: '12-01 开发实践' }).click();
   await expect(page.locator('#pagehead h1')).toHaveText('12-01 开发实践');

@@ -2104,46 +2104,6 @@ a.cal-cell.is-today:hover {
 .ws-documents .ws-doc-search input[type="search"]:focus {
   box-shadow: 0 0 0 2px var(--primary-soft);
 }
-.ws-doc-kinds {
-  width: auto;
-  border-radius: 0;
-  background: none;
-  padding: 0;
-  gap: 4px;
-  margin-bottom: 12px;
-}
-.ws-doc-kinds > button {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  padding: 5px 12px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  font-size: 12.5px;
-  color: var(--muted);
-  cursor: pointer;
-  transition:
-    background 0.16s var(--ease),
-    color 0.16s var(--ease);
-}
-.ws-doc-kinds > button small {
-  font-size: 10.5px;
-  color: var(--faint);
-}
-.ws-doc-kinds > button:hover {
-  color: var(--ink);
-}
-.ws-doc-kinds > button.on {
-  background: #fffdf9;
-  color: var(--primary-strong);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgb(45 47 44 / 8%);
-}
-.ws-doc-kinds > button.on small {
-  color: var(--primary-strong);
-  opacity: 0.7;
-}
 .ws-doc-filters {
   display: flex;
   flex-wrap: wrap;
@@ -2178,12 +2138,6 @@ a.cal-cell.is-today:hover {
 .doc-kind.kind-daily {
   background: #f5ecdc;
   color: var(--warn);
-}
-.doc-kind.kind-weekly,
-.doc-kind.kind-roadmap,
-.doc-kind.kind-plan {
-  background: var(--primary-soft);
-  color: var(--primary-strong);
 }
 .knowledge-count {
   display: block;

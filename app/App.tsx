@@ -26,7 +26,7 @@ function view() {
     case 'issues':
       return <IssuesPage />;
     case 'documents':
-      return <DocumentsPage initialKind={r.kind} />;
+      return <DocumentsPage />;
     case 'problems':
       return <ProblemsPage />;
     case 'doc':
