@@ -1,33 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
-import { isQuestionHead, questionTitle } from '../../core/daily.ts';
 import type { DocPayload } from '../api.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { getDoc, index, revision } from '../store.ts';
 import { inlineHtml } from '../utils.tsx';
-
-const TABS = [
-  { key: 'daily', label: '每日学习' },
-  { key: 'weekly', label: '周计划' },
-] as const;
-
-function dailySortKey(path: string): string {
-  return path.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? '';
-}
-
-/** 旧地址里的 practice-YYYY-MM-DD.md 已迁到 learning/daily/YYYY-MM-DD.md 时自动对上 */
-function resolveDailyPath(
-  selectedPath: string | undefined,
-  notes: { path: string }[],
-): string | undefined {
-  if (!selectedPath) return undefined;
-  if (notes.some((n) => n.path === selectedPath)) return selectedPath;
-  const legacy = selectedPath.match(/^learning\/notes\/practice-(\d{4}-\d{2}-\d{2})\.md$/);
-  if (legacy) {
-    const canonical = `learning/daily/${legacy[1]}.md`;
-    if (notes.some((n) => n.path === canonical)) return canonical;
-  }
-  return selectedPath;
-}
+import { KnowledgeArticle } from './knowledge.tsx';
 
 function useDocPayload(path: string | undefined): DocPayload | null {
   const [payload, setPayload] = useState<DocPayload | null>(null);
@@ -74,99 +50,6 @@ function DocCrumb() {
     <a class="crumb" href="#/documents">
       ← 文档
     </a>
-  );
-}
-
-function DailyTab({ selectedPath }: { selectedPath?: string }) {
-  const notes = (index.value?.learning.notes ?? []).filter((n) => n.daily);
-  const sorted = [...notes].sort(
-    (a, b) =>
-      dailySortKey(b.path).localeCompare(dailySortKey(a.path)) || b.path.localeCompare(a.path),
-  );
-  const wanted = resolveDailyPath(selectedPath, notes);
-  const note = wanted ? sorted.find((n) => n.path === wanted) : sorted[0];
-  const payload = useDocPayload(note?.path);
-  usePageHead(
-    () =>
-      note ? (
-        <div>
-          <DocCrumb />
-          <h1>{payload?.title ?? note.title}</h1>
-          <p class="sub">
-            <span>
-              {note.category} · {note.projects[0] ?? '未关联'}
-            </span>
-            {note.tags.length ? <span>{note.tags.join(' · ')}</span> : null}
-            {note.updated ? <span>{note.updated.slice(0, 10)}</span> : null}
-          </p>
-        </div>
-      ) : (
-        <div>
-          <DocCrumb />
-          <h1>每日学习</h1>
-        </div>
-      ),
-    [note?.path, note?.title, note?.updated, payload?.title],
-  );
-  if (!note)
-    return (
-      <div class="ws-box">
-        <p class="ws-empty">{selectedPath ? '没有找到这篇每日学习' : '还没有每日开发学习笔记'}</p>
-      </div>
-    );
-  const date = note.path.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? '';
-  const dateLabel = date
-    ? `${Number(date.slice(5, 7))} 月 ${Number(date.slice(8, 10))} 日`
-    : note.title;
-  const sections = payload?.sections ?? [];
-  const questionTotal = sections.filter((s) => isQuestionHead(s.head)).length;
-  let questionNo = 0;
-  return (
-    <div class="ws-box">
-      <div class="ws-line">
-        <h2>
-          {dateLabel}
-          {questionTotal ? ` · ${questionTotal} 个问题` : ''}
-        </h2>
-      </div>
-      {!payload ? (
-        <p class="ws-empty">加载中…</p>
-      ) : (
-        <>
-          {payload.lead ? (
-            <div class="ws-lead md" dangerouslySetInnerHTML={{ __html: payload.lead }} />
-          ) : null}
-          {sections.length ? (
-            sections.map((section, i) => {
-              if (!isQuestionHead(section.head)) {
-                return (
-                  <section class="ws-extra" key={`${section.head}-${i}`}>
-                    <h2>{section.head}</h2>
-                    <div class="md" dangerouslySetInnerHTML={{ __html: section.html }} />
-                  </section>
-                );
-              }
-              questionNo += 1;
-              const idx = String(questionNo).padStart(2, '0');
-              return (
-                <details class="ws-fold" key={`${section.head}-${i}`} open={questionNo === 1}>
-                  <summary>
-                    <span class="qa-idx">{idx}</span>
-                    <span
-                      class="qa-q"
-                      dangerouslySetInnerHTML={{ __html: inlineHtml(questionTitle(section.head)) }}
-                    />
-                  </summary>
-                  <div class="ws-fold-body md" dangerouslySetInnerHTML={{ __html: section.html }} />
-                </details>
-              );
-            })
-          ) : (
-            <div class="ws-fold-body md" dangerouslySetInnerHTML={{ __html: payload.html ?? '' }} />
-          )}
-        </>
-      )}
-    </div>
   );
 }
 
@@ -302,14 +185,35 @@ function WeeklyTab({ selectedPath }: { selectedPath?: string }) {
   );
 }
 
+function dailySortKey(path: string): string {
+  return path.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? '';
+}
+
 export function StudyPage({ tab, item }: { tab?: string; item?: string }) {
   useEffect(() => {
     canFilter.value = false;
   }, []);
-  const current = TABS.some((t) => t.key === tab) ? (tab as string) : 'daily';
+  if (tab !== 'weekly') {
+    const notes = (index.value?.learning.notes ?? []).filter((n) => n.daily);
+    const latest = [...notes].sort(
+      (a, b) =>
+        dailySortKey(b.path).localeCompare(dailySortKey(a.path)) || b.path.localeCompare(a.path),
+    )[0];
+    const path = item ?? latest?.path;
+    if (!path) {
+      return (
+        <div class="ws-study">
+          <div class="ws-box">
+            <p class="ws-empty">还没有每日开发学习笔记</p>
+          </div>
+        </div>
+      );
+    }
+    return <KnowledgeArticle path={path} />;
+  }
   return (
     <div class="ws-study">
-      {current === 'daily' ? <DailyTab selectedPath={item} /> : <WeeklyTab selectedPath={item} />}
+      <WeeklyTab selectedPath={item} />
     </div>
   );
 }

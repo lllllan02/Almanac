@@ -721,7 +721,7 @@ function GenericDocPage({ path }: { path: string }) {
 export function DocPage({ path }: { path: string }) {
   const clean = path.replace(/^\.?\//, '');
   if (isDailyNotePath(clean) || clean.startsWith('learning/daily/'))
-    return <StudyPage tab="daily" item={clean} />;
+    return <KnowledgeArticle path={clean} />;
   if (clean.startsWith('learning/weekly/')) return <StudyPage tab="weekly" item={clean} />;
   if (clean.startsWith('learning/roadmaps/')) {
     const topic = clean.replace(/^learning\/roadmaps\//, '').replace(/\.md$/, '');

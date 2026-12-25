@@ -255,21 +255,19 @@ test('文档：混排、跨类型搜索、打开后返回保留筛选', async ({
   await expect(page.locator('select[aria-label="领域"]')).toHaveValue('配置管理');
   await expect(page.locator('.knowledge-item')).toHaveCount(1);
 
-  // 每日学习打开后保留问答折叠，周计划打开后保留进度
+  // 每日学习按普通文档展示，周计划打开后保留进度
   await page.locator('.ws-doc-kinds button', { hasText: '全部' }).click();
   await page.locator('select[aria-label="领域"]').selectOption('');
   await page.locator('.knowledge-item', { hasText: '12-01 开发实践' }).click();
   await expect(page.locator('#pagehead h1')).toHaveText('12-01 开发实践');
-  await expect(page.locator('.ws-study .ws-extra', { hasText: '一句话' })).toContainText(
-    '先量后改',
-  );
-  await expect(page.locator('.ws-fold')).toHaveCount(2);
-  await expect(page.locator('.ws-fold').first()).toContainText('浮动表头高度');
-  await expect(page.locator('.ws-fold').nth(1)).toContainText('没有句点的问题');
-  await expect(page.locator('.ws-study .ws-extra', { hasText: '回看现场' })).toContainText(
-    '当天流水',
-  );
-  await expect(page.locator('.ws-study .ws-filters, .ws-subtabs')).toHaveCount(0);
+  const dailyBody = page.locator('.knowledge-article article.md');
+  await expect(dailyBody).toBeVisible();
+  await expect(dailyBody.locator('p', { hasText: '先量后改' })).toBeVisible();
+  await expect(dailyBody.locator('h2', { hasText: '浮动表头高度' })).toBeVisible();
+  await expect(dailyBody.locator('h2', { hasText: '没有句点的问题' })).toBeVisible();
+  await expect(dailyBody.locator('h2', { hasText: '回看现场' })).toBeVisible();
+  await expect(page.locator('.ws-fold, .ws-extra, .ws-study')).toHaveCount(0);
+  await expect(page.locator('.ws-filters, .ws-subtabs')).toHaveCount(0);
   await page.locator('a.crumb').click();
   await page.locator('.knowledge-item', { hasText: '2026-W48' }).click();
   await expect(page.locator('#pagehead h1')).toHaveText('2026-W48（11-23 – 11-29）学习计划');
@@ -360,7 +358,10 @@ test('文档：地址统一为文件路径，旧链接兼容', async ({ page }) 
 
   await page.goto('/#/learning/daily/learning%2Fnotes%2Fpractice-2026-12-01.md');
   await expect(page.locator('#pagehead h1')).toHaveText('12-01 开发实践');
-  await expect(page.locator('.ws-fold').first()).toContainText('浮动表头高度');
+  await expect(
+    page.locator('.knowledge-article article.md h2', { hasText: '浮动表头高度' }),
+  ).toBeVisible();
+  await expect(page.locator('.ws-fold')).toHaveCount(0);
 
   await page.goto('/#/learning/weekly/learning%2Fweekly%2F2026-W48.md');
   await expect(page.locator('#pagehead h1')).toHaveText('2026-W48（11-23 – 11-29）学习计划');

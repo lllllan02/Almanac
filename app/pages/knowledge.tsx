@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { dailyDateOfPath } from '../../core/paths.ts';
 import type { DocPayload } from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
 import { canFilter, usePageHead } from '../layout.tsx';
@@ -32,8 +33,13 @@ export function KnowledgeArticle({ path }: { path: string }) {
   useEffect(() => {
     canFilter.value = false;
   }, []);
-  const notes = (index.value?.learning.notes ?? []).filter((n) => !n.daily);
-  const note = notes.find((n) => n.path === path);
+  const notes = index.value?.learning.notes ?? [];
+  let note = notes.find((n) => n.path === path);
+  // 旧的 practice-YYYY-MM-DD.md 已迁到 learning/daily/YYYY-MM-DD.md 时自动对上
+  if (!note) {
+    const date = dailyDateOfPath(path);
+    if (date) note = notes.find((n) => n.path === `learning/daily/${date}.md`);
+  }
   const payload = useDocPayload(note?.path);
   usePageHead(
     () => (

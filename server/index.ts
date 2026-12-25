@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import MiniSearch from 'minisearch';
 import { loadConfig } from '../core/config.ts';
-import { isQuestionHead } from '../core/daily.ts';
 import { fillExists } from '../core/links.ts';
 import { lintDocs } from '../core/lint/index.ts';
 import { renderMarkdown } from '../core/markdown/render.ts';
@@ -607,7 +606,7 @@ export class Store {
           projects: noteProjects(n),
           excerpt: leadOf(n.body),
           takeaway: takeawayOf(n.body),
-          questionCount: bodyBlocks(n.body).filter((s) => isQuestionHead(s.head)).length,
+          questionCount: bodyBlocks(n.body).filter((s) => /^\d+[.、]\s*/.test(s.head)).length,
         })),
       },
       reports: reports.map((r) => ({
