@@ -772,7 +772,8 @@ export class AcpProvider implements AiProvider {
     const userText = formatPrompt(text, context);
     const userID = `u-${++this.seq}`;
     session.messages.push({ id: userID, role: 'user', text });
-    session.turn = { id: `a-${++this.seq}`, created: false };
+    const turn: Turn = { id: `a-${++this.seq}`, created: false };
+    session.turn = turn;
     session.active = true;
     session.cancelled = false;
     this.emit({ type: 'execution', sessionID, state: 'started' });
@@ -784,7 +785,8 @@ export class AcpProvider implements AiProvider {
       NO_TIMEOUT,
     )
       .then((result) => {
-        if (!session.active) return;
+        // 已经被中断/超时后又开了新一轮时，旧请求的返回不能再改状态
+        if (!session.active || session.turn !== turn) return;
         session.active = false;
         if (session.cancelTimer) clearTimeout(session.cancelTimer);
         session.cancelTimer = null;
@@ -798,7 +800,7 @@ export class AcpProvider implements AiProvider {
         });
       })
       .catch((err: Error) => {
-        if (!session.active) return;
+        if (!session.active || session.turn !== turn) return;
         session.active = false;
         if (session.cancelTimer) clearTimeout(session.cancelTimer);
         session.cancelTimer = null;
@@ -820,6 +822,7 @@ export class AcpProvider implements AiProvider {
     if (!session.active) return;
     session.cancelled = true;
     this.clearStall(session);
+    const turn = session.turn;
     try {
       this.notify('session/cancel', { sessionId: sessionID });
     } catch {
@@ -829,7 +832,7 @@ export class AcpProvider implements AiProvider {
     // agent 不响应取消时的兜底
     if (session.cancelTimer) clearTimeout(session.cancelTimer);
     session.cancelTimer = setTimeout(() => {
-      if (!session.active) return;
+      if (!session.active || session.turn !== turn) return;
       session.active = false;
       session.cancelled = false;
       session.cancelTimer = null;
