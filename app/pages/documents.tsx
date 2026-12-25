@@ -11,7 +11,7 @@ interface DocEntry {
   path: string;
   title: string;
   kind: DocKind;
-  typeLabel: string;
+  kindLabel: string;
   category: string;
   excerpt: string;
   updated: string;
@@ -30,6 +30,7 @@ const KIND_LABELS: { key: KindFilter; label: string }[] = [
   { key: 'roadmap', label: '学习路线' },
   { key: 'plan', label: '学习主线' },
 ];
+const KIND_LABEL = (key: DocKind) => KIND_LABELS.find((item) => item.key === key)!.label;
 
 // 筛选状态放在模块里：打开文档再返回时保留
 const query = signal('');
@@ -52,8 +53,8 @@ function entriesOf(): DocEntry[] {
         path: note.path,
         title: note.title,
         kind: 'daily',
-        typeLabel: '每日学习',
-        category: '每日学习',
+        kindLabel: KIND_LABEL('daily'),
+        category: '',
         excerpt: note.excerpt,
         updated: note.updated ?? '',
         areas: note.areas,
@@ -67,7 +68,7 @@ function entriesOf(): DocEntry[] {
         path: note.path,
         title: note.title,
         kind: 'note',
-        typeLabel: note.category,
+        kindLabel: KIND_LABEL('note'),
         category: note.category,
         excerpt: note.excerpt,
         updated: note.updated ?? '',
@@ -84,7 +85,7 @@ function entriesOf(): DocEntry[] {
       path: week.path,
       title: week.title,
       kind: 'weekly',
-      typeLabel: '周计划',
+      kindLabel: KIND_LABEL('weekly'),
       category: '',
       excerpt: week.excerpt ?? '',
       updated: week.updated ?? '',
@@ -100,7 +101,7 @@ function entriesOf(): DocEntry[] {
       path: roadmap.path,
       title: roadmap.title,
       kind: 'roadmap',
-      typeLabel: '学习路线',
+      kindLabel: KIND_LABEL('roadmap'),
       category: '',
       excerpt: roadmap.excerpt ?? '',
       updated: roadmap.updated ?? '',
@@ -116,7 +117,7 @@ function entriesOf(): DocEntry[] {
       path: learning.plan.path,
       title: learning.plan.title,
       kind: 'plan',
-      typeLabel: '学习主线',
+      kindLabel: KIND_LABEL('plan'),
       category: '',
       excerpt: learning.plan.excerpt ?? '',
       updated: learning.plan.updated ?? '',
@@ -149,13 +150,14 @@ export function DocumentsPage({ initialKind }: { initialKind?: string } = {}) {
   usePageHead(() => <h1>文档</h1>, []);
   const entries = entriesOf();
   const notes = entries.filter((e) => e.kind === 'note' || e.kind === 'daily');
-  const categories = unique(notes.map((n) => n.category));
+  const categories = unique(entries.filter((e) => e.kind === 'note').map((e) => e.category));
   const areas = unique(notes.flatMap((n) => n.areas));
   const projects = unique(notes.map((n) => n.projects[0] ?? '未关联'));
   const keyword = query.value.toLowerCase().trim();
   const filtered = entries.filter((entry) => {
     if (kind.value !== 'all' && entry.kind !== kind.value) return false;
-    if (category.value && entry.category !== category.value) return false;
+    if (category.value && (entry.kind !== 'note' || entry.category !== category.value))
+      return false;
     if (area.value && (entry.kind !== 'note' || !entry.areas.includes(area.value))) return false;
     if (
       project.value &&
@@ -166,7 +168,7 @@ export function DocumentsPage({ initialKind }: { initialKind?: string } = {}) {
     const text = [
       entry.title,
       entry.excerpt,
-      entry.typeLabel,
+      entry.kindLabel,
       entry.category,
       entry.areas.join(' '),
       entry.projects.join(' '),
@@ -256,17 +258,13 @@ export function DocumentsPage({ initialKind }: { initialKind?: string } = {}) {
         {filtered.map((entry) => (
           <a class="knowledge-item" key={entry.path} href={entry.href}>
             <span class="knowledge-item-title">
-              <span class={`doc-kind kind-${entry.kind}`}>{entry.typeLabel}</span>
+              <span class={`doc-kind kind-${entry.kind}`}>{entry.kindLabel}</span>
               {entry.title}
             </span>
             {entry.excerpt ? <span class="knowledge-item-excerpt">{entry.excerpt}</span> : null}
             <span class="knowledge-item-meta">
               <span>
-                {entry.kind === 'note' || entry.kind === 'daily'
-                  ? [entry.kind === 'note' ? entry.category : '', entry.projects[0] ?? '']
-                      .filter(Boolean)
-                      .join(' · ')
-                  : entry.typeLabel}
+                {[entry.category, entry.projects[0] ?? ''].filter(Boolean).join(' · ')}
               </span>
               {entry.updated ? <span>{entry.updated.slice(0, 10)}</span> : null}
             </span>

@@ -196,19 +196,21 @@ test('工作入口直达任务列表，文档按类型和关键词筛选', async
   await expect(page.locator('.knowledge-item').first()).toBeVisible();
   await expect(page.locator('.knowledge-item')).toHaveCount(7);
   await expect(page.locator('.doc-kind')).toHaveText([
-    '技术专题',
+    '笔记',
     '每日学习',
     '学习路线',
     '学习主线',
     '周计划',
-    '技术专题',
-    '技术专题',
+    '笔记',
+    '笔记',
   ]);
   await page.locator('.ws-doc-kinds button', { hasText: '笔记' }).click();
   await expect(page.locator('.knowledge-item')).toHaveCount(3);
   await page.locator('select[aria-label="分类"]').selectOption('技术专题');
   await expect(page.locator('.knowledge-item')).toHaveCount(3);
   await expect(page.locator('.knowledge-item').first()).toContainText('技术专题');
+  // 标题前的标签只表示文档类型；笔记分类（如 Wiki）只进分类筛选和元信息行
+  await expect(page.locator('.doc-kind')).toHaveText(['笔记', '笔记', '笔记']);
   await page.locator('input[aria-label="搜索文档"]').fill('不存在的关键词');
   await expect(page.locator('.knowledge-list .ws-empty')).toContainText('没有符合条件的文档');
   await page.locator('button.ws-action', { hasText: '清空筛选' }).click();
@@ -222,13 +224,13 @@ test('文档：混排、跨类型搜索、打开后返回保留筛选', async ({
   await expect(page.locator('#pagehead h1')).toHaveText('文档');
   // 默认按更新时间倒序混排
   await expect(page.locator('.knowledge-item-title')).toHaveText([
-    /技术专题.*带批注的笔记/,
+    /笔记.*带批注的笔记/,
     /每日学习.*12-01 开发实践/,
     /学习路线.*CMDB 学习路线/,
     /学习主线.*学习计划/,
     /周计划.*2026-W48/,
-    /技术专题.*CMDB 与监控的边界/,
-    /技术专题.*旧写法笔记/,
+    /笔记.*CMDB 与监控的边界/,
+    /笔记.*旧写法笔记/,
   ]);
 
   // 一个搜索框跨类型查标题和摘要

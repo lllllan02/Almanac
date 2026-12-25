@@ -19,3 +19,4 @@
 | 如何保留阅读体验 | 列表统一查找，打开后按内容呈现；每日学习按普通文档阅读，不拆问答子模块 | [学习视图](../../../app/pages/study.tsx)和[笔记阅读](../../../app/pages/knowledge.tsx)已有专用功能 |
 | 页面地址怎么定 | 文档统一 `#/doc/<仓库内相对路径>`，`/` 不编码成 `%2F`；流水仍 `#/day/YYYY-MM-DD` | 页面地址直接对应文件位置，旧 `#/knowledge`、`#/learning/...`、`#/roadmap/...` 由 [router.ts](../../../app/router.ts) 解析到同一文档 |
 | 每日学习存哪里 | `learning/daily/YYYY-MM-DD.md`；旧 `learning/notes/practice-YYYY-MM-DD.md` 仍识别 | 与文档类型和日期一致，专题笔记继续放 `learning/notes/` |
+| 标题前标签放什么 | 只放文档类型（笔记、每日学习、周计划、学习路线、学习主线） | 笔记自己的分类（`category`，如 Wiki、技术专题）是另一套依据，只用于「分类」筛选和元信息行 |
