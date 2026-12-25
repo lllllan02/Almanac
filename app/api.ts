@@ -30,6 +30,7 @@ export interface TaskSummary {
 export interface LearningDocSummary {
   path: string;
   title: string;
+  excerpt?: string;
   progress?: {
     done: number;
     total: number;
@@ -79,7 +80,7 @@ export interface Summary {
         materials: { text: string; done: boolean; skipped: boolean }[];
       }[];
     })[];
-    plan: { path: string; title: string; updated?: string } | null;
+    plan: { path: string; title: string; excerpt?: string; updated?: string } | null;
     notes: (LearningDocSummary & {
       created: string;
       author: string;

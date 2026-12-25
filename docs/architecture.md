@@ -22,7 +22,7 @@ Almanac 只读内容仓库，自己不保存状态；索引在内存里，文件
   - `main.tsx` 挂载；`App.tsx` 按路由选页面；`router.ts` hash 路由
   - `layout.tsx` 顶栏、筛选条、命令面板、快捷键帮助、灯箱、复制编号
   - `store.ts` 数据加载与 SSE；`api.ts` 请求封装；`filters.ts` 筛选状态；`utils.tsx` 渲染小工具和图标
-  - `pages/` 四个文件：`overview`、`days`（日历，周报 / 月报入口）、`detail`（某天 / 任务 / 路线 / 文档）、`lists`（任务 / 问题 / 学习 / 内容检查）
+  - `pages/`：`overview`（首页）、`review`（回顾日历）、`detail`（某天 / 任务 / 路线 / 文档）、`lists`（任务 / 问题 / 内容检查）、`documents`（统一文档列表）、`study`（每日学习 / 周计划 / 学习路线）、`knowledge`（笔记阅读）
   - `styles/app.css` 全部样式，CSS 变量不分主题
 - `test/` 单元测试、`test/fixtures/repo` 小样本仓库、`test/e2e/` Playwright 用例和截图脚本
 - `dist/` 构建产物，不进 git；`server/main.ts` 默认服务这里

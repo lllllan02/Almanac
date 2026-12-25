@@ -394,7 +394,7 @@ export function OverviewPage() {
         <section class="home-card home-k-card">
           <div class="home-card-head">
             <h2>最近笔记</h2>
-            <a href="#/knowledge">全部笔记 →</a>
+            <a href="#/documents">全部文档 →</a>
           </div>
           {recentNotes.length ? (
             recentNotes.map((note) => (

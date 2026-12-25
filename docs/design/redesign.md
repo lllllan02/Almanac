@@ -1,6 +1,6 @@
 # Almanac 视觉重设计方案
 
-状态：已接入查看器（2026-12-24）
+状态：已接入查看器（2026-12-24）；2026-12-25 起顶部导航合并为「首页 / 任务 / 文档 / 回顾」，见 [统一文档入口](../specs/documents/README.md)
 视觉原型：[redesign-prototype.html](redesign-prototype.html)（浏览器直接打开，顶部可切换七屏；各屏静态图在 `shots/`）
 
 ## 1. 目标与原则

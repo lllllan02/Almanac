@@ -542,6 +542,7 @@ export class Store {
         roadmaps: roadmaps.map((r) => ({
           path: r.path,
           title: r.title,
+          excerpt: r.intro ? clip(plainText(r.intro), 128) : leadOf(r.body),
           progress: r.progress,
           updated: r.updated,
           steps: r.steps.map((s) => ({
@@ -558,7 +559,9 @@ export class Store {
           return {
             path: w.path,
             title: w.title,
+            excerpt: leadOf(w.body),
             status: w.status,
+            updated: w.updated,
             progress: {
               done: active.filter((item) => item.done).length,
               total: active.length,
@@ -569,7 +572,17 @@ export class Store {
         plan: (() => {
           const plan = this.docs.get('learning/plan.md');
           return plan
-            ? { path: plan.path, title: plan.title, updated: 'updated' in plan ? plan.updated : '' }
+            ? {
+                path: plan.path,
+                title: plan.title,
+                excerpt: 'body' in plan ? leadOf(plan.body) : '',
+                updated:
+                  'updated' in plan && typeof plan.updated === 'string'
+                    ? plan.updated
+                    : 'frontmatter' in plan
+                      ? String(plan.frontmatter.updated ?? '')
+                      : '',
+              }
             : null;
         })(),
         notes: notes.map((n) => ({

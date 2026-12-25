@@ -23,28 +23,24 @@ const helpOpen = signal(false);
 
 type NavItem = { key: string; href: string; label: string; icon: string };
 
-// 首页也放进导航：案头五个入口和原型一致。
+// 首页也放进导航：案头四个入口。
 const NAV: NavItem[] = [
   { key: 'overview', href: '#/', label: '首页', icon: 'overview' },
   { key: 'tasks', href: '#/tasks', label: '任务', icon: 'tasks' },
-  { key: 'learning', href: '#/learning', label: '学习', icon: 'learning' },
-  { key: 'knowledge', href: '#/knowledge', label: '知识库', icon: 'search' },
+  { key: 'documents', href: '#/documents', label: '文档', icon: 'search' },
   { key: 'review', href: '#/review', label: '回顾', icon: 'days' },
 ];
 
 function navKey(): string {
   const r = route.value;
   if (r.name === 'day' || r.name === 'days' || r.name === 'doc') {
-    if (r.name === 'doc' && r.path.startsWith('learning/notes/')) return 'knowledge';
-    if (r.name === 'doc' && r.path.startsWith('learning/')) {
-      return r.path.startsWith('learning/weekly/') ? 'learning' : 'knowledge';
-    }
+    if (r.name === 'doc' && r.path.startsWith('learning/')) return 'documents';
     if (r.name === 'doc' && r.path.startsWith('reports/')) return 'review';
     if (r.name === 'day' || r.name === 'days') return 'review';
     return 'review';
   }
   if (r.name === 'task' || r.name === 'tasks' || r.name === 'issues') return 'tasks';
-  if (r.name === 'roadmap') return 'learning';
+  if (r.name === 'roadmap' || r.name === 'knowledge' || r.name === 'learning') return 'documents';
   return r.name;
 }
 
@@ -197,8 +193,7 @@ function groupOf(path: string): string {
   if (path.startsWith('daily/')) return '日志';
   if (path.startsWith('tasks/')) return '任务';
   if (path.startsWith('issues/')) return '问题';
-  if (path.startsWith('learning/notes/')) return '学习笔记';
-  if (path.startsWith('learning/')) return '学习';
+  if (path.startsWith('learning/')) return '文档';
   if (path.startsWith('reports/')) return '总结';
   return '其他';
 }
@@ -384,15 +379,11 @@ function Help() {
           <dt>
             <kbd>g</kbd> 然后 <kbd>w</kbd>
           </dt>
-          <dd>工作</dd>
+          <dd>任务</dd>
           <dt>
-            <kbd>g</kbd> 然后 <kbd>l</kbd>
+            <kbd>g</kbd> 然后 <kbd>d</kbd>
           </dt>
-          <dd>学习</dd>
-          <dt>
-            <kbd>g</kbd> 然后 <kbd>k</kbd>
-          </dt>
-          <dd>知识库</dd>
+          <dd>文档</dd>
           <dt>
             <kbd>g</kbd> 然后 <kbd>r</kbd>
           </dt>
@@ -602,8 +593,7 @@ function Keyboard() {
         const map: Record<string, string> = {
           h: '#/',
           w: '#/tasks',
-          l: '#/learning',
-          k: '#/knowledge',
+          d: '#/documents',
           r: '#/review',
         };
         if (map[e.key]) {

@@ -50,10 +50,13 @@ function hoursOf(items: { duration: string }[]): string {
   return minutes ? `${Number((minutes / 60).toFixed(1))} 小时` : '';
 }
 
-function DailyTab() {
+function DailyTab({ selectedPath }: { selectedPath?: string }) {
   const notes = (index.value?.learning.notes ?? []).filter((n) => n.daily);
   const sorted = [...notes].sort((a, b) => b.path.localeCompare(a.path));
-  const [selected, setSelected] = useState(sorted[0]?.path ?? '');
+  const [selected, setSelected] = useState(selectedPath ?? sorted[0]?.path ?? '');
+  useEffect(() => {
+    if (selectedPath && sorted.some((n) => n.path === selectedPath)) setSelected(selectedPath);
+  }, [selectedPath, sorted.map((n) => n.path).join('|')]);
   useEffect(() => {
     if (!sorted.some((n) => n.path === selected)) setSelected(sorted[0]?.path ?? '');
   }, [selected, sorted.map((n) => n.path).join('|')]);
@@ -119,11 +122,14 @@ function DailyTab() {
   );
 }
 
-function WeeklyTab() {
+function WeeklyTab({ selectedPath }: { selectedPath?: string }) {
   const weekly = [...(index.value?.learning.weekly ?? [])].sort((a, b) =>
     b.path.localeCompare(a.path),
   );
-  const [selected, setSelected] = useState(weekly[0]?.path ?? '');
+  const [selected, setSelected] = useState(selectedPath ?? weekly[0]?.path ?? '');
+  useEffect(() => {
+    if (selectedPath && weekly.some((w) => w.path === selectedPath)) setSelected(selectedPath);
+  }, [selectedPath, weekly.map((w) => w.path).join('|')]);
   useEffect(() => {
     if (!weekly.some((w) => w.path === selected)) setSelected(weekly[0]?.path ?? '');
   }, [selected, weekly.map((w) => w.path).join('|')]);
@@ -252,12 +258,23 @@ function RoadmapTab() {
   );
 }
 
-export function StudyPage({ tab }: { tab?: string }) {
+export function StudyPage({ tab, item }: { tab?: string; item?: string }) {
   useEffect(() => {
     canFilter.value = false;
   }, []);
   const current = TABS.some((t) => t.key === tab) ? (tab as string) : 'daily';
-  usePageHead(() => <h1>学习</h1>, []);
+  const label = TABS.find((t) => t.key === current)?.label ?? '文档';
+  usePageHead(
+    () => (
+      <>
+        <a class="crumb" href="#/documents">
+          ← 文档
+        </a>
+        <h1>{label}</h1>
+      </>
+    ),
+    [label],
+  );
   return (
     <div class="ws-study">
       <div class="ws-filters">
@@ -271,13 +288,14 @@ export function StudyPage({ tab }: { tab?: string }) {
             {item.label}
           </a>
         ))}
-        {current === 'weekly' ? (
-          <a class="ws-more-link" href={docHref('learning/plan.md')}>
-            学习主线
-          </a>
-        ) : null}
       </div>
-      {current === 'daily' ? <DailyTab /> : current === 'weekly' ? <WeeklyTab /> : <RoadmapTab />}
+      {current === 'daily' ? (
+        <DailyTab selectedPath={item} />
+      ) : current === 'weekly' ? (
+        <WeeklyTab selectedPath={item} />
+      ) : (
+        <RoadmapTab />
+      )}
     </div>
   );
 }

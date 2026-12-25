@@ -81,6 +81,16 @@ test('workspace：周计划顶层项、跳过项和资料分开', async () => {
     // 顶层进度仍是完成的顶层项/全部顶层项，不被嵌套资料拉高
     assert.equal(weekly.progress.done, 0);
     assert.equal(weekly.progress.total, 1);
+    assert.equal(weekly.updated, '2026-11-23 09:00:00');
+    assert.equal(weekly.excerpt, '搞清 CMDB。');
+
+    // 路线和主线也有更新时间与摘要，统一文档列表才能一起排序和搜索
+    const roadmap = index.learning.roadmaps.find((r: { path: string }) => r.path.includes('cmdb'));
+    assert.ok(roadmap);
+    assert.equal(roadmap.updated, '2026-11-28 09:00:00');
+    assert.equal(roadmap.excerpt, '目标：搞清 CMDB 的边界。');
+    assert.equal(index.learning.plan.updated, '2026-11-25 09:00:00');
+    assert.match(index.learning.plan.excerpt, /云原生基础设施/);
   });
 });
 

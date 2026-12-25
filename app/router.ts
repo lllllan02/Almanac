@@ -7,8 +7,9 @@ export type Route =
   | { name: 'tasks' }
   | { name: 'task'; path: string }
   | { name: 'issues' }
-  | { name: 'learning'; tab?: string }
+  | { name: 'learning'; tab?: string; item?: string }
   | { name: 'knowledge'; path?: string }
+  | { name: 'documents' }
   | { name: 'review' }
   | { name: 'problems' }
   | { name: 'roadmap'; topic: string }
@@ -39,8 +40,9 @@ export function parseRoute(hash: string): Route {
   const [head, ...rest] = parts;
   if (head === 'work') return { name: 'tasks' };
   if (head === 'review') return { name: 'review' };
+  if (head === 'documents') return { name: 'documents' };
   if (head === 'knowledge') {
-    return { name: 'knowledge', path: rest.length ? rest.join('/') : undefined };
+    return rest.length ? { name: 'knowledge', path: rest.join('/') } : { name: 'documents' };
   }
   if (head === 'days' || head === 'timeline') return { name: 'days' };
   if (head === 'tasks') {
@@ -51,9 +53,9 @@ export function parseRoute(hash: string): Route {
   if (head === 'learning') {
     if (rest[0] === 'roadmaps' && rest[1]) return { name: 'roadmap', topic: rest[1] };
     if (['daily', 'weekly', 'roadmap'].includes(rest[0] ?? '')) {
-      return { name: 'learning', tab: rest[0] };
+      return { name: 'learning', tab: rest[0], item: rest[1] };
     }
-    return { name: 'learning' };
+    return { name: 'documents' };
   }
   if (head === 'problems') return { name: 'problems' };
   if (head === 'reports') {
@@ -106,8 +108,10 @@ export function dayHref(date: string): string {
   return `#/day/${date}`;
 }
 
-export function learningHref(tab?: string): string {
-  return tab ? `#/learning/${encodeURIComponent(tab)}` : '#/learning';
+export function learningHref(tab?: string, item?: string): string {
+  if (!tab) return '#/documents';
+  const base = `#/learning/${encodeURIComponent(tab)}`;
+  return item ? `${base}/${encodeURIComponent(item)}` : base;
 }
 
 export function knowledgeHref(path?: string): string {

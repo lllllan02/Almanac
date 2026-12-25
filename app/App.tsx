@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks';
 import { installCopyHandler, Layout } from './layout.tsx';
-import { DocPage, DayPage, RoadmapPage, TaskPage } from './pages/detail.tsx';
+import { DayPage, DocPage, RoadmapPage, TaskPage } from './pages/detail.tsx';
+import { DocumentsPage } from './pages/documents.tsx';
 import { KnowledgePage } from './pages/knowledge.tsx';
 import { IssuesPage, ProblemsPage, TaskListPage } from './pages/lists.tsx';
 import { OverviewPage } from './pages/overview.tsx';
@@ -26,8 +27,10 @@ function view() {
       return <TaskPage path={r.path} />;
     case 'issues':
       return <IssuesPage />;
+    case 'documents':
+      return <DocumentsPage />;
     case 'learning':
-      return <StudyPage tab={r.tab} />;
+      return <StudyPage tab={r.tab} item={r.item} />;
     case 'knowledge':
       return <KnowledgePage path={r.path} />;
     case 'problems':
