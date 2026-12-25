@@ -63,7 +63,7 @@ test('概览：工作跟进能进任务详情，学习能进周计划', async ({
 
   await page.goto('/#/doc/learning/weekly/2026-W48.md');
   await expect(page.locator('.ws-fold').first()).toBeVisible();
-  await expect(page.locator('#pagehead h1')).toHaveText('周计划');
+  await expect(page.locator('#pagehead h1')).toHaveText('2026-W48（11-23 – 11-29）学习计划');
   expect(errors).toEqual([]);
 });
 
@@ -259,13 +259,27 @@ test('文档：混排、跨类型搜索、打开后返回保留筛选', async ({
   await page.locator('.ws-doc-kinds button', { hasText: '全部' }).click();
   await page.locator('select[aria-label="领域"]').selectOption('');
   await page.locator('.knowledge-item', { hasText: '12-01 开发实践' }).click();
-  await expect(page.locator('#pagehead h1')).toHaveText('每日学习');
+  await expect(page.locator('#pagehead h1')).toHaveText('12-01 开发实践');
+  await expect(page.locator('.ws-study .ws-extra', { hasText: '一句话' })).toContainText(
+    '先量后改',
+  );
+  await expect(page.locator('.ws-fold')).toHaveCount(2);
   await expect(page.locator('.ws-fold').first()).toContainText('浮动表头高度');
+  await expect(page.locator('.ws-fold').nth(1)).toContainText('没有句点的问题');
+  await expect(page.locator('.ws-study .ws-extra', { hasText: '回看现场' })).toContainText(
+    '当天流水',
+  );
   await expect(page.locator('.ws-study .ws-filters, .ws-subtabs')).toHaveCount(0);
   await page.locator('a.crumb').click();
   await page.locator('.knowledge-item', { hasText: '2026-W48' }).click();
-  await expect(page.locator('#pagehead h1')).toHaveText('周计划');
+  await expect(page.locator('#pagehead h1')).toHaveText('2026-W48（11-23 – 11-29）学习计划');
+  await expect(page.locator('.ws-extra', { hasText: '本周重点' })).toContainText('搞清 CMDB');
   await expect(page.locator('.ws-progress')).toHaveAttribute('aria-label', /周计划完成 0\/1/);
+  await page.locator('.ws-fold').first().locator('summary').click();
+  await expect(page.locator('.ws-fold .ws-materials a', { hasText: '维基' })).toHaveAttribute(
+    'href',
+    'https://example.com/cmdb',
+  );
   await page.locator('a.crumb').click();
   await page.locator('.knowledge-item', { hasText: 'CMDB 学习路线' }).click();
   await expect(page.locator('#pagehead h1')).toHaveText('CMDB 学习路线');
@@ -345,11 +359,11 @@ test('文档：地址统一为文件路径，旧链接兼容', async ({ page }) 
   await expect(page.locator('.knowledge-article article.md')).toBeVisible();
 
   await page.goto('/#/learning/daily/learning%2Fnotes%2Fpractice-2026-12-01.md');
-  await expect(page.locator('#pagehead h1')).toHaveText('每日学习');
+  await expect(page.locator('#pagehead h1')).toHaveText('12-01 开发实践');
   await expect(page.locator('.ws-fold').first()).toContainText('浮动表头高度');
 
   await page.goto('/#/learning/weekly/learning%2Fweekly%2F2026-W48.md');
-  await expect(page.locator('#pagehead h1')).toHaveText('周计划');
+  await expect(page.locator('#pagehead h1')).toHaveText('2026-W48（11-23 – 11-29）学习计划');
   await expect(page.locator('.ws-progress')).toHaveAttribute('aria-label', /周计划完成 0\/1/);
 
   await page.goto('/#/roadmap/cmdb');

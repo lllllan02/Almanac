@@ -487,12 +487,12 @@ export function RoadmapPage({ topic }: { topic: string }) {
   const roadmap = payload?.data as Roadmap | undefined;
   usePageHead(
     () => (
-      <>
+      <div>
         <a class="crumb" href="#/documents">
           ← 文档
         </a>
         <h1>{roadmap?.title ?? payload?.title ?? '学习路线'}</h1>
-      </>
+      </div>
     ),
     [roadmap?.title, payload?.title],
   );
@@ -664,17 +664,17 @@ function GenericDocPage({ path }: { path: string }) {
   const learningDoc = path.startsWith('learning/');
   usePageHead(
     () => (
-      <>
+      <div>
         {learningDoc ? (
           <a class="crumb" href="#/documents">
             ← 文档
           </a>
         ) : null}
-        {payload?.meta ? <MetaBar meta={payload.meta} /> : null}
         <h1>{payload?.title ?? path}</h1>
-      </>
+        {payload?.meta ? <MetaBar meta={payload.meta} /> : null}
+      </div>
     ),
-    [payload?.title, path],
+    [payload?.title, payload?.meta, path],
   );
 
   if (error) return <Empty>{error}</Empty>;

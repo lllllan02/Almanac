@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import MiniSearch from 'minisearch';
 import { loadConfig } from '../core/config.ts';
+import { isQuestionHead } from '../core/daily.ts';
 import { fillExists } from '../core/links.ts';
 import { lintDocs } from '../core/lint/index.ts';
 import { renderMarkdown } from '../core/markdown/render.ts';
@@ -178,11 +179,14 @@ function issueProjects(tags: string[], taskProject?: string): string[] {
 
 export interface WeeklyPlanItem {
   text: string;
+  /** 保留行内 Markdown（粗体、链接），页面用它渲染可点击的标题和资料 */
+  md: string;
   duration: string;
   done: boolean;
   skipped: boolean;
   description: string;
-  materials: { text: string; done: boolean; skipped: boolean }[];
+  descriptionMd: string;
+  materials: { text: string; md: string; done: boolean; skipped: boolean }[];
 }
 
 /** 解析 `## 计划`：顶层项带勾选和「约 2h」，缩进行分成说明和资料 */
@@ -196,13 +200,16 @@ function parseWeeklyItems(body: string): WeeklyPlanItem[] {
     if (top) {
       const line = top[2];
       const duration = line.match(/[（(]约\s*([^）)]+)[）)]/)?.[1]?.trim() ?? '';
-      const text = plainText(line.replace(/[（(]约\s*[^）)]+[）)]/g, ''));
+      const md = line.replace(/[（(]约\s*[^）)]+[）)]/g, '').trim();
+      const text = plainText(md);
       current = {
         text,
+        md,
         duration,
         done: top[1].toLowerCase() !== ' ',
         skipped: top[1] === '-',
         description: '',
+        descriptionMd: '',
         materials: [],
       };
       items.push(current);
@@ -211,15 +218,20 @@ function parseWeeklyItems(body: string): WeeklyPlanItem[] {
     if (!current || !/^\s+/.test(raw) || !raw.trim()) continue;
     const nested = raw.match(/^\s+[-*]\s+(?:\[([ xX-])\]\s+)?(.+)$/);
     if (!nested) {
-      if (!current.description) current.description = clip(plainText(raw.trim()), 160);
+      const md = raw.trim();
+      if (!current.description) current.description = clip(plainText(md), 160);
+      current.descriptionMd = current.descriptionMd ? `${current.descriptionMd}\n${md}` : md;
       continue;
     }
-    const text = plainText(nested[2]);
+    const md = nested[2].trim();
+    const text = plainText(md);
     if (nested[1] === undefined) {
       if (!current.description) current.description = clip(text, 160);
+      current.descriptionMd = current.descriptionMd ? `${current.descriptionMd}\n${md}` : md;
     } else {
       current.materials.push({
         text,
+        md,
         done: nested[1].toLowerCase() !== ' ',
         skipped: nested[1] === '-',
       });
@@ -595,7 +607,7 @@ export class Store {
           projects: noteProjects(n),
           excerpt: leadOf(n.body),
           takeaway: takeawayOf(n.body),
-          questionCount: bodyBlocks(n.body).filter((s) => /^\d+[.、]\s*/.test(s.head)).length,
+          questionCount: bodyBlocks(n.body).filter((s) => isQuestionHead(s.head)).length,
         })),
       },
       reports: reports.map((r) => ({

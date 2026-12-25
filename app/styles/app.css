@@ -1668,7 +1668,6 @@ main {
 }
 .ws-fold-body {
   padding: 0 0 15px 0;
-  color: var(--ink-2);
   max-width: 720px;
   font-size: 14px;
   line-height: 1.85;
@@ -2406,6 +2405,33 @@ a.cal-cell.is-today:hover {
   line-height: 1.75;
   color: var(--muted);
 }
+.ws-lead p {
+  margin: 0 0 8px;
+}
+.ws-lead > :last-child {
+  margin-bottom: 0;
+}
+.ws-extra {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+.ws-extra h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.ws-extra .md {
+  max-width: 700px;
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--ink-2);
+}
+.ws-extra .md > :last-child {
+  margin-bottom: 0;
+}
 .ws-study .ws-fold > summary {
   align-items: baseline;
 }
@@ -2439,10 +2465,14 @@ a.cal-cell.is-today:hover {
   padding: 3px 0;
   font-size: 13px;
 }
-.ws-materials li span {
+.ws-materials li .ws-mat-check {
   flex: none;
   font: 11px / 1 var(--font-mono);
   color: var(--faint);
+}
+.ws-materials li .ws-mat-text {
+  flex: 1;
+  min-width: 0;
 }
 .ws-materials li.done {
   color: var(--faint);

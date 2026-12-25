@@ -73,11 +73,13 @@ export interface Summary {
     weekly: (LearningDocSummary & {
       items?: {
         text: string;
+        md?: string;
         duration: string;
         done: boolean;
         skipped: boolean;
         description: string;
-        materials: { text: string; done: boolean; skipped: boolean }[];
+        descriptionMd?: string;
+        materials: { text: string; md?: string; done: boolean; skipped: boolean }[];
       }[];
     })[];
     plan: { path: string; title: string; excerpt?: string; updated?: string } | null;
