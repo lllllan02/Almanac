@@ -155,6 +155,7 @@ interface AcpSession {
   active: boolean;
   cancelled: boolean;
   cancelTimer: ReturnType<typeof setTimeout> | null;
+  stallTimer: ReturnType<typeof setTimeout> | null;
 }
 
 export interface AcpOptions {
@@ -165,6 +166,8 @@ export interface AcpOptions {
   model?: string;
   /** 追加给 agent 子进程的环境变量 */
   env?: Record<string, string>;
+  /** 模型多久没有任何输出就判为卡住（毫秒），默认 60000，可用 AI_STALL_MS 改 */
+  stallMs?: number;
 }
 
 function textFromContent(content: unknown): string {
@@ -232,6 +235,7 @@ export class AcpProvider implements AiProvider {
   private commandLabel: string;
   private env: Record<string, string>;
   private configuredModel: string;
+  private stallMs: number;
   private child: ChildProcessWithoutNullStreams | null = null;
   private starting: Promise<void> | null = null;
   private initialized = false;
@@ -257,6 +261,42 @@ export class AcpProvider implements AiProvider {
     }
     this.env = options.env ?? {};
     this.configuredModel = options.model ?? '';
+    const envStall = Number(process.env.AI_STALL_MS);
+    this.stallMs = options.stallMs ?? (envStall > 0 ? envStall : 60000);
+  }
+
+  // ---------- 模型无响应看门狗 ----------
+
+  private clearStall(session: AcpSession): void {
+    if (session.stallTimer) clearTimeout(session.stallTimer);
+    session.stallTimer = null;
+  }
+
+  /** 每一轮等模型时有输出重置计时；一直没输出就判卡住，避免界面无声挂死 */
+  private armStall(session: AcpSession): void {
+    this.clearStall(session);
+    if (this.stallMs <= 0) return;
+    session.stallTimer = setTimeout(() => {
+      session.stallTimer = null;
+      if (!session.active) return;
+      session.active = false;
+      session.cancelled = false;
+      if (session.cancelTimer) clearTimeout(session.cancelTimer);
+      session.cancelTimer = null;
+      try {
+        this.notify('session/cancel', { sessionId: session.id });
+      } catch {
+        // 进程已退出
+      }
+      const seconds = Math.round(this.stallMs / 1000);
+      const detail = this.stderrTail.trim().split('\n').slice(-3).join(' ').slice(0, 300);
+      this.emit({
+        type: 'execution',
+        sessionID: session.id,
+        state: 'failed',
+        error: `模型在 ${seconds} 秒内没有任何响应，已中止（当前模型：${session.model || '未知'}）${detail ? `。agent 输出：${detail}` : ''}`,
+      });
+    }, this.stallMs);
   }
 
   // ---------- 进程与 JSON-RPC ----------
@@ -362,6 +402,7 @@ export class AcpProvider implements AiProvider {
       session.active = false;
       if (session.cancelTimer) clearTimeout(session.cancelTimer);
       session.cancelTimer = null;
+      this.clearStall(session);
       this.emit({ type: 'execution', sessionID: session.id, state: 'failed', error: reason });
     }
   }
@@ -537,6 +578,7 @@ export class AcpProvider implements AiProvider {
       active: false,
       cancelled: false,
       cancelTimer: null,
+      stallTimer: null,
     };
     this.sessions.set(sid, session);
     this.applyConfigOptions(session, created?.configOptions);
@@ -579,6 +621,7 @@ export class AcpProvider implements AiProvider {
   private handleUpdate(sessionID: string, update: AcpUpdate): void {
     const session = this.sessions.get(sessionID);
     if (!session) return;
+    if (session.active) this.armStall(session);
     const kind = update.sessionUpdate;
     if (kind === 'config_option_update') {
       this.applyConfigOptions(session, update.configOptions);
@@ -680,6 +723,8 @@ export class AcpProvider implements AiProvider {
         });
         return;
       }
+      // 等用户点卡片不算模型卡住
+      this.clearStall(session);
       const requestID = String(message.id);
       this.pendingPermissions.set(requestID, {
         rpcID: message.id as number | string,
@@ -731,6 +776,7 @@ export class AcpProvider implements AiProvider {
     session.active = true;
     session.cancelled = false;
     this.emit({ type: 'execution', sessionID, state: 'started' });
+    this.armStall(session);
     // session/prompt 一直到这一轮结束才返回（可能几分钟），所以不 await
     void this.request<{ stopReason?: string }>(
       'session/prompt',
@@ -742,6 +788,7 @@ export class AcpProvider implements AiProvider {
         session.active = false;
         if (session.cancelTimer) clearTimeout(session.cancelTimer);
         session.cancelTimer = null;
+        this.clearStall(session);
         const cancelled = session.cancelled || result?.stopReason === 'cancelled';
         session.cancelled = false;
         this.emit({
@@ -755,6 +802,7 @@ export class AcpProvider implements AiProvider {
         session.active = false;
         if (session.cancelTimer) clearTimeout(session.cancelTimer);
         session.cancelTimer = null;
+        this.clearStall(session);
         const cancelled = session.cancelled;
         session.cancelled = false;
         this.emit({
@@ -771,6 +819,7 @@ export class AcpProvider implements AiProvider {
     if (!session) throw new Error('会话不存在');
     if (!session.active) return;
     session.cancelled = true;
+    this.clearStall(session);
     try {
       this.notify('session/cancel', { sessionId: sessionID });
     } catch {
@@ -784,6 +833,7 @@ export class AcpProvider implements AiProvider {
       session.active = false;
       session.cancelled = false;
       session.cancelTimer = null;
+      this.clearStall(session);
       this.emit({ type: 'execution', sessionID, state: 'interrupted' });
     }, 3000);
   }
@@ -801,6 +851,8 @@ export class AcpProvider implements AiProvider {
     });
     this.pendingPermissions.delete(requestID);
     this.emit({ type: 'permission-resolved', sessionID, requestID });
+    const session = this.sessions.get(sessionID);
+    if (session?.active) this.armStall(session);
   }
 
   async messages(sessionID: string): Promise<AiMessage[]> {
@@ -824,6 +876,7 @@ export class AcpProvider implements AiProvider {
     }
     if (!session) return;
     if (session.cancelTimer) clearTimeout(session.cancelTimer);
+    this.clearStall(session);
     if (session.active) {
       try {
         this.notify('session/cancel', { sessionId: sessionID });
@@ -840,6 +893,7 @@ export class AcpProvider implements AiProvider {
     this.initialized = false;
     for (const session of this.sessions.values()) {
       if (session.cancelTimer) clearTimeout(session.cancelTimer);
+      this.clearStall(session);
     }
     for (const [id, pending] of this.pending) {
       this.pending.delete(id);

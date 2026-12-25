@@ -542,8 +542,10 @@ export function Assistant() {
       {status && !status.available ? (
         <div class="ai-offline">
           <strong>助手暂时不可用</strong>
-          <p>{status.reason || '没有连上 OpenCode 服务'}</p>
-          <p class="ai-offline-hint">在终端执行 `opencode service start` 后重试。</p>
+          <p>{status.reason || '没有连上 ACP agent'}</p>
+          <p class="ai-offline-hint">
+            确认 `opencode acp` 可用，或用 AI_ACP_CMD 指定别的 ACP agent 后重试。
+          </p>
         </div>
       ) : null}
 
@@ -576,6 +578,18 @@ export function Assistant() {
             streaming={running && msg.role === 'assistant' && msg === messages[messages.length - 1]}
           />
         ))}
+        {running && messages[messages.length - 1]?.role !== 'assistant' ? (
+          <div class="ai-msg assistant">
+            <div class="ai-wait" role="status">
+              <span class="ai-typing" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              正在思考…
+            </div>
+          </div>
+        ) : null}
         {permissions.map((permission) => (
           <PermissionCard
             key={permission.id}
@@ -642,7 +656,7 @@ export function Assistant() {
         <div class="ai-foot-note">
           {status?.available
             ? `工作目录：${status.cwd}`
-            : '助手默认用本机 OpenCode 服务，工作目录是内容仓库'}
+            : '助手默认通过 ACP 启 `opencode acp`，工作目录是内容仓库'}
         </div>
       </footer>
     </aside>

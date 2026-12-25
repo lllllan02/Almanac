@@ -254,13 +254,14 @@ test('ai：模型键、上下文前缀和命令解析', async () => {
 const FAKE_AGENT = path.join(WEB, 'test/fixtures/fake-acp-agent.mjs');
 
 /** 起一个假 ACP agent 的 provider；FAKE_ACP_LOG 记下 agent 收到的消息 */
-async function startAcp(options: { model?: string } = {}) {
+async function startAcp(options: { model?: string; stallMs?: number } = {}) {
   const dir = await mkdtemp(path.join(tmpdir(), 'almanac-acp-'));
   const logFile = path.join(dir, 'log.jsonl');
   const provider = new AcpProvider({
     cwd: dir,
     command: `${process.execPath} ${FAKE_AGENT}`,
     model: options.model,
+    stallMs: options.stallMs,
     env: { FAKE_ACP_LOG: logFile },
   });
   const readLog = async (): Promise<Record<string, unknown>[]> => {
@@ -485,6 +486,56 @@ test('ai：ACP 权限请求走卡片确认，拒绝和全部允许都能跑通',
           e.type === 'permission-reply' &&
           e.sessionId === sidAllow &&
           e.optionId === 'allow_always',
+      ),
+    );
+  } finally {
+    await cleanup();
+  }
+});
+
+test('ai：模型长时间没有输出时判卡住并中止，等权限确认时不算卡住', async () => {
+  const { provider, readLog, cleanup } = await startAcp({ stallMs: 150 });
+  const events: AiEvent[] = [];
+  provider.subscribe((e) => events.push(e));
+  try {
+    // 模型一直不吐任何事件：超时后要变成 failed，并通知 agent 取消
+    const sid = await provider.create({ permissions: 'ask' });
+    await provider.prompt(sid, '慢一点回答');
+    const failed = await waitFor(() =>
+      events.find(
+        (e): e is Extract<AiEvent, { type: 'execution' }> =>
+          e.type === 'execution' && e.sessionID === sid && e.state === 'failed',
+      ),
+    );
+    assert.match(failed.error ?? '', /没有任何响应/);
+    await waitFor(async () =>
+      (await readLog()).some((e) => e.type === 'cancel' && e.sessionId === sid),
+    );
+    // 卡住后还能继续问
+    await provider.prompt(sid, '再问一次');
+    await waitFor(() =>
+      events.find((e) => e.type === 'execution' && e.sessionID === sid && e.state === 'succeeded'),
+    );
+
+    // 弹了权限卡片后用户思考时间再长也不能判卡住
+    const sidPerm = await provider.create({ permissions: 'ask' });
+    await provider.prompt(sidPerm, '帮我改一下');
+    const permission = await waitFor(() =>
+      events.find(
+        (e): e is Extract<AiEvent, { type: 'permission' }> =>
+          e.type === 'permission' && e.sessionID === sidPerm,
+      ),
+    );
+    await new Promise((r) => setTimeout(r, 300));
+    assert.ok(
+      !events.some(
+        (e) => e.type === 'execution' && e.sessionID === sidPerm && e.state === 'failed',
+      ),
+    );
+    await provider.replyPermission(sidPerm, permission.permission.id, 'once');
+    await waitFor(() =>
+      events.find(
+        (e) => e.type === 'execution' && e.sessionID === sidPerm && e.state === 'succeeded',
       ),
     );
   } finally {

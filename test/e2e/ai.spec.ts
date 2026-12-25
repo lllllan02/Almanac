@@ -26,6 +26,8 @@ test.describe('Almanac 助手（假后端）', () => {
     await textarea.press('Enter');
 
     await expect(panel.locator('.ai-msg.user .ai-bubble')).toHaveText('总结这篇笔记');
+    // 模型还没吐出第一个字时也要有反馈
+    await expect(panel.locator('.ai-wait')).toContainText('正在思考');
     await expect(panel.locator('.ai-msg.assistant .md')).toContainText('这是假助手的回答', {
       timeout: 10_000,
     });

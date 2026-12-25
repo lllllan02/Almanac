@@ -50,6 +50,9 @@ Almanac 只读内容仓库，自己不保存状态；索引在内存里，文件
 | `AI_ACP_CMD` | ACP agent 启动命令，默认 `opencode acp` |
 | `AI_MODEL` | 默认模型，取 agent `session/new` 返回的 model 选项值（如 `my-relay/Lanz-Medium`）；旧名 `OPENCODE_MODEL` 仍兼容 |
 | `AI_CWD` | 助手工作目录，默认内容仓库根 |
+| `AI_STALL_MS` | 模型多久没有任何输出就判卡住并中止本轮，默认 `60000` 毫秒 |
+
+模型长时间没输出（包括 agent 吞掉网络/证书错误的情况）时，`AcpProvider` 会发 `session/cancel` 并让本轮以明确报错结束，页面等待期间一直显示「正在思考」；等用户点权限卡片的时间不算卡住。
 
 权限模式：`ask` 时 agent 发 `session/request_permission` 就弹卡片确认；`allow` 时不弹卡片，自动选允许项回复。权限请求和模型切换（`session/set_config_option` 的 `model`）都可以在会话中途改。ACP agent 自己怎么决定要不要请求权限由它的配置管（如 OpenCode 的 `opencode.json`），Almanac 只负责应答。
 

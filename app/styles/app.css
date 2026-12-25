@@ -3957,6 +3957,14 @@ a.doc-row:hover .doc-main {
   font: 11px / 1.55 var(--font-mono);
   color: var(--ink-2);
 }
+.ai-wait {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
 .ai-typing {
   display: inline-flex;
   gap: 4px;

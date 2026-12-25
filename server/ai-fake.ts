@@ -135,7 +135,8 @@ export class FakeAiProvider implements AiProvider {
     };
 
     if (!needsApproval) {
-      this.later(20, () => void reply());
+      // 留一点空档，让页面先显示「正在思考」再流式回话（也供 e2e 断言）
+      this.later(250, () => void reply());
       return;
     }
 
