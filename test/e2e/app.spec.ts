@@ -189,13 +189,13 @@ test('工作入口直达任务列表，文档按分类和关键词筛选', async
   await expect(page.locator('#pagehead h1')).toHaveText('文档');
   await expect(page.locator('.knowledge-item').first()).toBeVisible();
   await expect(page.locator('.knowledge-item')).toHaveCount(4);
-  await expect(page.locator('.doc-kind')).toHaveText(['笔记', '每日学习', '笔记', '笔记']);
-  // 文档类型不再单独一排页签，每日学习和笔记分类都进「分类」下拉
+  await expect(page.locator('.doc-kind')).toHaveText(['专题', '每日学习', '专题', '专题']);
+  // 标题前标签显示分类；文档类型不再单独一排页签，每日学习和笔记分类都进「分类」下拉
   await expect(page.locator('.ws-doc-kinds')).toHaveCount(0);
   await page.locator('select[aria-label="分类"]').selectOption('专题');
   await expect(page.locator('.knowledge-item')).toHaveCount(3);
   await expect(page.locator('.knowledge-item').first()).toContainText('专题');
-  await expect(page.locator('.doc-kind')).toHaveText(['笔记', '笔记', '笔记']);
+  await expect(page.locator('.doc-kind')).toHaveText(['专题', '专题', '专题']);
   await page.locator('select[aria-label="分类"]').selectOption('每日学习');
   await expect(page.locator('.knowledge-item')).toHaveCount(1);
   await expect(page.locator('.knowledge-item')).toContainText('12-01 开发实践');
@@ -212,10 +212,10 @@ test('文档：混排、跨类型搜索、打开后返回保留筛选', async ({
   await expect(page.locator('#pagehead h1')).toHaveText('文档');
   // 默认按更新时间倒序混排
   await expect(page.locator('.knowledge-item-title')).toHaveText([
-    /笔记.*带批注的笔记/,
+    /专题.*带批注的笔记/,
     /每日学习.*12-01 开发实践/,
-    /笔记.*CMDB 与监控的边界/,
-    /笔记.*旧写法笔记/,
+    /专题.*CMDB 与监控的边界/,
+    /专题.*旧写法笔记/,
   ]);
 
   // 一个搜索框跨类型查标题和摘要

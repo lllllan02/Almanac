@@ -10,7 +10,6 @@ interface DocEntry {
   path: string;
   title: string;
   kind: DocKind;
-  kindLabel: string;
   category: string;
   excerpt: string;
   updated: string;
@@ -20,8 +19,6 @@ interface DocEntry {
   author: string;
   href: string;
 }
-
-const KIND_LABEL: Record<DocKind, string> = { note: '笔记', daily: '每日学习' };
 
 // 筛选状态放在模块里：打开文档再返回时保留
 const query = signal('');
@@ -43,7 +40,6 @@ function entriesOf(): DocEntry[] {
         path: note.path,
         title: note.title,
         kind: 'daily',
-        kindLabel: KIND_LABEL.daily,
         category: '每日学习',
         excerpt: note.excerpt,
         updated: note.updated ?? '',
@@ -58,7 +54,6 @@ function entriesOf(): DocEntry[] {
         path: note.path,
         title: note.title,
         kind: 'note',
-        kindLabel: KIND_LABEL.note,
         category: note.category,
         excerpt: note.excerpt,
         updated: note.updated ?? '',
@@ -104,7 +99,6 @@ export function DocumentsPage() {
     const text = [
       entry.title,
       entry.excerpt,
-      entry.kindLabel,
       entry.category,
       entry.areas.join(' '),
       entry.projects.join(' '),
@@ -175,12 +169,12 @@ export function DocumentsPage() {
         {filtered.map((entry) => (
           <a class="knowledge-item" key={entry.path} href={entry.href}>
             <span class="knowledge-item-title">
-              <span class={`doc-kind kind-${entry.kind}`}>{entry.kindLabel}</span>
+              <span class={`doc-kind kind-${entry.kind}`}>{entry.category}</span>
               {entry.title}
             </span>
             {entry.excerpt ? <span class="knowledge-item-excerpt">{entry.excerpt}</span> : null}
             <span class="knowledge-item-meta">
-              <span>{[entry.category, entry.projects[0] ?? ''].filter(Boolean).join(' · ')}</span>
+              {entry.projects[0] ? <span>{entry.projects[0]}</span> : null}
               {entry.updated ? <span>{entry.updated.slice(0, 10)}</span> : null}
             </span>
           </a>
