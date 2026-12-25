@@ -73,7 +73,7 @@ test('cli：lint 有 error 时退出码 1', async () => {
   }
 });
 
-test('cli：--changed 只过滤结果，不把没改的路线从上下文里删掉', async () => {
+test('cli：--changed 只过滤结果，仍保留全量上下文', async () => {
   const dir = await tempRepo();
   try {
     execFileSync('git', ['init', '-q'], { cwd: dir });
@@ -91,7 +91,7 @@ test('cli：--changed 只过滤结果，不把没改的路线从上下文里删�
     } catch (err: unknown) {
       out = (err as { stdout?: string }).stdout ?? '';
     }
-    assert.doesNotMatch(out, /note-roadmap/);
+    assert.match(out, /0 file|0 个文件|entry-type|0 error/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

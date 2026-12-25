@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fillExists } from '../links.ts';
 import { parseMarkdown } from '../markdown/mdast.ts';
-import type { Config, Day, ParsedDoc, Problem, Roadmap, Task } from '../model.ts';
+import type { Config, Day, ParsedDoc, Problem, Task } from '../model.ts';
 
 export interface LintInput {
   root: string;
@@ -23,8 +23,6 @@ export function relDir(file: string): string {
 function expectedType(file: string): string | null {
   if (file.startsWith('tasks/')) return 'task';
   if (file.startsWith('issues/')) return 'issue';
-  if (file.startsWith('learning/weekly/')) return 'weekly';
-  if (file.startsWith('learning/roadmaps/')) return 'roadmap';
   if (file.startsWith('learning/notes/') || file.startsWith('learning/daily/')) return 'note';
   if (file.startsWith('reports/')) return 'report';
   return null;
@@ -36,9 +34,6 @@ function requiredFields(doc: ParsedDoc): string[] {
       return ['title', 'id', 'type', 'status', 'created', 'updated'];
     case 'issue':
       return ['title', 'type', 'status', 'created', 'updated'];
-    case 'weekly':
-      return ['title', 'type', 'status', 'created', 'updated'];
-    case 'roadmap':
     case 'note':
       return ['title', 'type', 'created', 'updated'];
     case 'report':
@@ -56,7 +51,6 @@ function hasTopHeading(body: string): boolean {
 function statusKey(kind: string): string {
   if (kind === 'task') return 'task';
   if (kind === 'issue') return 'issue';
-  if (kind === 'weekly') return 'weekly';
   return '';
 }
 
@@ -82,11 +76,6 @@ export async function lintDocs(input: LintInput): Promise<Problem[]> {
   }
 
   const taskIds = new Map<string, string>();
-  const roadmapIds = new Set(
-    docs
-      .filter((d): d is Roadmap => d.kind === 'roadmap')
-      .map((d) => path.posix.basename(d.path, '.md')),
-  );
 
   for (const doc of docs) {
     await fillExists(doc.links, root, config, doc.path);
@@ -188,29 +177,6 @@ export async function lintDocs(input: LintInput): Promise<Problem[]> {
         if (prev) add(doc.path, 1, 'task-id-dup', LEVEL.error, `编号 ${doc.id} 和 ${prev} 重复`);
         else taskIds.set(doc.id, doc.path);
       }
-    }
-
-    // ---- 学习 ----
-    if (doc.kind === 'roadmap') {
-      const open = doc.steps.filter((s) => s.state !== 'done' && s.nodes.length > 0);
-      if (open.length > 1) {
-        add(
-          doc.path,
-          1,
-          'roadmap-multi-open',
-          LEVEL.error,
-          `同时展开了 ${open.length} 步（${open.map((s) => s.order).join('、')}），只保留当前一步`,
-        );
-      }
-    }
-    if (doc.kind === 'note' && doc.roadmap && !roadmapIds.has(doc.roadmap)) {
-      add(
-        doc.path,
-        1,
-        'note-roadmap',
-        LEVEL.error,
-        `roadmap「${doc.roadmap}」没有对应路线文件（learning/roadmaps/${doc.roadmap}.md）`,
-      );
     }
   }
 

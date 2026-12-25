@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { Roadmap, Subtask, Task } from '../../core/model.ts';
+import type { Subtask, Task } from '../../core/model.ts';
 import { isDailyNotePath } from '../../core/paths.ts';
 import type { DocPayload } from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
@@ -22,7 +22,6 @@ import {
   todayKey,
 } from '../utils.tsx';
 import { KnowledgeArticle } from './knowledge.tsx';
-import { StudyPage } from './study.tsx';
 
 function useDoc(path: string): { payload: DocPayload | null; error: string } {
   const [payload, setPayload] = useState<DocPayload | null>(null);
@@ -478,184 +477,6 @@ function daysBetween(from: string, to: string): number | null {
   return Math.round((b.getTime() - a.getTime()) / 86400000);
 }
 
-export function RoadmapPage({ topic }: { topic: string }) {
-  useEffect(() => {
-    canFilter.value = false;
-  }, []);
-  const path = `learning/roadmaps/${topic.replace(/\.md$/, '')}.md`;
-  const { payload, error } = useDoc(path);
-  const roadmap = payload?.data as Roadmap | undefined;
-  usePageHead(
-    () => (
-      <div>
-        <a class="crumb" href="#/documents">
-          ← 文档
-        </a>
-        <h1>{roadmap?.title ?? payload?.title ?? '学习路线'}</h1>
-      </div>
-    ),
-    [roadmap?.title, payload?.title],
-  );
-  if (error) return <Empty>{error}</Empty>;
-  if (!payload) return <Empty>加载中…</Empty>;
-  if (!payload.exists || !roadmap) return <Empty>学习路线不存在</Empty>;
-
-  const notes = (index.value?.learning.notes ?? []).filter(
-    (n) => n.roadmap === topic.replace(/\.md$/, ''),
-  );
-  const stepNotes = new Map<number, typeof notes>();
-  for (const note of notes) {
-    if (!note.step) continue;
-    stepNotes.set(note.step, [...(stepNotes.get(note.step) ?? []), note]);
-  }
-  const current = roadmap.steps.find((s) => s.state === 'current' || s.state === 'unplanned');
-  const extraSections = (payload.sections ?? []).filter((s) => !/^第\s*\d+\s*步/.test(s.head));
-
-  return (
-    <div>
-      <div class="rm-stats">
-        <span class="rm-big">
-          {roadmap.progress.stepsDone}
-          <small>/{roadmap.progress.stepsTotal} 步</small>
-        </span>
-        <span
-          class="meter segs"
-          role="img"
-          aria-label={`${roadmap.progress.stepsDone}/${roadmap.progress.stepsTotal} 步`}
-        >
-          {roadmap.steps.map((step) => {
-            const width =
-              step.state === 'done'
-                ? 100
-                : step.total
-                  ? Math.round((step.done / step.total) * 100)
-                  : 0;
-            return (
-              <i key={`seg-${step.index}`} class={`seg ${step.state}`}>
-                <b style={{ width: `${width}%` }} />
-              </i>
-            );
-          })}
-        </span>
-        <span class="rm-sub">
-          {roadmap.progress.total
-            ? `知识点 ${roadmap.progress.done}/${roadmap.progress.total}`
-            : '还没有展开的步骤'}
-        </span>
-        {current ? (
-          <span class="rm-now">
-            当前 第 {current.order} 步 · {current.title}
-          </span>
-        ) : null}
-      </div>
-      {payload.lead ? (
-        <div class="rm-intro md" dangerouslySetInnerHTML={{ __html: payload.lead }} />
-      ) : null}
-      <ol class="rm-track">
-        {roadmap.steps.map((step) => (
-          <li class={`rm-step ${step.state}`} key={`step-${step.index}`}>
-            <span class="rm-idx">{step.state === 'done' ? '✓' : step.order}</span>
-            <div class="rm-card">
-              <span class="rm-name">{step.title}</span>
-              <span class="rm-meta">
-                {step.total ? `${step.done}/${step.total}` : stepLabel(step.state)}
-              </span>
-            </div>
-            {step.state !== 'locked' && step.nodes.length ? (
-              <ul class="rm-leaves">
-                {step.nodes.map((node) => (
-                  <li
-                    key={node.line}
-                    class={`rm-leaf${node.done ? ' done' : ''}${node.skipped ? ' skipped' : ''}`}
-                  >
-                    <span class="rm-dot" />
-                    {node.resources.length ? (
-                      <details class="rm-leaf-res">
-                        <summary
-                          class="rm-text"
-                          dangerouslySetInnerHTML={{ __html: inlineHtml(node.text) }}
-                        />
-                        <div class="rm-more">
-                          {node.notes ? (
-                            <div
-                              class="md rm-desc"
-                              dangerouslySetInnerHTML={{ __html: inlineHtml(node.notes) }}
-                            />
-                          ) : null}
-                          <ul class="rm-res">
-                            {node.resources.map((resource, i) => (
-                              <li
-                                key={`${node.line}-${i}`}
-                                class={`${resource.done ? 'done' : ''}${resource.skipped ? ' skipped' : ''}`}
-                              >
-                                <span class="rm-check" />
-                                <span
-                                  dangerouslySetInnerHTML={{ __html: inlineHtml(resource.text) }}
-                                />
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      </details>
-                    ) : (
-                      <span
-                        class="rm-text"
-                        dangerouslySetInnerHTML={{ __html: inlineHtml(node.text) }}
-                      />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {step.notes ? (
-              step.state === 'locked' ? (
-                <div class="rm-note" dangerouslySetInnerHTML={{ __html: inlineHtml(step.notes) }} />
-              ) : (
-                <details class="rm-note">
-                  <summary>范围与说明</summary>
-                  <div class="md" dangerouslySetInnerHTML={{ __html: inlineHtml(step.notes) }} />
-                </details>
-              )
-            ) : null}
-            {step.state === 'locked' ? (
-              <div class="rm-lock">完成第 {step.order - 1} 步后解锁</div>
-            ) : step.state === 'unplanned' ? (
-              <div class="rm-lock open">轮到这一步了，还没展开</div>
-            ) : null}
-            {stepNotes.get(step.order)?.length ? (
-              <ul class="step-notes">
-                {stepNotes.get(step.order)?.map((note) => (
-                  <li key={note.path}>
-                    <a class="doc-main" href={docHref(note.path)}>
-                      {note.title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </li>
-        ))}
-      </ol>
-      {extraSections.map((section) => (
-        <details class="raw" key={section.head}>
-          <summary>{section.head}</summary>
-          <article class="md" dangerouslySetInnerHTML={{ __html: section.html }} />
-        </details>
-      ))}
-    </div>
-  );
-}
-
-function stepLabel(state: string): string {
-  return state === 'done'
-    ? '已完成'
-    : state === 'current'
-      ? '进行中'
-      : state === 'locked'
-        ? '未展开'
-        : '未规划';
-}
-
 function GenericDocPage({ path }: { path: string }) {
   useEffect(() => {
     canFilter.value = false;
@@ -682,10 +503,6 @@ function GenericDocPage({ path }: { path: string }) {
   if (!payload.exists)
     return <Empty>{payload.foreign ? '跨仓库文档已不存在' : '文档不存在'}</Empty>;
   if (payload.kind === 'task') return <TaskPage path={path} />;
-  if (payload.kind === 'roadmap') {
-    const topic = path.replace(/^learning\/roadmaps\//, '').replace(/\.md$/, '');
-    return <RoadmapPage topic={topic} />;
-  }
 
   return (
     <div>
@@ -693,7 +510,6 @@ function GenericDocPage({ path }: { path: string }) {
         path={path}
         html={payload.html ?? ''}
         writable={!payload.foreign && path.startsWith('learning/')}
-        kind={payload.kind}
       />
       {payload.backlinks?.length ? (
         <section class="doc-group backlinks">
@@ -722,11 +538,6 @@ export function DocPage({ path }: { path: string }) {
   const clean = path.replace(/^\.?\//, '');
   if (isDailyNotePath(clean) || clean.startsWith('learning/daily/'))
     return <KnowledgeArticle path={clean} />;
-  if (clean.startsWith('learning/weekly/')) return <StudyPage tab="weekly" item={clean} />;
-  if (clean.startsWith('learning/roadmaps/')) {
-    const topic = clean.replace(/^learning\/roadmaps\//, '').replace(/\.md$/, '');
-    return <RoadmapPage topic={topic} />;
-  }
   if (clean.startsWith('learning/notes/')) return <KnowledgeArticle path={clean} />;
   return <GenericDocPage path={clean} />;
 }

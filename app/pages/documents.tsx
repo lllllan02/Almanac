@@ -4,7 +4,7 @@ import { canFilter, usePageHead } from '../layout.tsx';
 import { docHref } from '../router.ts';
 import { index } from '../store.ts';
 
-type DocKind = 'note' | 'daily' | 'weekly' | 'roadmap' | 'plan';
+type DocKind = 'note' | 'daily';
 type KindFilter = 'all' | DocKind;
 
 interface DocEntry {
@@ -26,9 +26,6 @@ const KIND_LABELS: { key: KindFilter; label: string }[] = [
   { key: 'all', label: '全部' },
   { key: 'note', label: '笔记' },
   { key: 'daily', label: '每日学习' },
-  { key: 'weekly', label: '周计划' },
-  { key: 'roadmap', label: '学习路线' },
-  { key: 'plan', label: '学习主线' },
 ];
 const KIND_LABEL = (key: DocKind) => KIND_LABELS.find((item) => item.key === key)!.label;
 
@@ -79,54 +76,6 @@ function entriesOf(): DocEntry[] {
         href: docHref(note.path),
       });
     }
-  }
-  for (const week of learning.weekly) {
-    out.push({
-      path: week.path,
-      title: week.title,
-      kind: 'weekly',
-      kindLabel: KIND_LABEL('weekly'),
-      category: '',
-      excerpt: week.excerpt ?? '',
-      updated: week.updated ?? '',
-      areas: [],
-      projects: [],
-      tags: [],
-      author: '',
-      href: docHref(week.path),
-    });
-  }
-  for (const roadmap of learning.roadmaps) {
-    out.push({
-      path: roadmap.path,
-      title: roadmap.title,
-      kind: 'roadmap',
-      kindLabel: KIND_LABEL('roadmap'),
-      category: '',
-      excerpt: roadmap.excerpt ?? '',
-      updated: roadmap.updated ?? '',
-      areas: [],
-      projects: [],
-      tags: [],
-      author: '',
-      href: docHref(roadmap.path),
-    });
-  }
-  if (learning.plan) {
-    out.push({
-      path: learning.plan.path,
-      title: learning.plan.title,
-      kind: 'plan',
-      kindLabel: KIND_LABEL('plan'),
-      category: '',
-      excerpt: learning.plan.excerpt ?? '',
-      updated: learning.plan.updated ?? '',
-      areas: [],
-      projects: [],
-      tags: [],
-      author: '',
-      href: docHref(learning.plan.path),
-    });
   }
   return out.sort(
     (a, b) => (b.updated || '').localeCompare(a.updated || '') || a.path.localeCompare(b.path),
@@ -263,9 +212,7 @@ export function DocumentsPage({ initialKind }: { initialKind?: string } = {}) {
             </span>
             {entry.excerpt ? <span class="knowledge-item-excerpt">{entry.excerpt}</span> : null}
             <span class="knowledge-item-meta">
-              <span>
-                {[entry.category, entry.projects[0] ?? ''].filter(Boolean).join(' · ')}
-              </span>
+              <span>{[entry.category, entry.projects[0] ?? ''].filter(Boolean).join(' · ')}</span>
               {entry.updated ? <span>{entry.updated.slice(0, 10)}</span> : null}
             </span>
           </a>

@@ -114,73 +114,10 @@ export interface Task {
   body: string;
 }
 
-export interface Knowledge {
-  text: string;
-  done: boolean;
-  skipped: boolean;
-  notes: string;
-  resources: { text: string; done: boolean; skipped: boolean }[];
-  line: number;
-}
-
-export interface RoadmapStep {
-  index: number;
-  order: number;
-  title: string;
-  nodes: Knowledge[];
-  notes: string;
-  line: number;
-  total: number;
-  done: number;
-  complete: boolean;
-  state: 'done' | 'current' | 'locked' | 'unplanned';
-}
-
-export interface Roadmap {
-  kind: 'roadmap';
-  path: string;
-  title: string;
-  created: string;
-  updated: string;
-  tags: string[];
-  intro: string;
-  steps: RoadmapStep[];
-  extras: { title: string; body: string }[];
-  progress: RoadmapProgress;
-  links: LinkRef[];
-  frontmatter: Record<string, unknown>;
-  body: string;
-}
-
-export interface RoadmapProgress {
-  done: number;
-  total: number;
-  stepsDone: number;
-  stepsTotal: number;
-  steps: { done: number; total: number; state: string }[];
-}
-
-export interface Weekly {
-  kind: 'weekly';
-  path: string;
-  title: string;
-  status: string;
-  created: string;
-  updated: string;
-  tags: string[];
-  focus: string;
-  progress: { done: number; total: number };
-  links: LinkRef[];
-  frontmatter: Record<string, unknown>;
-  body: string;
-}
-
 export interface Note {
   kind: 'note';
   path: string;
   title: string;
-  roadmap: string;
-  step: number | null;
   source: string;
   author: string;
   category: string;
@@ -232,7 +169,7 @@ export interface Doc {
   body: string;
 }
 
-export type ParsedDoc = Day | Task | Roadmap | Weekly | Note | Issue | Report | Doc;
+export type ParsedDoc = Day | Task | Note | Issue | Report | Doc;
 
 export type ContentDoc = Exclude<ParsedDoc, Day>;
 

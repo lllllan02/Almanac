@@ -45,31 +45,6 @@ export const repoLinks: Migration = {
   },
 };
 
-/** 笔记正文「属于 [xx](learning/roadmaps/y.md) 阶段 N」→ 元数据 roadmap / step */
-export const noteRoadmap: Migration = {
-  name: 'note-roadmap',
-  apply(file, text) {
-    if (!file.startsWith('learning/notes/')) return null;
-    const { body, has } = splitMeta(text);
-    if (!has) return null;
-    let roadmap = '';
-    let step = '';
-    const lineRe =
-      /^[>\s]*属于\s*\[[^\]]*\]\(learning\/roadmaps\/([^)/]+)\.md\)\s*(?:阶段|第)?\s*(\d+)?\s*步?[。.]?\s*$/m;
-    const m = body.match(lineRe);
-    if (!m) return null;
-    roadmap = m[1];
-    step = m[2] ?? '';
-    let nextBody = body.replace(lineRe, '');
-    nextBody = nextBody.replace(/^\n+/, '');
-    const entries: [string, string][] = [['roadmap', roadmap]];
-    if (step) entries.push(['step', step]);
-    const withMeta = setMeta(text, entries);
-    const { meta } = splitMeta(withMeta);
-    return joinMeta(meta, nextBody);
-  },
-};
-
 /** 正文开头和 title 相同的一级标题删掉 */
 export const docH1: Migration = {
   name: 'doc-h1',
@@ -129,7 +104,6 @@ export const dailyLearning: Migration = {
 
 export const MIGRATIONS: Record<string, Migration> = {
   'repo-links': repoLinks,
-  'note-roadmap': noteRoadmap,
   'doc-h1': docH1,
   'report-period': reportPeriod,
   'task-comments': taskComments,

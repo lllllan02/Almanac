@@ -8,7 +8,6 @@ export type Route =
   | { name: 'tasks' }
   | { name: 'task'; path: string }
   | { name: 'issues' }
-  | { name: 'learning'; tab?: string; item?: string }
   | { name: 'documents'; kind?: string }
   | { name: 'review' }
   | { name: 'problems' }
@@ -26,26 +25,6 @@ function docRoute(path: string): Route {
   const date = dayOfDocPath(clean);
   if (date) return { name: 'day', date };
   return { name: 'doc', path: clean };
-}
-
-function roadmapPath(topic: string): string {
-  const name = topic
-    .replace(/^\.?\//, '')
-    .replace(/^learning\/roadmaps\//, '')
-    .replace(/\.md$/, '');
-  return `learning/roadmaps/${name}.md`;
-}
-
-/** 旧学习页地址里的 item 可能是完整路径，也可能只有文件名 */
-function legacyLearningPath(tab: string, item: string): string {
-  const p = item.replace(/^\.?\//, '');
-  if (p.startsWith('learning/')) return withMd(p);
-  if (tab === 'daily') {
-    if (/^practice-\d{4}-\d{2}-\d{2}\.md$/.test(p)) return `learning/notes/${p}`;
-    if (/^\d{4}-\d{2}-\d{2}\.md$/.test(p)) return `learning/daily/${p}`;
-  }
-  if (tab === 'weekly') return withMd(`learning/weekly/${p}`);
-  return withMd(p);
 }
 
 export function parseRoute(hash: string): Route {
@@ -78,26 +57,22 @@ export function parseRoute(hash: string): Route {
   if (head === 'issues') return { name: 'issues' };
   if (head === 'learning') {
     const tab = rest[0] ?? '';
-    if (tab === 'roadmap') {
-      if (rest[1]) return docRoute(roadmapPath(rest.slice(1).join('/')));
-      return { name: 'documents', kind: 'roadmap' };
-    }
-    if (tab === 'roadmaps' && rest[1]) return docRoute(roadmapPath(rest.slice(1).join('/')));
-    if (tab === 'daily' || tab === 'weekly') {
+    if (tab === 'daily' && rest[1]) {
       const item = rest.slice(1).join('/');
-      if (item) return docRoute(legacyLearningPath(tab, item));
-      // 旧主页快捷入口只带类型：仍打开该类型最新一篇
-      return { name: 'learning', tab };
+      const p = item.replace(/^\.?\//, '');
+      if (p.startsWith('learning/')) return docRoute(withMd(p));
+      if (/^practice-\d{4}-\d{2}-\d{2}\.md$/.test(p)) return docRoute(`learning/notes/${p}`);
+      return docRoute(`learning/daily/${withMd(p)}`);
     }
     return { name: 'documents' };
   }
+  if (head === 'roadmap') return { name: 'documents' };
   if (head === 'problems') return { name: 'problems' };
   if (head === 'reports') {
     if (rest.length) return docRoute(`reports/${rest.join('/')}`);
     return { name: 'days' };
   }
   if (head === 'day' && rest[0]) return { name: 'day', date: rest[0] };
-  if (head === 'roadmap' && rest[0]) return docRoute(roadmapPath(rest.join('/')));
   if (head === 'doc' && rest.length) return docRoute(rest.join('/'));
   if (head === 'file' && rest.length) return docRoute(rest.join('/'));
   return { name: 'missing', hash: raw };

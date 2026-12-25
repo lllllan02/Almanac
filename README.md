@@ -3,7 +3,7 @@
 本地工作日志的查看与检查工具。日志本身是普通的 Markdown 文件和一套约定，放在独立的内容仓库里；这里负责把它读出来、渲染成可翻的页面，并检查格式。
 
 - **按天记录**：每天一篇流水，标归属和类型，带子要点、链接、代码块。
-- **按主题回看**：任务、问题、学习路线、周 / 月总结各有页面，互相之间有链接。
+- **按主题回看**：任务、问题、学习笔记、周 / 月总结各有页面，互相之间有链接。
 - **只管读**：内容目录里不写状态，索引在内存里，文件改了自动重建。
 - **顺带检查**：`lint` 查格式和链接，`tidy`、`fix`、`migrate` 帮着整理旧内容。
 
@@ -26,10 +26,6 @@
 任务是带时间轴的一条线：节点、待决、子任务和进度都在一页：
 
 ![任务详情](docs/screenshots/task.png)
-
-学习路线按步骤解锁，只展开当前这一步，知识点下的资料折在节点里：
-
-![学习路线](docs/screenshots/roadmap.png)
 
 笔记按原文组织，能加批注、折叠命令输出，右侧是本文目录：
 
@@ -68,7 +64,7 @@ LOG_ROOT=~/notes/almanac npm start # 用环境变量
 daily/YYYY/YYYY-MM-DD.md   每日流水与整理
 tasks/                     任务，带节点和子任务
 issues/                    问题，记录根因和解决
-learning/                  主线、周计划、路线、笔记
+learning/                  笔记、每日学习
 reports/                   周总结、月总结
 attachments/               图片等附件
 ```
@@ -92,7 +88,7 @@ node cli.ts new <类型> …         # 按 templates/ 新建内容文件
 node cli.ts tasks                # 在终端列任务
 ```
 
-`new` 的类型：`day`、`task`、`issue`、`note`、`roadmap`、`weekly`、`report`。
+`new` 的类型：`day`、`task`、`issue`、`note`、`report`。
 
 ## 开发
 

@@ -10,7 +10,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures/r
 const config = parseConfig(await readFile(path.join(ROOT, 'log.config.yaml'), 'utf8'));
 
 test('链接：归类', () => {
-  assert.equal(classifyLink('learning/plan.md', config).kind, 'local');
+  assert.equal(classifyLink('learning/notes/cmdb-boundary.md', config).kind, 'local');
   assert.equal(classifyLink('audit-platform:docs/x.md', config).kind, 'repo');
   assert.equal(classifyLink('https://example.com/a?b=1', config).kind, 'external');
   assert.equal(classifyLink('attachments/a.png', config).kind, 'attachment');
@@ -27,7 +27,7 @@ test('链接：旧绝对路径识别成跨仓库并打标', () => {
 
 test('链接：存在性', async () => {
   assert.equal(
-    await linkExists(classifyLink('learning/roadmaps/cmdb', config), ROOT, config),
+    await linkExists(classifyLink('learning/notes/cmdb-boundary', config), ROOT, config),
     true,
   );
   assert.equal(

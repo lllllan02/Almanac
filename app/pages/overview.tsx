@@ -51,41 +51,6 @@ function noteDate(path: string): string {
   return path.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? '';
 }
 
-function durationHours(texts: string[]): number {
-  let minutes = 0;
-  for (const text of texts) {
-    const m = text.match(/(\d+(?:\.\d+)?)\s*(h|小时|min|分钟)/i);
-    if (!m) continue;
-    const n = Number(m[1]);
-    minutes += /h|小时/i.test(m[2]) ? n * 60 : n;
-  }
-  return minutes / 60;
-}
-
-function hoursLabel(hours: number): string {
-  return hours ? `计划 ${Number(hours.toFixed(1))} 小时` : '';
-}
-
-function currentWeekly() {
-  const weekly = index.value?.learning.weekly ?? [];
-  const key = isoWeekKey(todayKey());
-  return (
-    [...weekly].sort((a, b) => b.path.localeCompare(a.path)).find((w) => w.path.includes(key)) ??
-    [...weekly].sort((a, b) => b.path.localeCompare(a.path))[0]
-  );
-}
-
-/** 本周计划的顶层有效项：跳过项不算，嵌套资料已在服务端排除 */
-export function weeklyStats(weekly: ReturnType<typeof currentWeekly>) {
-  const items = (weekly?.items ?? []).filter((item) => !item.skipped);
-  return {
-    done: items.filter((item) => item.done).length,
-    total: items.length,
-    hours: durationHours(items.map((item) => item.duration)),
-    items,
-  };
-}
-
 /** 报头右侧：近 7 / 14 天记录条数，圆角短柱，只标最高几天和今天 */
 function WeekChart({ today }: { today: string }) {
   const [span, setSpan] = useState(7);
@@ -163,10 +128,6 @@ export function OverviewPage() {
   const nearestTask = [...activeTasks]
     .filter((t) => t.due)
     .sort((a, b) => a.due.localeCompare(b.due))[0];
-  const weekly = currentWeekly();
-  const weeklyHref = weekly ? docHref(weekly.path) : '#/documents';
-  const stats = weeklyStats(weekly);
-  const studyPct = pct(stats.done, stats.total);
   const dailyNotes = notes
     .filter((n) => n.daily)
     .sort(
@@ -229,14 +190,11 @@ export function OverviewPage() {
             <span class="h">共 {idx?.issues.length ?? 0} 个问题</span>
           </span>
         </a>
-        <a class="home-fig" href={weeklyHref}>
-          <span class="l">本周学习</span>
+        <a class="home-fig" href="#/documents">
+          <span class="l">学习笔记</span>
           <span class="v">
-            <b>
-              {stats.done}
-              <small> / {stats.total}</small>
-            </b>
-            <span class="h">{hoursLabel(stats.hours) || '还没有本周计划'}</span>
+            <b>{notes.length}</b>
+            <span class="h">每日学习 {dailyNotes.length} 篇</span>
           </span>
         </a>
       </section>
@@ -297,43 +255,6 @@ export function OverviewPage() {
           ) : (
             <p class="home-empty">没有进行中的任务</p>
           )}
-        </section>
-
-        {/* 本周学习 */}
-        <section class="home-card home-study-card">
-          <div class="home-card-head">
-            <h2>本周学习</h2>
-            <span class="home-num">
-              {stats.done} / {stats.total}
-            </span>
-          </div>
-          {stats.total ? (
-            <div class="home-study-prog">
-              <div class="home-prog">
-                <span class="track">
-                  <i style={{ width: `${studyPct}%` }} />
-                </span>
-                <span class="pct">{studyPct}%</span>
-              </div>
-              <p class="home-study-sub">
-                第 {weekNo} 周 · {hoursLabel(stats.hours) || '未填时长'}
-              </p>
-            </div>
-          ) : null}
-          {stats.items.length ? (
-            stats.items.slice(0, 4).map((item) => (
-              <a class={`home-plan${item.done ? ' done' : ''}`} href={weeklyHref} key={item.text}>
-                <span class="ring" />
-                <span class="p-title">{item.text}</span>
-                <span class="p-time">{item.duration || '—'}</span>
-              </a>
-            ))
-          ) : (
-            <p class="home-empty">本周还没有学习计划</p>
-          )}
-          <a class="home-more" href={weeklyHref}>
-            打开周计划 →
-          </a>
         </section>
 
         {/* 待跟进问题 */}

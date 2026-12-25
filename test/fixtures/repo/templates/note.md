@@ -4,8 +4,6 @@ title: {{TITLE}}
 type: note
 source:
 author:
-roadmap:
-step:
 created: {{DATETIME}}
 updated: {{DATETIME}}
 tags: []

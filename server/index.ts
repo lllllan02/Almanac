@@ -176,69 +176,6 @@ function issueProjects(tags: string[], taskProject?: string): string[] {
   return [];
 }
 
-export interface WeeklyPlanItem {
-  text: string;
-  /** 保留行内 Markdown（粗体、链接），页面用它渲染可点击的标题和资料 */
-  md: string;
-  duration: string;
-  done: boolean;
-  skipped: boolean;
-  description: string;
-  descriptionMd: string;
-  materials: { text: string; md: string; done: boolean; skipped: boolean }[];
-}
-
-/** 解析 `## 计划`：顶层项带勾选和「约 2h」，缩进行分成说明和资料 */
-function parseWeeklyItems(body: string): WeeklyPlanItem[] {
-  const section = bodyBlocks(body).find((s) => s.head.trim() === '计划');
-  if (!section) return [];
-  const items: WeeklyPlanItem[] = [];
-  let current: WeeklyPlanItem | null = null;
-  for (const raw of section.body.split('\n')) {
-    const top = raw.match(/^[-*]\s+\[([ xX-])\]\s+(.+)$/);
-    if (top) {
-      const line = top[2];
-      const duration = line.match(/[（(]约\s*([^）)]+)[）)]/)?.[1]?.trim() ?? '';
-      const md = line.replace(/[（(]约\s*[^）)]+[）)]/g, '').trim();
-      const text = plainText(md);
-      current = {
-        text,
-        md,
-        duration,
-        done: top[1].toLowerCase() !== ' ',
-        skipped: top[1] === '-',
-        description: '',
-        descriptionMd: '',
-        materials: [],
-      };
-      items.push(current);
-      continue;
-    }
-    if (!current || !/^\s+/.test(raw) || !raw.trim()) continue;
-    const nested = raw.match(/^\s+[-*]\s+(?:\[([ xX-])\]\s+)?(.+)$/);
-    if (!nested) {
-      const md = raw.trim();
-      if (!current.description) current.description = clip(plainText(md), 160);
-      current.descriptionMd = current.descriptionMd ? `${current.descriptionMd}\n${md}` : md;
-      continue;
-    }
-    const md = nested[2].trim();
-    const text = plainText(md);
-    if (nested[1] === undefined) {
-      if (!current.description) current.description = clip(text, 160);
-      current.descriptionMd = current.descriptionMd ? `${current.descriptionMd}\n${md}` : md;
-    } else {
-      current.materials.push({
-        text,
-        md,
-        done: nested[1].toLowerCase() !== ' ',
-        skipped: nested[1] === '-',
-      });
-    }
-  }
-  return items;
-}
-
 function normalizeLocal(link: LinkRef): void {
   // 只给没有后缀的本地文档链接补 .md；附件和其它文件保留原后缀
   if (link.kind === 'local' && path.posix.extname(link.path) === '') {
@@ -304,9 +241,7 @@ export class Store {
     const body = doc.kind === 'day' ? '' : doc.body;
     this.html.set(
       file,
-      body
-        ? renderMarkdown(body, { config: this.config, stripTitle: doc.title, kind: doc.kind })
-        : '',
+      body ? renderMarkdown(body, { config: this.config, stripTitle: doc.title }) : '',
     );
     if (doc.kind === 'day') {
       this.summaryHtml.set(
@@ -402,7 +337,7 @@ export class Store {
     const html =
       doc.kind === 'day'
         ? ''
-        : renderMarkdown(doc.body, { config: this.config, stripTitle: doc.title, kind: doc.kind });
+        : renderMarkdown(doc.body, { config: this.config, stripTitle: doc.title });
     return { ok: true, doc, html };
   }
 
@@ -446,8 +381,6 @@ export class Store {
     const days = this.days();
     const tasks = this.tasks();
     const issues = [...this.docs.values()].filter((d) => d.kind === 'issue');
-    const roadmaps = [...this.docs.values()].filter((d) => d.kind === 'roadmap');
-    const weekly = [...this.docs.values()].filter((d) => d.kind === 'weekly');
     const notes = [...this.docs.values()].filter(
       (d): d is Note =>
         d.kind === 'note' &&
@@ -545,57 +478,9 @@ export class Store {
         excerpt: leadOf(i.body),
       })),
       learning: {
-        roadmaps: roadmaps.map((r) => ({
-          path: r.path,
-          title: r.title,
-          excerpt: r.intro ? clip(plainText(r.intro), 128) : leadOf(r.body),
-          progress: r.progress,
-          updated: r.updated,
-          steps: r.steps.map((s) => ({
-            title: s.title,
-            state: s.state,
-            notes: s.notes,
-            done: s.done,
-            total: s.total,
-          })),
-        })),
-        weekly: weekly.map((w) => {
-          const items = parseWeeklyItems(w.body);
-          const active = items.filter((item) => !item.skipped);
-          return {
-            path: w.path,
-            title: w.title,
-            excerpt: leadOf(w.body),
-            status: w.status,
-            updated: w.updated,
-            progress: {
-              done: active.filter((item) => item.done).length,
-              total: active.length,
-            },
-            items,
-          };
-        }),
-        plan: (() => {
-          const plan = this.docs.get('learning/plan.md');
-          return plan
-            ? {
-                path: plan.path,
-                title: plan.title,
-                excerpt: 'body' in plan ? leadOf(plan.body) : '',
-                updated:
-                  'updated' in plan && typeof plan.updated === 'string'
-                    ? plan.updated
-                    : 'frontmatter' in plan
-                      ? String(plan.frontmatter.updated ?? '')
-                      : '',
-              }
-            : null;
-        })(),
         notes: notes.map((n) => ({
           path: n.path,
           title: n.title,
-          roadmap: n.roadmap,
-          step: n.step,
           updated: n.updated,
           created: n.created,
           author: n.author,

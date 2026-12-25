@@ -14,7 +14,6 @@ import type { Config } from '../model.ts';
 import { encodeDocPath } from '../paths.ts';
 import { rehypeAnnotations, remarkHighlights } from './annotations.ts';
 import { rehypeHighlight } from './highlight.ts';
-import { rehypeWeeklyPlan } from './weekly.ts';
 
 const TAG_RE = /(?:^|[\s(（])#([\p{L}\p{N}_-]+)/gu;
 const HEX_RE = /^[0-9a-f]{3,8}$/i;
@@ -231,8 +230,6 @@ export interface RenderOptions {
   config: Config;
   /** 和正文一级标题比对，相同就去掉 */
   stripTitle?: string;
-  /** 文档类型：周计划换一种排版（计划项 → 卡片） */
-  kind?: string;
 }
 
 /** Markdown → 安全的 HTML。标签、编号、链接在 mdast 阶段处理，最后过 rehype-sanitize。 */
@@ -250,7 +247,6 @@ export function renderMarkdown(md: string, options: RenderOptions): string {
     .use(rehypeHighlight)
     .use(rehypeAnnotations)
     .use(rehypeTaskDone)
-    .use(rehypeWeeklyPlan, { enabled: options.kind === 'weekly' })
     .use(rehypeSlug)
     .use(rehypeSanitize, schema)
     .use(rehypeStringify, { allowDangerousHtml: true });

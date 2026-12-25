@@ -5,7 +5,6 @@ import { DocumentsPage } from './pages/documents.tsx';
 import { IssuesPage, ProblemsPage, TaskListPage } from './pages/lists.tsx';
 import { OverviewPage } from './pages/overview.tsx';
 import { ReviewPage } from './pages/review.tsx';
-import { StudyPage } from './pages/study.tsx';
 import { parseRoute, route } from './router.ts';
 import { error, index, loadAll, loading, subscribe } from './store.ts';
 
@@ -28,8 +27,6 @@ function view() {
       return <IssuesPage />;
     case 'documents':
       return <DocumentsPage initialKind={r.kind} />;
-    case 'learning':
-      return <StudyPage tab={r.tab} item={r.item} />;
     case 'problems':
       return <ProblemsPage />;
     case 'doc':

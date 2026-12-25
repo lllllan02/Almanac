@@ -20,9 +20,6 @@ const base = process.argv[3] || 'http://127.0.0.1:8777';
 const pages = [
   ['overview', '#/'],
   ['work', '#/work'],
-  ['study-daily', '#/learning/daily'],
-  ['study-weekly', '#/learning/weekly'],
-  ['study-roadmap', '#/learning/roadmap'],
   ['knowledge', '#/knowledge'],
   ['review', '#/review'],
   ['days', '#/days'],
@@ -30,8 +27,6 @@ const pages = [
   ['tasks', '#/tasks'],
   ['task', '#/tasks/audit-collection'],
   ['issues', '#/issues'],
-  ['learning', '#/learning'],
-  ['roadmap', '#/roadmap/docker'],
   ['problems', '#/problems'],
   ['file', '#/file/README.md'],
 ];

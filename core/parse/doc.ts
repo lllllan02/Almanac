@@ -5,9 +5,7 @@ import { parseDay } from './day.ts';
 import { parseIssue } from './issue.ts';
 import { parseNote } from './note.ts';
 import { parseReport } from './report.ts';
-import { parseRoadmap } from './roadmap.ts';
 import { parseTask } from './task.ts';
-import { parseWeekly } from './weekly.ts';
 
 function genericDoc(md: string, filePath: string, config: Config): Doc {
   const { meta, body, bodyLine } = parseFrontMatter(md);
@@ -27,8 +25,6 @@ export function parseDoc(md: string, filePath: string, config: Config): ParsedDo
   if (/^daily\/\d{4}\/[\d-]+\.md$/.test(p)) return parseDay(md, filePath, config);
   if (p.startsWith('tasks/')) return parseTask(md, filePath, config);
   if (p.startsWith('issues/')) return parseIssue(md, filePath, config);
-  if (p.startsWith('learning/weekly/')) return parseWeekly(md, filePath, config);
-  if (p.startsWith('learning/roadmaps/')) return parseRoadmap(md, filePath, config);
   if (p.startsWith('learning/notes/') || p.startsWith('learning/daily/'))
     return parseNote(md, filePath, config);
   if (p.startsWith('reports/')) return parseReport(md, filePath, config);
@@ -39,10 +35,6 @@ export function parseDoc(md: string, filePath: string, config: Config): ParsedDo
       return parseTask(md, filePath, config);
     case 'issue':
       return parseIssue(md, filePath, config);
-    case 'roadmap':
-      return parseRoadmap(md, filePath, config);
-    case 'weekly':
-      return parseWeekly(md, filePath, config);
     case 'note':
       return parseNote(md, filePath, config);
     case 'report':

@@ -16,7 +16,6 @@ taskNodeTypes: [创建, 开始, 截止, 完成, 延期, 搁置, 恢复, 会议, 
 status:
   task: [未开始, 进行中, 已完成, 搁置]
   issue: [进行中, 已解决, 搁置]
-  weekly: [进行中, 已完成, 未完成]
 projects: [配置审计平台, 本机服务与工具]
 repos:
   audit-platform: ~/hik/audit-platform

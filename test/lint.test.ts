@@ -40,7 +40,9 @@ test('lint：勾选叶子缺完成日期', () => {
 });
 
 test('lint：总结缺 period、文档有一级标题', () => {
-  assert.ok(problems.some((p) => p.rule === 'meta-required' && p.file.includes('2026-W48')));
+  assert.ok(
+    problems.some((p) => p.rule === 'meta-required' && p.file.includes('reports/2026-W48')),
+  );
   assert.ok(problems.some((p) => p.rule === 'doc-h1' && p.file.includes('old-style')));
 });
 

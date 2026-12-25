@@ -204,15 +204,6 @@ async function cmdMigrate(name: string): Promise<number> {
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
-function isoWeek(date: Date): { year: number; week: number } {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const day = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - day);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const week = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-  return { year: d.getUTCFullYear(), week };
-}
-
 function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
@@ -348,30 +339,6 @@ async function cmdNew(kind: string, args: string[]): Promise<number> {
     );
     return 0;
   }
-  if (kind === 'roadmap') {
-    const [topic, ...rest] = args;
-    checkSlug(topic ?? '');
-    await writeNew(
-      `learning/roadmaps/${topic}.md`,
-      await fillTemplate('roadmap.md', { TITLE: rest.join(' '), DATETIME: now }),
-    );
-    return 0;
-  }
-  if (kind === 'weekly') {
-    const d = new Date(`${date}T00:00:00`);
-    const { year, week } = isoWeek(d);
-    const label = `${year}-W${pad(week)}`;
-    const monday = new Date(d);
-    monday.setDate(monday.getDate() - ((d.getDay() + 6) % 7));
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    const range = `${pad(monday.getMonth() + 1)}-${pad(monday.getDate())} – ${pad(sunday.getMonth() + 1)}-${pad(sunday.getDate())}`;
-    await writeNew(
-      `learning/weekly/${label}.md`,
-      await fillTemplate('weekly.md', { WEEK: label, RANGE: range, DATETIME: now }),
-    );
-    return 0;
-  }
   if (kind === 'report') {
     const period = args[0] ?? '';
     if (!period) {
@@ -384,7 +351,7 @@ async function cmdNew(kind: string, args: string[]): Promise<number> {
     );
     return 0;
   }
-  out('用法：log new [day|daily|task|issue|note|roadmap|weekly|report] ...');
+  out('用法：log new [day|daily|task|issue|note|report] ...');
   return 2;
 }
 
@@ -420,7 +387,7 @@ async function main(): Promise<number> {
   out('  tidy [YYYY-MM-DD] [--write]  流水按时间排回（默认前一天）');
   out('  fix [YYYY-MM-DD] [--write]   超 120 字的标题拆成子要点（默认前一天）');
   out(`  migrate <${Object.keys(MIGRATIONS).join('|')}> [--write]`);
-  out('  new [day|task|issue|note|roadmap|weekly|report] ...');
+  out('  new [day|task|issue|note|daily|report] ...');
   out('  tasks');
   return cmd ? 2 : 0;
 }

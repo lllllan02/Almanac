@@ -92,13 +92,10 @@ export function Annotations({
   path,
   html,
   writable,
-  kind,
 }: {
   path: string;
   html: string;
   writable: boolean;
-  /** 文档类型：周计划换一套正文排版 */
-  kind?: string;
 }) {
   const ref = useRef<HTMLElement>(null);
   const [items, setItems] = useState<NoteItem[]>([]);
@@ -274,11 +271,7 @@ export function Annotations({
         </div>
       ) : null}
 
-      <article
-        class={`md${kind === 'weekly' ? ' md-weekly' : ''}`}
-        ref={ref}
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
+      <article class="md" ref={ref} dangerouslySetInnerHTML={{ __html: html }} />
 
       {pick ? (
         <button

@@ -3,7 +3,6 @@ import { dailyDateOfPath } from '../../core/paths.ts';
 import type { DocPayload } from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
 import { canFilter, usePageHead } from '../layout.tsx';
-import { docHref } from '../router.ts';
 import { getDoc, index, revision } from '../store.ts';
 
 function useDocPayload(path: string | undefined): DocPayload | null {
@@ -84,7 +83,6 @@ export function KnowledgeArticle({ path }: { path: string }) {
           path={note.path}
           html={payload.html ?? ''}
           writable={!payload.foreign && note.path.startsWith('learning/')}
-          kind={payload.kind}
         />
       ) : (
         <p class="ws-empty">加载中…</p>
@@ -94,11 +92,6 @@ export function KnowledgeArticle({ path }: { path: string }) {
           <h3>记住这一点</h3>
           <p>{note.takeaway}</p>
         </aside>
-      ) : null}
-      {note.roadmap ? (
-        <a class="ws-action" href={docHref(`learning/roadmaps/${note.roadmap}.md`)}>
-          查看学习路线 ↗
-        </a>
       ) : null}
     </div>
   );

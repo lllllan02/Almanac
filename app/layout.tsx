@@ -39,7 +39,6 @@ function navKey(): string {
     return 'review';
   }
   if (r.name === 'task' || r.name === 'tasks' || r.name === 'issues') return 'tasks';
-  if (r.name === 'learning') return 'documents';
   return r.name;
 }
 
@@ -234,10 +233,6 @@ function PaletteBox() {
       title: `${t.id} ${t.title}`,
     })),
     ...(index.value?.issues ?? []).map((i) => ({ path: docHref(i.path), title: i.title })),
-    ...(index.value?.learning.roadmaps ?? []).map((r) => ({
-      path: docHref(r.path),
-      title: r.title,
-    })),
     ...(index.value?.reports ?? []).map((r) => ({ path: docHref(r.path), title: r.title })),
   ];
 

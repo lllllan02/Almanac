@@ -27,23 +27,6 @@ export interface TaskSummary {
   events: { date: string; time: string; text: string; domain: string }[];
 }
 
-export interface LearningDocSummary {
-  path: string;
-  title: string;
-  excerpt?: string;
-  progress?: {
-    done: number;
-    total: number;
-    stepsDone?: number;
-    stepsTotal?: number;
-    steps?: { done: number; total: number; state: string }[];
-  };
-  updated?: string;
-  status?: string;
-  roadmap?: string;
-  step?: number | null;
-}
-
 export interface Summary {
   rev: string;
   version: number;
@@ -67,23 +50,10 @@ export interface Summary {
     excerpt: string;
   }[];
   learning: {
-    roadmaps: (LearningDocSummary & {
-      steps?: { title: string; state: string; notes: string; done: number; total: number }[];
-    })[];
-    weekly: (LearningDocSummary & {
-      items?: {
-        text: string;
-        md?: string;
-        duration: string;
-        done: boolean;
-        skipped: boolean;
-        description: string;
-        descriptionMd?: string;
-        materials: { text: string; md?: string; done: boolean; skipped: boolean }[];
-      }[];
-    })[];
-    plan: { path: string; title: string; excerpt?: string; updated?: string } | null;
-    notes: (LearningDocSummary & {
+    notes: {
+      path: string;
+      title: string;
+      updated?: string;
       created: string;
       author: string;
       tags: string[];
@@ -94,7 +64,7 @@ export interface Summary {
       excerpt: string;
       takeaway: string;
       questionCount: number;
-    })[];
+    }[];
   };
   reports: { path: string; title: string; period: string; level: string }[];
 }
