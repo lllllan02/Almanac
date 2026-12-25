@@ -14,7 +14,7 @@ async function withViewer(fn: (viewer: Viewer, root: string) => Promise<void>): 
   await cp(FIXTURE, root, { recursive: true });
   await writeFile(
     path.join(root, 'learning/daily/2026-12-01.md'),
-    '---\ntitle: 12-01 开发实践\ntype: note\ntags: [开发实践, CSS]\ncreated: 2026-12-01 20:00:00\nupdated: 2026-12-01 20:00:00\n---\n\n## 一句话\n\n先量后改。\n\n## 1. 浮动表头高度\n\n- [ ] 复现\n- [x] 测宽度\n',
+    '---\ntitle: 12-01 开发实践\ntype: note\ncategory: 实践\ntags: [开发实践, CSS]\ncreated: 2026-12-01 20:00:00\nupdated: 2026-12-01 20:00:00\n---\n\n## 一句话\n\n先量后改。\n\n## 1. 浮动表头高度\n\n- [ ] 复现\n- [x] 测宽度\n',
   );
   const viewer = await startViewer({ root, port: 0 });
   try {
@@ -35,7 +35,7 @@ test('workspace：每日流水只数顶层条目', async () => {
   });
 });
 
-test('workspace：每日学习笔记、分类推断和摘要', async () => {
+test('workspace：每日学习笔记、分类和摘要', async () => {
   await withViewer(async (viewer) => {
     const index = await (await fetch(`${viewer.url}/api/index`)).json();
     const notes = index.learning.notes as {
@@ -51,7 +51,7 @@ test('workspace：每日学习笔记、分类推断和摘要', async () => {
     const daily = notes.find((n) => n.path === 'learning/daily/2026-12-01.md');
     assert.ok(daily);
     assert.equal(daily.daily, true);
-    assert.equal(daily.category, '每日学习');
+    assert.equal(daily.category, '实践');
     assert.equal(daily.questionCount, 1);
     assert.equal(daily.excerpt, '先量后改。');
     assert.ok(daily.areas.includes('前端'));

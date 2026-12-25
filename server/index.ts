@@ -125,7 +125,6 @@ function takeawayOf(body: string): string {
 }
 
 function noteCategory(note: Note): string {
-  if (isDailyNotePath(note.path)) return '每日学习';
   return note.category.trim() || '专题';
 }
 

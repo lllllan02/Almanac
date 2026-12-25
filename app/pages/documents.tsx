@@ -40,7 +40,7 @@ function entriesOf(): DocEntry[] {
         path: note.path,
         title: note.title,
         kind: 'daily',
-        category: '每日学习',
+        category: note.category,
         excerpt: note.excerpt,
         updated: note.updated ?? '',
         areas: note.areas,
@@ -77,7 +77,7 @@ export function DocumentsPage() {
   usePageHead(() => <h1>文档</h1>, []);
   const entries = entriesOf();
   const notes = entries.filter((e) => e.kind === 'note' || e.kind === 'daily');
-  const CATEGORY_ORDER = ['每日学习', 'Wiki', '专题', '阅读', '精读'];
+  const CATEGORY_ORDER = ['Wiki', '专题', '精读', '实践', '指南'];
   const categories = unique(entries.map((e) => e.category)).sort((a, b) => {
     const ia = CATEGORY_ORDER.indexOf(a);
     const ib = CATEGORY_ORDER.indexOf(b);
