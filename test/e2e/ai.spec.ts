@@ -102,6 +102,37 @@ test.describe('Almanac 助手（假后端）', () => {
     await expect(page.locator('.ai-panel .ai-ctx')).toHaveCount(0);
   });
 
+  test('助手：可放大到整页，宽屏下侧栏推开正文而不是盖住', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/#/doc/learning%2Fnotes%2Fcmdb-boundary.md');
+    await expect(page.locator('article.md')).toBeVisible();
+    await page.locator('.ai-toggle').click();
+    const panel = page.locator('.ai-panel');
+    await expect(panel).toBeVisible();
+
+    // 侧栏停靠右侧，正文页右边界让开侧栏
+    const panelBox = await panel.boundingBox();
+    expect(panelBox!.width).toBeGreaterThanOrEqual(400);
+    // 正文有过渡动画，等它让到位
+    await expect
+      .poll(async () => {
+        const pageBox = await page.locator('.page').boundingBox();
+        return pageBox ? pageBox.x + pageBox.width : Infinity;
+      })
+      .toBeLessThanOrEqual(panelBox!.x + 1);
+
+    // 放大：铺满顶栏以下的整页，正文列居中限宽
+    await panel.locator('button[aria-label="放大助手"]').click();
+    await expect(panel).toHaveClass(/expanded/);
+    const expandedBox = await panel.boundingBox();
+    expect(expandedBox!.x).toBe(0);
+    expect(expandedBox!.width).toBe(1440);
+    const streamBox = await panel.locator('.ai-stream').boundingBox();
+    expect(streamBox!.width).toBeLessThanOrEqual(780);
+    await panel.locator('button[aria-label="还原助手"]').click();
+    await expect(panel).not.toHaveClass(/expanded/);
+  });
+
   test('助手：Esc 关闭、Alt+J 切换、快捷键帮助里有说明', async ({ page }) => {
     await page.goto('/#/');
     await expect(page.locator('.ai-toggle')).toBeVisible();

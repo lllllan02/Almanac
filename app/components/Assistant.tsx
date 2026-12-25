@@ -10,14 +10,43 @@ import type {
   AiStatus,
   AiTool,
 } from '../../core/ai.ts';
-import { dayOfDocPath } from '../../core/paths.ts';
 import { route } from '../router.ts';
 
 /** 助手抽屉开关；顶栏按钮和快捷键都改这里 */
 export const aiOpen = signal(false);
 
+const DEFAULT_WIDTH = 520;
+const MIN_WIDTH = 400;
+const MAX_WIDTH = 760;
+/** 停靠时正文至少留出的宽度 */
+const MIN_PAGE_WIDTH = 640;
+const WIDTH_STORAGE_KEY = 'almanac.ai.width';
+
 const modelKey = (m: { providerID: string; id: string; value?: string }) =>
   m.value ?? `${m.providerID}/${m.id}`;
+
+function loadWidth(): number {
+  try {
+    const saved = Number(localStorage.getItem(WIDTH_STORAGE_KEY));
+    if (saved >= MIN_WIDTH && saved <= MAX_WIDTH) return saved;
+  } catch {
+    // 隐私模式等读不到 localStorage
+  }
+  return DEFAULT_WIDTH;
+}
+
+function saveWidth(width: number): void {
+  try {
+    localStorage.setItem(WIDTH_STORAGE_KEY, String(Math.round(width)));
+  } catch {
+    // 忽略
+  }
+}
+
+function clampWidth(width: number): number {
+  const max = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, window.innerWidth - MIN_PAGE_WIDTH));
+  return Math.max(MIN_WIDTH, Math.min(max, width));
+}
 
 /** 当前页面能提供的上下文：文档路径、标题和选中的原文 */
 export function currentContext(): AiContext {
@@ -53,6 +82,22 @@ async function postJson<T>(url: string, body: unknown, method = 'POST'): Promise
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(data.error || `请求失败（${res.status}）`);
   return data;
+}
+
+async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // 非安全上下文或没有权限时退回选中复制
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
 }
 
 /** 助手回复按站点 Markdown 样式渲染；流式时防抖，失败退回纯文本 */
@@ -124,6 +169,7 @@ function MessageView({
   message: AiMessage;
   streaming: boolean;
 }) {
+  const [copied, setCopied] = useState(false);
   if (message.role === 'user') {
     return (
       <div class="ai-msg user">
@@ -131,6 +177,11 @@ function MessageView({
       </div>
     );
   }
+  const copy = async () => {
+    await copyText(message.text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
   return (
     <div class="ai-msg assistant">
       {message.reasoning ? (
@@ -148,6 +199,13 @@ function MessageView({
           <span />
           <span />
           <span />
+        </div>
+      ) : null}
+      {message.text && !streaming ? (
+        <div class="ai-msg-actions">
+          <button type="button" class="ai-msg-act" onClick={() => void copy()}>
+            {copied ? '已复制' : '复制'}
+          </button>
         </div>
       ) : null}
     </div>
@@ -208,10 +266,16 @@ export function Assistant() {
   const [model, setModel] = useState('');
   const [context, setContext] = useState<AiContext | null>(null);
   const [contextDismissed, setContextDismissed] = useState(false);
+  const [width, setWidth] = useState(loadWidth);
+  const [expanded, setExpanded] = useState(false);
+  const [atBottom, setAtBottom] = useState(true);
+  const [elapsed, setElapsed] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const sessionRef = useRef('');
   const runningSessionRef = useRef('');
+  const atBottomRef = useRef(true);
+  const forceScrollRef = useRef(false);
 
   const open = aiOpen.value;
 
@@ -219,6 +283,25 @@ export function Assistant() {
     sessionRef.current = sessionID;
     runningSessionRef.current = sessionID;
   }, [sessionID]);
+
+  // 打开时给 html 加状态类：宽屏停靠并推开正文，放大时独占整页
+  useEffect(() => {
+    const rootEl = document.documentElement;
+    rootEl.classList.toggle('ai-open', open && !expanded);
+    rootEl.classList.toggle('ai-expanded', open && expanded);
+    rootEl.style.setProperty('--ai-w', `${width}px`);
+    return () => {
+      rootEl.classList.remove('ai-open', 'ai-expanded');
+    };
+  }, [open, expanded, width]);
+
+  // 窗口变窄时把存下来的宽度压回到正文留得下的范围
+  useEffect(() => {
+    if (!open) return;
+    const onResize = () => setWidth((w) => clampWidth(w));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [open]);
 
   // 打开时取一次服务状态
   useEffect(() => {
@@ -324,11 +407,35 @@ export function Assistant() {
     return () => source.close();
   }, [open]);
 
-  // 自动滚到底部
+  // 自动滚到底部：只在用户本来就在底部或刚发送时跟随；往上翻时不打扰
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    if (forceScrollRef.current || atBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+      forceScrollRef.current = false;
+    }
   }, [messages, permissions, running]);
+
+  // 思考计时：模型慢的时候让等待有数
+  useEffect(() => {
+    if (!running) {
+      setElapsed(0);
+      return;
+    }
+    const started = Date.now();
+    setElapsed(0);
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+
+  // 输入框随内容长高，到上限后内部滚动
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
+  }, [input, open]);
 
   // 路由变化后重新读取页面上下文，并恢复“附带上下文”
   useEffect(() => {
@@ -365,6 +472,58 @@ export function Assistant() {
 
   if (!open) return null;
 
+  const scrollToBottom = () => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+    atBottomRef.current = true;
+    setAtBottom(true);
+  };
+
+  const onListScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    atBottomRef.current = near;
+    setAtBottom(near);
+  };
+
+  const startResize = (e: PointerEvent) => {
+    if (expanded) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = width;
+    let next = width;
+    document.body.classList.add('ai-resizing');
+    const move = (ev: PointerEvent) => {
+      next = clampWidth(startWidth + (startX - ev.clientX));
+      setWidth(next);
+    };
+    const up = () => {
+      document.body.classList.remove('ai-resizing');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      saveWidth(next);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+
+  const onResizeKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const step = e.shiftKey ? 40 : 20;
+    const next = clampWidth(width + (e.key === 'ArrowLeft' ? step : -step));
+    setWidth(next);
+    saveWidth(next);
+  };
+
+  const resetWidth = () => {
+    setWidth(DEFAULT_WIDTH);
+    saveWidth(DEFAULT_WIDTH);
+  };
+
   const ensureSession = async (): Promise<string> => {
     if (sessionRef.current) return sessionRef.current;
     const out = await postJson<{ id: string }>('/api/ai/session', {
@@ -386,6 +545,7 @@ export function Assistant() {
     try {
       const sid = await ensureSession();
       const ctx = contextDismissed ? undefined : (context ?? currentContext());
+      forceScrollRef.current = true;
       setMessages((prev) => [...prev, { id: `user-${Date.now()}`, role: 'user', text: question }]);
       setInput('');
       await postJson(`/api/ai/session/${encodeURIComponent(sid)}/prompt`, {
@@ -393,6 +553,7 @@ export function Assistant() {
         context: ctx ?? {},
       });
       setRunning(true);
+      inputRef.current?.focus();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -429,6 +590,8 @@ export function Assistant() {
     setPermissions([]);
     setRunning(false);
     setError('');
+    atBottomRef.current = true;
+    setAtBottom(true);
     if (old) {
       fetch(`/api/ai/session/${encodeURIComponent(old)}`, { method: 'DELETE' }).catch(() => {});
     }
@@ -468,9 +631,23 @@ export function Assistant() {
   const ctxPath = context?.path ?? (route.value.name === 'doc' ? route.value.path : '');
   const ctxLabel = context?.title || ctxPath || context?.route || '当前页面';
   const ctxTitle = context?.title && ctxPath ? `${context.title} · ${ctxPath}` : ctxLabel;
+  const lastMessage = messages[messages.length - 1];
 
   return (
-    <aside class="ai-panel" aria-label="Almanac 助手">
+    <aside class={`ai-panel${expanded ? ' expanded' : ''}`} aria-label="Almanac 助手">
+      <hr
+        class="ai-resize"
+        aria-orientation="vertical"
+        aria-label="调整助手宽度"
+        aria-valuenow={width}
+        aria-valuemin={MIN_WIDTH}
+        aria-valuemax={MAX_WIDTH}
+        tabIndex={0}
+        title="拖动调整宽度，双击还原"
+        onPointerDown={(e) => startResize(e)}
+        onDblClick={resetWidth}
+        onKeyDown={(e) => onResizeKey(e)}
+      />
       <header class="ai-head">
         <div class="ai-title">
           <span class="ai-mark" aria-hidden="true" />
@@ -487,7 +664,17 @@ export function Assistant() {
           </button>
           <button
             type="button"
-            class="ai-icon-btn"
+            class={`ai-icon-btn${expanded ? ' active' : ''}`}
+            title={expanded ? '还原到侧栏' : '放大到整页'}
+            aria-label={expanded ? '还原助手' : '放大助手'}
+            aria-pressed={expanded}
+            onClick={() => setExpanded((v) => !v)}
+          >
+            {expanded ? '还原' : '放大'}
+          </button>
+          <button
+            type="button"
+            class="ai-icon-btn ai-close"
             title="关闭（Esc）"
             aria-label="关闭助手"
             onClick={() => (aiOpen.value = false)}
@@ -496,48 +683,6 @@ export function Assistant() {
           </button>
         </div>
       </header>
-
-      <div class="ai-controls">
-        <label class="ai-control">
-          <span>模型</span>
-          <select
-            value={model}
-            disabled={!status?.available || !status.models.length}
-            onChange={(e) => void changeModel((e.target as HTMLSelectElement).value)}
-          >
-            {!status?.models.some((m) => modelKey(m) === model) && model ? (
-              <option value={model}>{model}</option>
-            ) : null}
-            {(status?.models ?? []).map((m) => (
-              <option key={modelKey(m)} value={modelKey(m)}>
-                {m.name || modelKey(m)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label class="ai-control">
-          <span>权限</span>
-          <select
-            value={permissionMode}
-            disabled={!status?.available}
-            onChange={(e) =>
-              void changePermissionMode((e.target as HTMLSelectElement).value as AiPermissionMode)
-            }
-          >
-            <option value="ask">改动前询问</option>
-            <option value="allow">全部允许</option>
-          </select>
-        </label>
-        {sessionID ? (
-          <button
-            type="button"
-            class="ai-icon-btn ai-close-session"
-            onClick={() => void newSession()}
-          >
-            切到新会话
-          </button>
-        ) : null}
-      </div>
 
       {status && !status.available ? (
         <div class="ai-offline">
@@ -549,114 +694,167 @@ export function Assistant() {
         </div>
       ) : null}
 
-      <div class="ai-list" ref={listRef}>
-        {!messages.length && status?.available ? (
-          <div class="ai-empty">
-            <p>
-              可以直接提问，我会读这个仓库里的日志、任务和文档；需要改动文件或执行命令时会先问你。
-            </p>
-            <div class="ai-sugs">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  type="button"
-                  key={s}
-                  class="ai-sug"
-                  disabled={running || sending}
-                  onClick={() => void send(s)}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
+      <div class="ai-list-wrap">
+        <div class="ai-list" ref={listRef} onScroll={onListScroll}>
+          <div
+            class={`ai-stream${!messages.length && status?.available ? ' empty' : ''}`}
+            aria-live="polite"
+          >
+            {!messages.length && status?.available ? (
+              <div class="ai-empty">
+                <span class="ai-empty-mark" aria-hidden="true" />
+                <h3>有什么可以帮你？</h3>
+                <p>我可以读这个仓库里的日志、任务和文档；需要改动文件或执行命令时会先问你。</p>
+                <div class="ai-sugs">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      type="button"
+                      key={s}
+                      class="ai-sug"
+                      disabled={running || sending}
+                      onClick={() => void send(s)}
+                    >
+                      <span>{s}</span>
+                      <span class="ai-sug-arrow" aria-hidden="true">
+                        →
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {messages.map((msg) => (
+              <MessageView
+                key={msg.id}
+                sessionID={sessionID}
+                message={msg}
+                streaming={running && msg.role === 'assistant' && msg === lastMessage}
+              />
+            ))}
+            {running && lastMessage?.role !== 'assistant' ? (
+              <div class="ai-msg assistant">
+                <div class="ai-wait" role="status">
+                  <span class="ai-typing" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                  正在思考{elapsed > 0 ? `… ${elapsed}s` : '…'}
+                </div>
+              </div>
+            ) : null}
+            {permissions.map((permission) => (
+              <PermissionCard
+                key={permission.id}
+                permission={permission}
+                onDecide={(decision) => void decide(permission, decision)}
+              />
+            ))}
           </div>
+        </div>
+        {!atBottom && messages.length ? (
+          <button type="button" class="ai-jump" onClick={scrollToBottom}>
+            回到底部 ↓
+          </button>
         ) : null}
-        {messages.map((msg) => (
-          <MessageView
-            key={msg.id}
-            sessionID={sessionID}
-            message={msg}
-            streaming={running && msg.role === 'assistant' && msg === messages[messages.length - 1]}
-          />
-        ))}
-        {running && messages[messages.length - 1]?.role !== 'assistant' ? (
-          <div class="ai-msg assistant">
-            <div class="ai-wait" role="status">
-              <span class="ai-typing" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-              </span>
-              正在思考…
-            </div>
-          </div>
-        ) : null}
-        {permissions.map((permission) => (
-          <PermissionCard
-            key={permission.id}
-            permission={permission}
-            onDecide={(decision) => void decide(permission, decision)}
-          />
-        ))}
       </div>
 
       {error ? <div class="ai-error">{error}</div> : null}
 
       <footer class="ai-foot">
-        {context && !contextDismissed ? (
-          <div class="ai-ctx">
-            <span class="ai-ctx-tag">上下文</span>
-            <span class="ai-ctx-text" title={ctxTitle}>
-              {ctxLabel}
-              {ctxPath && context.title ? ` · ${ctxPath}` : ''}
-              {context.selection ? ` · 已选 ${context.selection.length} 字` : ''}
-            </span>
-            <button
-              type="button"
-              class="ai-ctx-x"
-              aria-label="不附带页面上下文"
-              title="不附带页面上下文"
-              onClick={() => setContextDismissed(true)}
-            >
-              ×
-            </button>
-          </div>
-        ) : null}
-        <div class="ai-compose">
-          <textarea
-            ref={inputRef}
-            rows={2}
-            value={input}
-            placeholder={
-              status?.available ? '问点什么…（Enter 发送，Shift+Enter 换行）' : '助手未连接'
-            }
-            disabled={!status?.available}
-            onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-                e.preventDefault();
-                void send(input);
+        <div class="ai-foot-in">
+          {context && !contextDismissed ? (
+            <div class="ai-ctx">
+              <span class="ai-ctx-tag">上下文</span>
+              <span class="ai-ctx-text" title={ctxTitle}>
+                {ctxLabel}
+                {ctxPath && context.title ? ` · ${ctxPath}` : ''}
+                {context.selection ? ` · 已选 ${context.selection.length} 字` : ''}
+              </span>
+              <button
+                type="button"
+                class="ai-ctx-x"
+                aria-label="不附带页面上下文"
+                title="不附带页面上下文"
+                onClick={() => setContextDismissed(true)}
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
+          <div class="ai-compose">
+            <textarea
+              ref={inputRef}
+              rows={1}
+              value={input}
+              placeholder={
+                status?.available ? '问点什么…（Enter 发送，Shift+Enter 换行）' : '助手未连接'
               }
-            }}
-          />
-          {running ? (
-            <button type="button" class="ai-btn danger" onClick={() => void stop()}>
-              停止
-            </button>
-          ) : (
-            <button
-              type="button"
-              class="ai-btn primary"
-              disabled={!input.trim() || sending || !status?.available}
-              onClick={() => void send(input)}
-            >
-              {sending ? '发送中…' : '发送'}
-            </button>
-          )}
-        </div>
-        <div class="ai-foot-note">
-          {status?.available
-            ? `工作目录：${status.cwd}`
-            : '助手默认通过 ACP 启 `opencode acp`，工作目录是内容仓库'}
+              disabled={!status?.available}
+              onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                  e.preventDefault();
+                  void send(input);
+                }
+              }}
+            />
+            <div class="ai-compose-bar">
+              <div class="ai-controls">
+                <label class="ai-control">
+                  <span>模型</span>
+                  <select
+                    value={model}
+                    disabled={!status?.available || !status.models.length}
+                    onChange={(e) => void changeModel((e.target as HTMLSelectElement).value)}
+                  >
+                    {!status?.models.some((m) => modelKey(m) === model) && model ? (
+                      <option value={model}>{model}</option>
+                    ) : null}
+                    {(status?.models ?? []).map((m) => (
+                      <option key={modelKey(m)} value={modelKey(m)}>
+                        {m.name || modelKey(m)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label class="ai-control">
+                  <span>权限</span>
+                  <select
+                    value={permissionMode}
+                    disabled={!status?.available}
+                    onChange={(e) =>
+                      void changePermissionMode(
+                        (e.target as HTMLSelectElement).value as AiPermissionMode,
+                      )
+                    }
+                  >
+                    <option value="ask">改动前询问</option>
+                    <option value="allow">全部允许</option>
+                  </select>
+                </label>
+              </div>
+              {running ? (
+                <button type="button" class="ai-btn danger ai-send" onClick={() => void stop()}>
+                  停止
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  class="ai-btn primary ai-send"
+                  disabled={!input.trim() || sending || !status?.available}
+                  onClick={() => void send(input)}
+                >
+                  {sending ? '发送中…' : '发送'}
+                </button>
+              )}
+            </div>
+          </div>
+          <div class="ai-foot-note">
+            {status?.available
+              ? `工作目录：${status.cwd}`
+              : '助手默认通过 ACP 启 `opencode acp`，工作目录是内容仓库'}
+          </div>
         </div>
       </footer>
     </aside>
