@@ -126,13 +126,7 @@ function takeawayOf(body: string): string {
 
 function noteCategory(note: Note): string {
   if (isDailyNotePath(note.path)) return '每日学习';
-  if (note.category.trim()) return note.category.trim();
-  const base = path.posix.basename(note.path);
-  if (base.startsWith('code-')) return '代码精读';
-  if (base.startsWith('practice-')) return '开发实践';
-  if (note.tags.some((tag) => ['读书笔记', '翻译', '译文'].includes(tag))) return '阅读笔记';
-  if (/速查|常用场景/.test(note.title) || note.tags.includes('速查')) return '速查手册';
-  return '技术专题';
+  return note.category.trim() || '专题';
 }
 
 const AREA_BY_TAG: [RegExp, string][] = [

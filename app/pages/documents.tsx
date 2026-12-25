@@ -44,7 +44,7 @@ function entriesOf(): DocEntry[] {
         title: note.title,
         kind: 'daily',
         kindLabel: KIND_LABEL.daily,
-        category: note.category,
+        category: '每日学习',
         excerpt: note.excerpt,
         updated: note.updated ?? '',
         areas: note.areas,
@@ -82,7 +82,13 @@ export function DocumentsPage() {
   usePageHead(() => <h1>文档</h1>, []);
   const entries = entriesOf();
   const notes = entries.filter((e) => e.kind === 'note' || e.kind === 'daily');
-  const categories = unique(entries.map((e) => e.category));
+  const CATEGORY_ORDER = ['每日学习', 'Wiki', '专题', '阅读', '精读'];
+  const categories = unique(entries.map((e) => e.category)).sort((a, b) => {
+    const ia = CATEGORY_ORDER.indexOf(a);
+    const ib = CATEGORY_ORDER.indexOf(b);
+    if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    return a.localeCompare(b, 'zh');
+  });
   const areas = unique(notes.flatMap((n) => n.areas));
   const projects = unique(notes.map((n) => n.projects[0] ?? '未关联'));
   const keyword = query.value.toLowerCase().trim();

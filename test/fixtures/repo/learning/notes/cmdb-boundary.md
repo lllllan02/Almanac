@@ -2,6 +2,7 @@
 
 title: CMDB 与监控的边界
 type: note
+category: 专题
 source: https://example.com/a
 author: someone
 created: 2026-11-21 09:00:00

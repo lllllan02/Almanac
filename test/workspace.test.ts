@@ -59,7 +59,7 @@ test('workspace：每日学习笔记、分类推断和摘要', async () => {
     const topic = notes.find((n) => n.path.endsWith('cmdb-boundary.md'));
     assert.ok(topic);
     assert.equal(topic.daily, false);
-    assert.equal(topic.category, '技术专题');
+    assert.equal(topic.category, '专题');
     assert.deepEqual(topic.projects, []);
     assert.equal(topic.takeaway, '边界在于是否描述配置。');
   });

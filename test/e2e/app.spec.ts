@@ -192,9 +192,9 @@ test('工作入口直达任务列表，文档按分类和关键词筛选', async
   await expect(page.locator('.doc-kind')).toHaveText(['笔记', '每日学习', '笔记', '笔记']);
   // 文档类型不再单独一排页签，每日学习和笔记分类都进「分类」下拉
   await expect(page.locator('.ws-doc-kinds')).toHaveCount(0);
-  await page.locator('select[aria-label="分类"]').selectOption('技术专题');
+  await page.locator('select[aria-label="分类"]').selectOption('专题');
   await expect(page.locator('.knowledge-item')).toHaveCount(3);
-  await expect(page.locator('.knowledge-item').first()).toContainText('技术专题');
+  await expect(page.locator('.knowledge-item').first()).toContainText('专题');
   await expect(page.locator('.doc-kind')).toHaveText(['笔记', '笔记', '笔记']);
   await page.locator('select[aria-label="分类"]').selectOption('每日学习');
   await expect(page.locator('.knowledge-item')).toHaveCount(1);
@@ -227,7 +227,7 @@ test('文档：混排、跨类型搜索、打开后返回保留筛选', async ({
   await page.locator('input[aria-label="搜索文档"]').fill('');
 
   // 选中分类筛选后打开文档
-  await page.locator('select[aria-label="分类"]').selectOption('技术专题');
+  await page.locator('select[aria-label="分类"]').selectOption('专题');
   await page.locator('select[aria-label="领域"]').selectOption({ label: '配置管理' });
   await page.locator('.knowledge-item', { hasText: 'CMDB 与监控的边界' }).click();
   await expect(page.locator('#pagehead h1')).toHaveText('CMDB 与监控的边界');
@@ -236,7 +236,7 @@ test('文档：混排、跨类型搜索、打开后返回保留筛选', async ({
   // 返回列表仍保留分类和领域筛选
   await page.locator('a.crumb').click();
   await expect(page.locator('#pagehead h1')).toHaveText('文档');
-  await expect(page.locator('select[aria-label="分类"]')).toHaveValue('技术专题');
+  await expect(page.locator('select[aria-label="分类"]')).toHaveValue('专题');
   await expect(page.locator('select[aria-label="领域"]')).toHaveValue('配置管理');
   await expect(page.locator('.knowledge-item')).toHaveCount(1);
 
