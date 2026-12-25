@@ -6,6 +6,8 @@ export interface AiModel {
   id: string;
   providerID: string;
   name: string;
+  /** agent 认的原样模型值（ACP 的 model 选项）；不填时用 providerID/id */
+  value?: string;
 }
 
 export interface AiStatus {

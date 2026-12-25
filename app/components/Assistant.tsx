@@ -16,7 +16,8 @@ import { route } from '../router.ts';
 /** 助手抽屉开关；顶栏按钮和快捷键都改这里 */
 export const aiOpen = signal(false);
 
-const modelKey = (m: { providerID: string; id: string }) => `${m.providerID}/${m.id}`;
+const modelKey = (m: { providerID: string; id: string; value?: string }) =>
+  m.value ?? `${m.providerID}/${m.id}`;
 
 /** 当前页面能提供的上下文：文档路径、标题和选中的原文 */
 export function currentContext(): AiContext {

@@ -17,7 +17,7 @@ Almanac 只读内容仓库，自己不保存状态；索引在内存里，文件
 - `server/` 服务端：
   - `repo.ts` 定位内容仓库根、读写、路径越界检查、监听内容变化
   - `index.ts` 内存索引 `Store`：启动时扫一遍，之后按文件增量重建；同时生成摘要、正文小节、整理 HTML、反向链接和搜索结果
-  - `ai.ts` `AiProvider` 接口与 `OpenCodeProvider` 实现：连 OpenCode 的 HTTP API（`opencode serve` / service 模式），把 SSE 事件归一化成 `core/ai.ts` 里的 `AiEvent`；`ai-fake.ts` 是测试和 e2e 用的 `FakeAiProvider`
+  - `ai.ts` `AiProvider` 接口与 `AcpProvider` 实现：用 Agent Client Protocol（stdio 换行 JSON-RPC）启一个 agent 子进程，默认 `opencode acp`，`AI_ACP_CMD` 可换成 Codex / Claude Code 的 ACP 适配器；把 `session/update`、`session/request_permission` 归一化成 `core/ai.ts` 里的 `AiEvent`；`ai-fake.ts` 是测试和 e2e 用的 `FakeAiProvider`
   - `api.ts` HTTP 路由（含批注写入与 `/api/ai/*` 助手接口）；`main.ts` 启动、SSE、静态文件、`ensureBuild`，并按环境变量选助手 provider
 - `core/ai.ts` 前后端共用的助手类型与事件协议（`AiContext`、`AiEvent`、`AiMessage` 等）
 - `app/` 前端（Preact + Vite + signals）：
@@ -37,7 +37,7 @@ Almanac 只读内容仓库，自己不保存状态；索引在内存里，文件
 3. 前端连 `/api/events`；文件变化后服务端增量重建，推一条 `event: change`，前端重新拉数据。
 4. 跨仓库链接走 `/api/doc?path=仓库:相对路径`，服务端用内容仓库 `log.config.yaml` 的 `repos` 解析，只读且限制在仓库内。
 5. 阅读页批注走 `POST /api/annotations`：只接受 `learning/` 下的 `.md`，`core/annotations.ts` 按「原句 + 前后文」定位后改文件，写完立即 `rebuildFile` 并广播 `change`。
-6. 助手走 `/api/ai/*`：`status` 查可用性、模型和当前权限模式；`POST /api/ai/session` 建会话（可带 `model` 和 `permissions`），`PATCH` 切模型 / 权限，`DELETE` 关闭；`GET /api/ai/events` 是一条 SSE，按 `sessionID` 分发归一化事件；`POST .../prompt` 提问（自动拼当前文档路径、标题、选区），`.../interrupt` 停止，`.../permission` 回答权限请求。后端把真实 agent 的协议差异挡在 `AiProvider` 后面，以后接 Codex / Claude Code 用 ACP 只需再加一个 provider。
+6. 助手走 `/api/ai/*`：`status` 查可用性、模型和当前权限模式；`POST /api/ai/session` 建会话（可带 `model` 和 `permissions`），`PATCH` 切模型 / 权限，`DELETE` 关闭；`GET /api/ai/events` 是一条 SSE，按 `sessionID` 分发归一化事件；`POST .../prompt` 提问（自动拼当前文档路径、标题、选区），`.../interrupt` 停止，`.../permission` 回答权限请求。后端走 ACP（`AcpProvider`），OpenCode / Codex / Claude Code 的差异只在启动命令和 `configOptions` 里的模型列表，换 agent 不用改前端和路由。
 
 ## 助手
 
@@ -47,10 +47,11 @@ Almanac 只读内容仓库，自己不保存状态；索引在内存里，文件
 | --- | --- |
 | `AI_ENABLED=0` | 关闭助手，接口返回 503，前端显示离线原因 |
 | `ALMANAC_AI_FAKE=1` | 用 `FakeAiProvider`（测试 / e2e 用，不联网不碰文件） |
-| `OPENCODE_MODEL` | 默认模型，格式 `provider/model` |
+| `AI_ACP_CMD` | ACP agent 启动命令，默认 `opencode acp` |
+| `AI_MODEL` | 默认模型，取 agent `session/new` 返回的 model 选项值（如 `my-relay/Lanz-Medium`）；旧名 `OPENCODE_MODEL` 仍兼容 |
 | `AI_CWD` | 助手工作目录，默认内容仓库根 |
 
-权限模式：`ask` 只放行 `read`，其它工具（写文件、运行命令等）弹卡片确认；`allow` 全放行。权限请求和模型切换都可以在会话中途改。provider 走 OpenCode 时连接配置从 `~/.local/state/opencode/service.json` 读，不要写进仓库。
+权限模式：`ask` 时 agent 发 `session/request_permission` 就弹卡片确认；`allow` 时不弹卡片，自动选允许项回复。权限请求和模型切换（`session/set_config_option` 的 `model`）都可以在会话中途改。ACP agent 自己怎么决定要不要请求权限由它的配置管（如 OpenCode 的 `opencode.json`），Almanac 只负责应答。
 
 ## 加一个页面
 

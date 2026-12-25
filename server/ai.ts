@@ -1,6 +1,6 @@
-import { readFile } from 'node:fs/promises';
-import os from 'node:os';
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import path from 'node:path';
+import readline from 'node:readline';
 import type {
   AiContext,
   AiDecision,
@@ -13,7 +13,8 @@ import type {
 } from '../core/ai.ts';
 
 /**
- * 助手后端接口。页面和 HTTP 路由只认这一层，具体接 OpenCode 还是 ACP 由实现决定。
+ * 助手后端接口。页面和 HTTP 路由只认这一层，具体是哪个 agent 由 provider 决定。
+ * 默认实现是 AcpProvider：通过 Agent Client Protocol 启一个 agent 子进程（OpenCode / Codex / Claude Code 等）。
  */
 export interface AiProvider {
   readonly name: string;
@@ -33,122 +34,8 @@ export interface AiProvider {
   close(): Promise<void>;
 }
 
-const DEFAULT_CONFIG_PATH = path.join(os.homedir(), '.config/opencode/service.json');
-const DEFAULT_STATE_PATH = path.join(os.homedir(), '.local/state/opencode/service.json');
-
-async function readJson(file: string): Promise<Record<string, unknown> | null> {
-  try {
-    return JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
-/** service.json 有两份：用户配置只有密码，`opencode service start` 写的状态里有 url */
-export async function resolveServiceConfig(
-  explicitPath?: string,
-): Promise<{ url: string; password: string } | null> {
-  const candidates = explicitPath
-    ? [explicitPath]
-    : [process.env.OPENCODE_SERVICE_JSON, DEFAULT_STATE_PATH, DEFAULT_CONFIG_PATH].filter(
-        (p): p is string => Boolean(p),
-      );
-  let url = '';
-  let password = '';
-  for (const file of candidates) {
-    const data = await readJson(file);
-    if (!data) continue;
-    if (typeof data.url === 'string' && data.url) url = data.url.replace(/\/+$/, '');
-    if (typeof data.password === 'string' && data.password) password = data.password;
-  }
-  if (!url || !password) return null;
-  return { url, password };
-}
-
-function authHeader(password: string): string {
-  return `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`;
-}
-
-interface OpenCodeTool {
-  type: 'tool';
-  id: string;
-  name: string;
-  state?: {
-    status?: string;
-    input?: unknown;
-    content?: { type?: string; text?: string }[];
-    error?: { message?: string } | string;
-  };
-}
-
-type OpenCodeContent =
-  | { type: 'text'; text: string }
-  | { type: 'reasoning'; text: string }
-  | OpenCodeTool;
-
-export interface OpenCodeMessage {
-  id: string;
-  type: 'user' | 'assistant' | 'idle';
-  text?: string;
-  content?: OpenCodeContent[];
-}
-
-function toolFromState(id: string, name: string, state: OpenCodeTool['state']): AiTool {
-  const status = state?.status ?? 'running';
-  const output = Array.isArray(state?.content)
-    ? state.content
-        .map((c) => (typeof c.text === 'string' ? c.text : ''))
-        .filter(Boolean)
-        .join('\n')
-    : undefined;
-  const errorValue = state?.error;
-  const error =
-    typeof errorValue === 'string'
-      ? errorValue
-      : errorValue && typeof errorValue === 'object' && typeof errorValue.message === 'string'
-        ? errorValue.message
-        : undefined;
-  return {
-    id,
-    name,
-    input: state?.input,
-    status: status === 'completed' ? 'done' : status === 'error' ? 'error' : 'running',
-    output: output || undefined,
-    error,
-  };
-}
-
-/** 把 OpenCode 的消息结构压成界面用的消息；消息接口按新到旧返回，这里反转成创建顺序 */
-export function normalizeMessages(raw: OpenCodeMessage[]): AiMessage[] {
-  const out: AiMessage[] = [];
-  const ordered = [...raw].filter((m) => m.type !== 'idle').reverse();
-  for (const m of ordered) {
-    if (m.type === 'user') {
-      out.push({ id: m.id, role: 'user', text: m.text ?? '' });
-      continue;
-    }
-    if (m.type !== 'assistant') continue;
-    const textParts: string[] = [];
-    const reasoningParts: string[] = [];
-    const tools: AiTool[] = [];
-    for (const c of m.content ?? []) {
-      if (c.type === 'text') textParts.push(c.text);
-      else if (c.type === 'reasoning') reasoningParts.push(c.text);
-      else if (c.type === 'tool') tools.push(toolFromState(c.id, c.name, c.state));
-    }
-    out.push({
-      id: m.id,
-      role: 'assistant',
-      text: textParts.join(''),
-      reasoning: reasoningParts.length ? reasoningParts.join('\n') : undefined,
-      tools: tools.length ? tools : undefined,
-    });
-  }
-  return out;
-}
-
-export function modelKey(m: { id: string; providerID: string }): string {
-  return `${m.providerID}/${m.id}`;
+export function modelKey(m: { id: string; providerID: string; value?: string }): string {
+  return m.value ?? `${m.providerID}/${m.id}`;
 }
 
 export function parseModelKey(key: string): { id: string; providerID: string } | null {
@@ -157,89 +44,459 @@ export function parseModelKey(key: string): { id: string; providerID: string } |
   return { providerID: key.slice(0, i), id: key.slice(i + 1) };
 }
 
-export interface OpenCodeOptions {
-  cwd: string;
-  /** 默认模型，格式 `providerID/modelID`；不传时取 OpenCode 的项目默认模型 */
-  model?: string;
-  serviceFile?: string;
-  /** 测试用：直接指定服务地址和密码 */
-  service?: { url: string; password: string };
-  fetchImpl?: typeof fetch;
+/** 把当前页面的路径、标题、选中原文拼进问题，所有 agent 共用 */
+export function formatPrompt(text: string, context?: AiContext): string {
+  const lines: string[] = [];
+  if (context?.path) {
+    lines.push(
+      `- 当前文档：${context.title ? `${context.title}（${context.path}）` : context.path}`,
+    );
+  } else if (context?.route) {
+    lines.push(`- 当前页面：${context.route}`);
+  }
+  if (context?.selection?.trim()) {
+    const quote = context.selection.trim();
+    lines.push(`- 选中的原文：\n> ${quote.replace(/\n/g, '\n> ')}`);
+  }
+  if (!lines.length) return text;
+  return `【用户从 Almanac 页面提问，页面上下文如下】\n${lines.join('\n')}\n\n${text}`;
 }
 
+/** 把 `opencode acp` 这类命令行拆成 argv，支持单双引号 */
+export function parseCommand(input: string): string[] {
+  const out: string[] = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  for (let m = re.exec(input); m; m = re.exec(input)) out.push(m[1] ?? m[2] ?? m[3]);
+  return out;
+}
+
+// ---------- ACP 协议里用到的最小结构 ----------
+
+interface AcpOption {
+  value: string;
+  name?: string;
+  description?: string;
+}
+
+interface AcpConfigOption {
+  id: string;
+  name?: string;
+  category?: string;
+  type?: string;
+  currentValue?: string;
+  options?: AcpOption[];
+}
+
+interface AcpPermissionOption {
+  optionId: string;
+  name?: string;
+  kind?: string;
+}
+
+interface AcpToolCall {
+  toolCallId?: string;
+  title?: string;
+  name?: string;
+  kind?: string;
+  status?: string;
+  rawInput?: Record<string, unknown>;
+  rawOutput?: unknown;
+  locations?: { path?: string }[];
+  content?: unknown;
+}
+
+interface AcpUpdate {
+  sessionUpdate?: string;
+  messageId?: string;
+  content?: unknown;
+  toolCallId?: string;
+  title?: string;
+  name?: string;
+  kind?: string;
+  status?: string;
+  rawInput?: Record<string, unknown>;
+  rawOutput?: unknown;
+  locations?: { path?: string }[];
+  configOptions?: AcpConfigOption[];
+}
+
+interface AcpRpcMessage {
+  jsonrpc?: string;
+  id?: number | string;
+  method?: string;
+  params?: Record<string, unknown>;
+  result?: Record<string, unknown>;
+  error?: { code?: number; message?: string };
+}
+
+interface PendingRequest {
+  resolve: (value: Record<string, unknown> | undefined) => void;
+  reject: (err: Error) => void;
+}
+
+interface PendingPermission {
+  rpcID: number | string;
+  sessionID: string;
+  options: AcpPermissionOption[];
+}
+
+interface Turn {
+  id: string;
+  created: boolean;
+}
+
+interface AcpSession {
+  id: string;
+  title: string;
+  permissions: AiPermissionMode;
+  model: string;
+  messages: AiMessage[];
+  turn: Turn | null;
+  active: boolean;
+  cancelled: boolean;
+  cancelTimer: ReturnType<typeof setTimeout> | null;
+}
+
+export interface AcpOptions {
+  cwd: string;
+  /** agent 启动命令，默认 `opencode acp`；接别的 agent 换成它的 ACP 适配器命令 */
+  command?: string;
+  /** 默认模型（就是 ACP `session/new` 返回的 configOptions 里的 model 值） */
+  model?: string;
+  /** 追加给 agent 子进程的环境变量 */
+  env?: Record<string, string>;
+}
+
+function textFromContent(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((item) => textFromContent(item))
+      .filter(Boolean)
+      .join('\n');
+  }
+  if (content && typeof content === 'object') {
+    const record = content as Record<string, unknown>;
+    if (record.type === 'text' && typeof record.text === 'string') return record.text;
+    if ('content' in record) return textFromContent(record.content);
+  }
+  return '';
+}
+
+function toAiModel(option: AcpOption): AiModel {
+  const parsed = parseModelKey(option.value);
+  return {
+    id: parsed?.id ?? option.value,
+    providerID: parsed?.providerID ?? '',
+    name: option.name || option.value,
+    value: option.value,
+  };
+}
+
+function pickPermissionOption(
+  options: AcpPermissionOption[],
+  decision: AiDecision,
+): AcpPermissionOption | undefined {
+  const byKind = (kind: string) => options.find((o) => o.kind === kind);
+  if (decision === 'once')
+    return (
+      byKind('allow_once') ??
+      byKind('allow_always') ??
+      options.find((o) => o.kind?.startsWith('allow'))
+    );
+  if (decision === 'always')
+    return (
+      byKind('allow_always') ??
+      byKind('allow_once') ??
+      options.find((o) => o.kind?.startsWith('allow'))
+    );
+  return (
+    byKind('reject_once') ??
+    byKind('reject_always') ??
+    options.find((o) => o.kind?.startsWith('reject'))
+  );
+}
+
+const NO_TIMEOUT = 0;
+
 /**
- * OpenCode HTTP API 适配器：需要先 `opencode service start`。
- * 通过本机 HTTP API 创建/续聊会话，订阅 `/api/event` SSE 并归一化成 AiEvent。
+ * ACP 客户端 provider：启动一个说 ACP（stdio 换行分隔 JSON-RPC）的 agent 子进程，
+ * 把 `session/update`、`session/request_permission` 归一化成 AiEvent。
+ *
+ * 一个 provider 管一个 agent 进程，进程里可以开多个会话；agent 退出后下次请求会自动重启。
  */
-export class OpenCodeProvider implements AiProvider {
-  readonly name = 'opencode';
+export class AcpProvider implements AiProvider {
+  readonly name = 'acp';
   readonly cwd: string;
+  private command: string[];
+  private commandLabel: string;
+  private env: Record<string, string>;
   private configuredModel: string;
-  private serviceFile?: string;
-  private explicitService?: { url: string; password: string };
-  private fetchImpl: typeof fetch;
+  private child: ChildProcessWithoutNullStreams | null = null;
+  private starting: Promise<void> | null = null;
+  private initialized = false;
+  private agentCapabilities: Record<string, unknown> = {};
+  private nextId = 0;
+  private seq = 0;
+  private stderrTail = '';
+  private pending = new Map<number, PendingRequest>();
+  private pendingPermissions = new Map<string, PendingPermission>();
   private listeners = new Set<(event: AiEvent) => void>();
-  private eventAbort: AbortController | null = null;
-  private eventLoop: Promise<void> | null = null;
-  /** tool.called 事件本身不带工具名，从先到的 tool.input.started 里记下来 */
-  private toolNames = new Map<string, string>();
+  private sessions = new Map<string, AcpSession>();
+  private modelOptions: AcpOption[] = [];
+  private agentModel = '';
 
-  constructor(options: OpenCodeOptions) {
+  constructor(options: AcpOptions) {
     this.cwd = path.resolve(options.cwd);
+    const cmd = options.command || process.env.AI_ACP_CMD || 'opencode acp';
+    this.commandLabel = cmd;
+    this.command = parseCommand(cmd);
+    if (!this.command.length) {
+      this.command = ['opencode', 'acp'];
+      this.commandLabel = 'opencode acp';
+    }
+    this.env = options.env ?? {};
     this.configuredModel = options.model ?? '';
-    this.serviceFile = options.serviceFile;
-    this.explicitService = options.service;
-    this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
-  private async connect(): Promise<{ url: string; password: string } | null> {
-    const service = this.explicitService ?? (await resolveServiceConfig(this.serviceFile));
-    if (!service) return null;
-    try {
-      const res = await this.fetchImpl(`${service.url}/api/info`, {
-        headers: { authorization: authHeader(service.password) },
-        signal: AbortSignal.timeout(3000),
+  // ---------- 进程与 JSON-RPC ----------
+
+  private ensureStarted(): Promise<void> {
+    if (this.child && this.initialized) return Promise.resolve();
+    if (this.starting) return this.starting;
+    this.starting = this.start().finally(() => {
+      this.starting = null;
+    });
+    return this.starting;
+  }
+
+  private start(): Promise<void> {
+    const [bin, ...args] = this.command;
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const fail = (err: Error) => {
+        if (settled) return;
+        settled = true;
+        reject(err);
+      };
+      let child: ChildProcessWithoutNullStreams;
+      try {
+        child = spawn(bin, args, {
+          cwd: this.cwd,
+          env: { ...process.env, ...this.env },
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+      } catch (err) {
+        reject(
+          new Error(`启动 ACP agent 失败：${err instanceof Error ? err.message : String(err)}`),
+        );
+        return;
+      }
+      this.child = child;
+      this.initialized = false;
+      this.stderrTail = '';
+
+      const rl = readline.createInterface({ input: child.stdout });
+      rl.on('line', (line) => this.handleLine(line));
+      child.stderr.on('data', (chunk: Buffer) => {
+        this.stderrTail = (this.stderrTail + chunk.toString()).slice(-600);
       });
-      return res.ok ? service : null;
-    } catch {
-      return null;
-    }
-  }
+      child.on('error', (err) => {
+        fail(
+          new Error(
+            `启动 ACP agent 失败：${err.message}（命令：${this.commandLabel}，可用 AI_ACP_CMD 指定）`,
+          ),
+        );
+        this.handleExit(child, `ACP agent 启动失败：${err.message}`);
+      });
+      child.on('exit', (code, signal) => {
+        const detail = this.stderrTail.trim();
+        const reason = `ACP agent 已退出（${signal ?? `code ${code}`}）${detail ? `：${detail.slice(0, 300)}` : ''}`;
+        fail(new Error(reason));
+        this.handleExit(child, reason);
+      });
 
-  private async request(
-    pathname: string,
-    init: { method?: string; body?: unknown; query?: Record<string, string> } = {},
-  ): Promise<Response> {
-    const service = await this.connect();
-    if (!service) throw new Error('OpenCode 服务未启动（先执行 opencode service start）');
-    const url = new URL(service.url + pathname);
-    for (const [key, value] of Object.entries(init.query ?? {})) url.searchParams.set(key, value);
-    const headers: Record<string, string> = { authorization: authHeader(service.password) };
-    let body: string | undefined;
-    if (init.body !== undefined) {
-      headers['content-type'] = 'application/json';
-      body = JSON.stringify(init.body);
-    }
-    return this.fetchImpl(url, {
-      method: init.method ?? 'GET',
-      headers,
-      body,
-      signal: AbortSignal.timeout(15000),
+      this.request<Record<string, unknown>>(
+        'initialize',
+        { protocolVersion: 1, clientCapabilities: {} },
+        15000,
+      )
+        .then((result) => {
+          if (settled) return;
+          settled = true;
+          this.initialized = true;
+          this.agentCapabilities =
+            (result?.agentCapabilities as Record<string, unknown> | undefined) ?? {};
+          resolve();
+        })
+        .catch((err: Error) => {
+          fail(err);
+          try {
+            child.kill();
+          } catch {
+            // 已退出
+          }
+        });
     });
   }
 
-  private async json<T>(pathname: string, init: Parameters<OpenCodeProvider['request']>[1] = {}) {
-    const res = await this.request(pathname, init);
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new Error(`OpenCode ${res.status}: ${text.slice(0, 240)}`);
+  private handleExit(child: ChildProcessWithoutNullStreams, reason: string): void {
+    if (this.child !== child) return;
+    this.child = null;
+    this.initialized = false;
+    const err = new Error(reason);
+    for (const [id, pending] of this.pending) {
+      this.pending.delete(id);
+      pending.reject(err);
     }
-    if (res.status === 204) return undefined as T;
-    return (await res.json()) as T;
+    for (const pending of this.pendingPermissions.values()) {
+      this.emit({
+        type: 'permission-resolved',
+        sessionID: pending.sessionID,
+        requestID: String(pending.rpcID),
+      });
+    }
+    this.pendingPermissions.clear();
+    for (const session of this.sessions.values()) {
+      if (!session.active) continue;
+      session.active = false;
+      if (session.cancelTimer) clearTimeout(session.cancelTimer);
+      session.cancelTimer = null;
+      this.emit({ type: 'execution', sessionID: session.id, state: 'failed', error: reason });
+    }
+  }
+
+  private write(message: Record<string, unknown>): void {
+    const child = this.child;
+    if (!child || !child.stdin.writable) throw new Error('ACP agent 未运行');
+    child.stdin.write(`${JSON.stringify(message)}\n`);
+  }
+
+  private request<T = Record<string, unknown>>(
+    method: string,
+    params: unknown,
+    timeoutMs = 15000,
+  ): Promise<T | undefined> {
+    const id = ++this.nextId;
+    return new Promise<T | undefined>((resolve, reject) => {
+      const timer =
+        timeoutMs > 0
+          ? setTimeout(() => {
+              this.pending.delete(id);
+              reject(new Error(`ACP ${method} 超时（${timeoutMs}ms）`));
+            }, timeoutMs)
+          : null;
+      this.pending.set(id, {
+        resolve: (value) => {
+          if (timer) clearTimeout(timer);
+          resolve(value as T | undefined);
+        },
+        reject: (err) => {
+          if (timer) clearTimeout(timer);
+          reject(err);
+        },
+      });
+      try {
+        this.write({ jsonrpc: '2.0', id, method, params });
+      } catch (err) {
+        if (timer) clearTimeout(timer);
+        this.pending.delete(id);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
+  }
+
+  private notify(method: string, params: unknown): void {
+    this.write({ jsonrpc: '2.0', method, params });
+  }
+
+  private handleLine(line: string): void {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    let message: AcpRpcMessage;
+    try {
+      message = JSON.parse(trimmed) as AcpRpcMessage;
+    } catch {
+      return;
+    }
+    if (message.method && message.id !== undefined) {
+      this.handleAgentRequest(message);
+      return;
+    }
+    if (message.method) {
+      if (message.method === 'session/update') {
+        const params = (message.params ?? {}) as { sessionId?: string; update?: AcpUpdate };
+        if (params.sessionId && params.update) this.handleUpdate(params.sessionId, params.update);
+      }
+      return;
+    }
+    if (message.id === undefined) return;
+    const pending = this.pending.get(Number(message.id));
+    if (!pending) return;
+    this.pending.delete(Number(message.id));
+    if (message.error) {
+      pending.reject(new Error(message.error.message || `ACP 错误 ${message.error.code ?? ''}`));
+    } else {
+      pending.resolve(message.result);
+    }
+  }
+
+  // ---------- 会话与配置 ----------
+
+  private applyConfigOptions(session: AcpSession | null, configOptions?: AcpConfigOption[]): void {
+    for (const option of configOptions ?? []) {
+      const isModel = option.category === 'model' || option.id === 'model';
+      if (!isModel) continue;
+      this.modelOptions = Array.isArray(option.options) ? option.options : [];
+      if (typeof option.currentValue === 'string') {
+        this.agentModel = option.currentValue;
+        if (session && !session.model) session.model = option.currentValue;
+      }
+    }
+  }
+
+  private async setModel(sessionID: string, model: string): Promise<void> {
+    const result = await this.request<{ configOptions?: AcpConfigOption[] }>(
+      'session/set_config_option',
+      { sessionId: sessionID, configId: 'model', value: model },
+    );
+    const session = this.sessions.get(sessionID);
+    if (session) session.model = model;
+    this.agentModel = model;
+    this.applyConfigOptions(session ?? null, result?.configOptions);
+  }
+
+  private canDeleteSession(): boolean {
+    const caps = this.agentCapabilities.sessionCapabilities as Record<string, unknown> | undefined;
+    return Boolean(caps && 'delete' in caps);
+  }
+
+  private canCloseSession(): boolean {
+    const caps = this.agentCapabilities.sessionCapabilities as Record<string, unknown> | undefined;
+    return Boolean(caps && 'close' in caps);
+  }
+
+  private async endAgentSession(sessionID: string): Promise<void> {
+    if (this.canDeleteSession()) {
+      await this.request('session/delete', { sessionId: sessionID }, 3000);
+    } else if (this.canCloseSession()) {
+      await this.request('session/close', { sessionId: sessionID }, 3000);
+    }
+  }
+
+  /** 只为拿模型列表开一个探测会话；支持的 agent 会立刻删掉 */
+  private async loadModels(): Promise<void> {
+    const created = await this.request<{
+      sessionId?: string;
+      configOptions?: AcpConfigOption[];
+    }>('session/new', { cwd: this.cwd, mcpServers: [] });
+    const probeID = created?.sessionId;
+    this.applyConfigOptions(null, created?.configOptions);
+    if (probeID) await this.endAgentSession(probeID).catch(() => {});
   }
 
   async status(): Promise<AiStatus> {
-    const empty: AiStatus = {
+    const base: AiStatus = {
       available: false,
       provider: this.name,
       cwd: this.cwd,
@@ -247,59 +504,15 @@ export class OpenCodeProvider implements AiProvider {
       models: [],
       permissions: 'ask',
     };
-    const service = await this.connect();
-    if (!service)
-      return { ...empty, reason: 'OpenCode 服务未启动（先执行 opencode service start）' };
     try {
-      const out = await this.json<{
-        data?: {
-          id?: string;
-          modelID?: string;
-          providerID?: string;
-          name?: string;
-          enabled?: boolean;
-        }[];
-      }>('/api/model', { query: { 'location[directory]': this.cwd } });
-      const models: AiModel[] = (out.data ?? [])
-        .filter((m) => m.enabled !== false && m.id && m.providerID)
-        .map((m) => ({
-          id: m.id ?? m.modelID ?? '',
-          providerID: m.providerID ?? '',
-          name: m.name ?? m.id ?? '',
-        }));
-      let model = this.configuredModel;
-      if (!model) {
-        try {
-          const def = await this.json<{ data?: { id?: string; providerID?: string } }>(
-            '/api/model/default',
-            { query: { 'location[directory]': this.cwd } },
-          );
-          if (def.data?.id && def.data.providerID) {
-            model = modelKey({ id: def.data.id, providerID: def.data.providerID });
-          }
-        } catch {
-          // 取不到默认模型就用列表第一个
-        }
-      }
-      if (!model && models[0]) model = modelKey(models[0]);
-      return { ...empty, available: true, model, models };
+      await this.ensureStarted();
+      if (!this.modelOptions.length) await this.loadModels();
+      const models = this.modelOptions.map(toAiModel);
+      const model = this.configuredModel || this.agentModel || models[0]?.value || '';
+      return { ...base, available: true, model, models };
     } catch (err) {
-      return { ...empty, reason: err instanceof Error ? err.message : String(err) };
+      return { ...base, reason: err instanceof Error ? err.message : String(err) };
     }
-  }
-
-  private asModel(model?: string): { id: string; providerID: string } | undefined {
-    const key = model || this.configuredModel;
-    return key ? (parseModelKey(key) ?? undefined) : undefined;
-  }
-
-  private permissionRules(mode: AiPermissionMode) {
-    if (mode === 'allow') return [{ action: '*', resource: '*', effect: 'allow' }];
-    // 默认：只读直接放行，编辑、命令和其它动作在页面确认
-    return [
-      { action: 'read', resource: '*', effect: 'allow' },
-      { action: '*', resource: '*', effect: 'ask' },
-    ];
   }
 
   async create(input: {
@@ -307,255 +520,358 @@ export class OpenCodeProvider implements AiProvider {
     model?: string;
     permissions: AiPermissionMode;
   }): Promise<string> {
-    const model = this.asModel(input.model);
-    const body: Record<string, unknown> = {
+    await this.ensureStarted();
+    const created = await this.request<{
+      sessionId?: string;
+      configOptions?: AcpConfigOption[];
+    }>('session/new', { cwd: this.cwd, mcpServers: [] });
+    const sid = created?.sessionId;
+    if (!sid) throw new Error('ACP agent 没有返回 session id');
+    const session: AcpSession = {
+      id: sid,
       title: input.title || 'Almanac 会话',
-      location: { directory: this.cwd },
-      metadata: { source: 'almanac' },
-      permissions: this.permissionRules(input.permissions),
+      permissions: input.permissions,
+      model: '',
+      messages: [],
+      turn: null,
+      active: false,
+      cancelled: false,
+      cancelTimer: null,
     };
-    if (model) body.model = model;
-    const out = await this.json<{ data?: { id?: string } }>('/api/session', {
-      method: 'POST',
-      body,
-    });
-    const id = out?.data?.id;
-    if (!id) throw new Error('OpenCode 没有返回 session id');
-    void this.ensureEvents();
-    return id;
+    this.sessions.set(sid, session);
+    this.applyConfigOptions(session, created?.configOptions);
+    const model = input.model || this.configuredModel || session.model;
+    if (model) await this.setModel(sid, model);
+    return sid;
   }
 
   async configure(
     sessionID: string,
     input: { model?: string; permissions?: AiPermissionMode },
   ): Promise<void> {
-    const sid = encodeURIComponent(sessionID);
-    if (input.permissions) {
-      await this.json(`/api/session/${sid}`, {
-        method: 'PATCH',
-        body: { permissions: this.permissionRules(input.permissions) },
-      });
-    }
-    if (input.model) {
-      const model = parseModelKey(input.model);
-      if (!model) throw new Error(`模型格式应为 provider/model：${input.model}`);
-      await this.json(`/api/session/${sid}/model`, { method: 'POST', body: { model } });
-    }
+    const session = this.sessions.get(sessionID);
+    if (!session) throw new Error('会话不存在');
+    if (input.permissions) session.permissions = input.permissions;
+    if (input.model && input.model !== session.model) await this.setModel(sessionID, input.model);
   }
 
-  private formatPrompt(text: string, context?: AiContext): string {
-    const lines: string[] = [];
-    if (context?.path) {
-      lines.push(
-        `- 当前文档：${context.title ? `${context.title}（${context.path}）` : context.path}`,
-      );
-    } else if (context?.route) {
-      lines.push(`- 当前页面：${context.route}`);
-    }
-    if (context?.selection?.trim()) {
-      const quote = context.selection.trim();
-      lines.push(`- 选中的原文：\n> ${quote.replace(/\n/g, '\n> ')}`);
-    }
-    if (!lines.length) return text;
-    return `【用户从 Almanac 页面提问，页面上下文如下】\n${lines.join('\n')}\n\n${text}`;
-  }
-
-  async prompt(sessionID: string, text: string, context?: AiContext): Promise<void> {
-    await this.json(`/api/session/${encodeURIComponent(sessionID)}/prompt`, {
-      method: 'POST',
-      body: { text: this.formatPrompt(text, context) },
-    });
-    void this.ensureEvents();
-  }
-
-  async interrupt(sessionID: string): Promise<void> {
-    await this.json(`/api/session/${encodeURIComponent(sessionID)}/interrupt`, { method: 'POST' });
-  }
-
-  async replyPermission(sessionID: string, requestID: string, decision: AiDecision): Promise<void> {
-    const body: Record<string, unknown> = { decision };
-    if (decision === 'reject') body.message = '用户拒绝了这次操作';
-    await this.json(
-      `/api/session/${encodeURIComponent(sessionID)}/permission/${encodeURIComponent(requestID)}/reply`,
-      { method: 'POST', body },
-    );
-  }
-
-  async messages(sessionID: string): Promise<AiMessage[]> {
-    const out = await this.json<{ data?: OpenCodeMessage[] }>(
-      `/api/session/${encodeURIComponent(sessionID)}/message`,
-    );
-    return normalizeMessages(out?.data ?? []);
-  }
-
-  subscribe(listener: (event: AiEvent) => void): () => void {
-    this.listeners.add(listener);
-    void this.ensureEvents();
-    return () => {
-      this.listeners.delete(listener);
-      // 最后一个订阅者走了就别占着长连接
-      if (!this.listeners.size) this.eventAbort?.abort();
-    };
-  }
+  // ---------- 提问与事件 ----------
 
   private emit(event: AiEvent): void {
     for (const listener of this.listeners) listener(event);
   }
 
-  private ensureEvents(): Promise<void> {
-    if (this.eventLoop) return this.eventLoop;
-    this.eventLoop = this.runEvents().finally(() => {
-      this.eventLoop = null;
-      this.eventAbort = null;
-    });
-    return this.eventLoop;
-  }
-
-  private async runEvents(): Promise<void> {
-    while (this.listeners.size) {
-      const service = await this.connect();
-      if (!service) {
-        await new Promise((r) => setTimeout(r, 1500));
-        continue;
-      }
-      const ctrl = new AbortController();
-      this.eventAbort = ctrl;
-      try {
-        const res = await this.fetchImpl(`${service.url}/api/event`, {
-          headers: { authorization: authHeader(service.password), accept: 'text/event-stream' },
-          signal: ctrl.signal,
-        });
-        if (!res.ok || !res.body) throw new Error(`event stream ${res.status}`);
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          let cut = buffer.indexOf('\n\n');
-          while (cut >= 0) {
-            const chunk = buffer.slice(0, cut);
-            buffer = buffer.slice(cut + 2);
-            cut = buffer.indexOf('\n\n');
-            this.handleChunk(chunk);
-          }
-        }
-      } catch {
-        // 连接断开或服务重启：稍后重连
-      }
-      if (!this.listeners.size) break;
-      await new Promise((r) => setTimeout(r, 1000));
+  private ensureAssistantMessage(session: AcpSession): AiMessage {
+    if (!session.turn) {
+      session.turn = { id: `a-${++this.seq}`, created: false };
     }
+    if (!session.turn.created) {
+      session.messages.push({ id: session.turn.id, role: 'assistant', text: '' });
+      session.turn.created = true;
+    }
+    return session.messages[session.messages.length - 1];
   }
 
-  private handleChunk(chunk: string): void {
-    const data = chunk
-      .split('\n')
-      .filter((line) => line.startsWith('data:'))
-      .map((line) => line.slice(5).trim())
-      .join('');
-    if (!data) return;
-    let event: { type?: string; data?: Record<string, unknown> };
-    try {
-      event = JSON.parse(data) as { type?: string; data?: Record<string, unknown> };
-    } catch {
+  private findTool(message: AiMessage, toolID: string): AiTool | undefined {
+    return message.tools?.find((tool) => tool.id === toolID);
+  }
+
+  private handleUpdate(sessionID: string, update: AcpUpdate): void {
+    const session = this.sessions.get(sessionID);
+    if (!session) return;
+    const kind = update.sessionUpdate;
+    if (kind === 'config_option_update') {
+      this.applyConfigOptions(session, update.configOptions);
       return;
     }
-    const type = event.type ?? '';
-    const d = (event.data ?? {}) as Record<string, unknown>;
-    const sid = typeof d.sessionID === 'string' ? d.sessionID : '';
-    if (!sid) return;
-    const messageID = typeof d.assistantMessageID === 'string' ? d.assistantMessageID : '';
-    const toolID = typeof d.id === 'string' ? d.id : '';
-    if (type === 'session.execution.started' || type === 'session.execution.succeeded') {
-      this.emit({
-        type: 'execution',
-        sessionID: sid,
-        state: type === 'session.execution.started' ? 'started' : 'succeeded',
-      });
-    } else if (type === 'session.execution.failed' || type === 'session.execution.interrupted') {
-      const err = d.error as { message?: string } | undefined;
-      this.emit({
-        type: 'execution',
-        sessionID: sid,
-        state: type === 'session.execution.failed' ? 'failed' : 'interrupted',
-        error: err?.message,
-      });
-    } else if (type === 'session.text.delta' && typeof d.delta === 'string') {
-      this.emit({ type: 'text', sessionID: sid, messageID, delta: d.delta });
-    } else if (type === 'session.reasoning.delta' && typeof d.delta === 'string') {
-      this.emit({ type: 'reasoning', sessionID: sid, messageID, delta: d.delta });
-    } else if (type === 'session.tool.input.started') {
-      if (toolID && typeof d.name === 'string') this.toolNames.set(toolID, d.name);
-    } else if (type === 'session.tool.called') {
-      this.emit({
-        type: 'tool',
-        sessionID: sid,
-        messageID,
-        id: toolID,
-        name: this.toolNames.get(toolID) ?? 'tool',
-        input: d.input ?? {},
-      });
-      this.toolNames.delete(toolID);
-    } else if (type === 'session.tool.success') {
-      const content = Array.isArray(d.content)
-        ? d.content
-            .map((c) => (c && typeof c === 'object' && 'text' in c ? String(c.text) : ''))
-            .filter(Boolean)
-            .join('\n')
-        : '';
-      this.emit({
-        type: 'tool-done',
-        sessionID: sid,
-        messageID,
-        id: toolID,
-        ok: true,
-        output: content,
-      });
-    } else if (type === 'session.tool.failed') {
-      const err = d.error as { message?: string } | undefined;
-      this.emit({
-        type: 'tool-done',
-        sessionID: sid,
-        messageID,
-        id: toolID,
-        ok: false,
-        error: err?.message ?? '工具执行失败',
-      });
-    } else if (type === 'permission.asked') {
+    if (kind === 'agent_message_chunk' || kind === 'agent_thought_chunk') {
+      const delta = textFromContent(update.content);
+      if (!delta) return;
+      const message = this.ensureAssistantMessage(session);
+      const messageID = session.turn?.id ?? message.id;
+      if (kind === 'agent_message_chunk') {
+        message.text += delta;
+        this.emit({ type: 'text', sessionID, messageID, delta });
+      } else {
+        message.reasoning = (message.reasoning ?? '') + delta;
+        this.emit({ type: 'reasoning', sessionID, messageID, delta });
+      }
+      return;
+    }
+    if (kind === 'tool_call' || kind === 'tool_call_update') {
+      const toolID = update.toolCallId;
       if (!toolID) return;
+      const message = this.ensureAssistantMessage(session);
+      const messageID = session.turn?.id ?? message.id;
+      let tool = this.findTool(message, toolID);
+      const status = update.status;
+      const name = update.title || update.name || update.kind || tool?.name || 'tool';
+      if (!tool) {
+        tool = { id: toolID, name, input: update.rawInput ?? {}, status: 'running' };
+        message.tools = [...(message.tools ?? []), tool];
+      } else {
+        tool.name = kind === 'tool_call' ? tool.name : name;
+        if (update.rawInput !== undefined) tool.input = update.rawInput;
+      }
+      if (status === 'completed') {
+        const output = textFromContent(update.content) || textFromContent(update.rawOutput);
+        tool.status = 'done';
+        if (output) tool.output = output;
+        this.emit({
+          type: 'tool-done',
+          sessionID,
+          messageID,
+          id: toolID,
+          ok: true,
+          output: output || undefined,
+        });
+      } else if (status === 'failed' || status === 'error') {
+        const error = textFromContent(update.content) || textFromContent(update.rawOutput);
+        tool.status = 'error';
+        tool.error = error || '工具执行失败';
+        this.emit({
+          type: 'tool-done',
+          sessionID,
+          messageID,
+          id: toolID,
+          ok: false,
+          error: tool.error,
+        });
+      } else {
+        this.emit({
+          type: 'tool',
+          sessionID,
+          messageID,
+          id: toolID,
+          name: tool.name,
+          input: tool.input,
+        });
+      }
+    }
+  }
+
+  private handleAgentRequest(message: AcpRpcMessage): void {
+    if (message.method === 'session/request_permission') {
+      const params = (message.params ?? {}) as {
+        sessionId?: string;
+        toolCall?: AcpToolCall;
+        options?: AcpPermissionOption[];
+      };
+      const sid = params.sessionId ?? '';
+      const session = this.sessions.get(sid);
+      const options = Array.isArray(params.options) ? params.options : [];
+      if (!session) {
+        this.write({
+          jsonrpc: '2.0',
+          id: message.id,
+          result: { outcome: { outcome: 'cancelled' } },
+        });
+        return;
+      }
+      // 全部允许：不弹卡片，直接挑允许项回复
+      if (session.permissions === 'allow') {
+        const option = pickPermissionOption(options, 'always') ?? options[0];
+        this.write({
+          jsonrpc: '2.0',
+          id: message.id,
+          result: option
+            ? { outcome: { outcome: 'selected', optionId: option.optionId } }
+            : { outcome: { outcome: 'cancelled' } },
+        });
+        return;
+      }
+      const requestID = String(message.id);
+      this.pendingPermissions.set(requestID, {
+        rpcID: message.id as number | string,
+        sessionID: sid,
+        options,
+      });
+      const toolCall = params.toolCall ?? {};
+      const resources = (toolCall.locations ?? [])
+        .map((loc) => loc.path)
+        .filter((p): p is string => Boolean(p));
+      if (!resources.length && typeof toolCall.rawInput?.path === 'string') {
+        resources.push(toolCall.rawInput.path);
+      }
+      const action = toolCall.kind || toolCall.title || toolCall.name || 'tool';
       this.emit({
         type: 'permission',
         sessionID: sid,
         permission: {
-          id: toolID,
+          id: requestID,
           sessionID: sid,
-          action: String(d.action ?? ''),
-          resources: Array.isArray(d.resources) ? d.resources.map(String) : [],
-          message: typeof d.message === 'string' ? d.message : undefined,
-          metadata:
-            d.metadata && typeof d.metadata === 'object'
-              ? (d.metadata as Record<string, unknown>)
-              : undefined,
+          action,
+          resources,
+          message: toolCall.title && toolCall.title !== action ? toolCall.title : undefined,
+          metadata: {
+            tool: toolCall.title || toolCall.name || action,
+            input: toolCall.rawInput,
+            options: options.map((o) => ({ id: o.optionId, name: o.name, kind: o.kind })),
+          },
         },
       });
-    } else if (type === 'permission.replied') {
-      this.emit({
-        type: 'permission-resolved',
-        sessionID: sid,
-        requestID: String(d.requestID ?? ''),
-      });
+      return;
     }
+    this.write({
+      jsonrpc: '2.0',
+      id: message.id,
+      error: { code: -32601, message: `客户端未实现 ${message.method ?? '请求'}` },
+    });
+  }
+
+  async prompt(sessionID: string, text: string, context?: AiContext): Promise<void> {
+    const session = this.sessions.get(sessionID);
+    if (!session) throw new Error('会话不存在');
+    if (session.active) throw new Error('上一条消息还在回答，先停止或等它结束');
+    await this.ensureStarted();
+    const userText = formatPrompt(text, context);
+    const userID = `u-${++this.seq}`;
+    session.messages.push({ id: userID, role: 'user', text });
+    session.turn = { id: `a-${++this.seq}`, created: false };
+    session.active = true;
+    session.cancelled = false;
+    this.emit({ type: 'execution', sessionID, state: 'started' });
+    // session/prompt 一直到这一轮结束才返回（可能几分钟），所以不 await
+    void this.request<{ stopReason?: string }>(
+      'session/prompt',
+      { sessionId: sessionID, prompt: [{ type: 'text', text: userText }] },
+      NO_TIMEOUT,
+    )
+      .then((result) => {
+        if (!session.active) return;
+        session.active = false;
+        if (session.cancelTimer) clearTimeout(session.cancelTimer);
+        session.cancelTimer = null;
+        const cancelled = session.cancelled || result?.stopReason === 'cancelled';
+        session.cancelled = false;
+        this.emit({
+          type: 'execution',
+          sessionID,
+          state: cancelled ? 'interrupted' : 'succeeded',
+        });
+      })
+      .catch((err: Error) => {
+        if (!session.active) return;
+        session.active = false;
+        if (session.cancelTimer) clearTimeout(session.cancelTimer);
+        session.cancelTimer = null;
+        const cancelled = session.cancelled;
+        session.cancelled = false;
+        this.emit({
+          type: 'execution',
+          sessionID,
+          state: cancelled ? 'interrupted' : 'failed',
+          error: cancelled ? undefined : err.message,
+        });
+      });
+  }
+
+  async interrupt(sessionID: string): Promise<void> {
+    const session = this.sessions.get(sessionID);
+    if (!session) throw new Error('会话不存在');
+    if (!session.active) return;
+    session.cancelled = true;
+    try {
+      this.notify('session/cancel', { sessionId: sessionID });
+    } catch {
+      // 进程没了，handleExit 已经发过失败事件
+      return;
+    }
+    // agent 不响应取消时的兜底
+    if (session.cancelTimer) clearTimeout(session.cancelTimer);
+    session.cancelTimer = setTimeout(() => {
+      if (!session.active) return;
+      session.active = false;
+      session.cancelled = false;
+      session.cancelTimer = null;
+      this.emit({ type: 'execution', sessionID, state: 'interrupted' });
+    }, 3000);
+  }
+
+  async replyPermission(sessionID: string, requestID: string, decision: AiDecision): Promise<void> {
+    const pending = this.pendingPermissions.get(requestID);
+    if (!pending || pending.sessionID !== sessionID) throw new Error('权限请求不存在或已处理');
+    const option = pickPermissionOption(pending.options, decision);
+    this.write({
+      jsonrpc: '2.0',
+      id: pending.rpcID,
+      result: option
+        ? { outcome: { outcome: 'selected', optionId: option.optionId } }
+        : { outcome: { outcome: 'cancelled' } },
+    });
+    this.pendingPermissions.delete(requestID);
+    this.emit({ type: 'permission-resolved', sessionID, requestID });
+  }
+
+  async messages(sessionID: string): Promise<AiMessage[]> {
+    return structuredClone(this.sessions.get(sessionID)?.messages ?? []);
+  }
+
+  subscribe(listener: (event: AiEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   async closeSession(sessionID: string): Promise<void> {
-    await this.request(`/api/session/${encodeURIComponent(sessionID)}`, { method: 'DELETE' });
+    const session = this.sessions.get(sessionID);
+    this.sessions.delete(sessionID);
+    for (const [requestID, pending] of this.pendingPermissions) {
+      if (pending.sessionID !== sessionID) continue;
+      this.pendingPermissions.delete(requestID);
+      this.emit({ type: 'permission-resolved', sessionID, requestID });
+    }
+    if (!session) return;
+    if (session.cancelTimer) clearTimeout(session.cancelTimer);
+    if (session.active) {
+      try {
+        this.notify('session/cancel', { sessionId: sessionID });
+      } catch {
+        // 进程已退出
+      }
+    }
+    if (this.child && this.initialized) await this.endAgentSession(sessionID).catch(() => {});
   }
 
   async close(): Promise<void> {
-    this.eventAbort?.abort();
+    const child = this.child;
+    this.child = null;
+    this.initialized = false;
+    for (const session of this.sessions.values()) {
+      if (session.cancelTimer) clearTimeout(session.cancelTimer);
+    }
+    for (const [id, pending] of this.pending) {
+      this.pending.delete(id);
+      pending.reject(new Error('助手已关闭'));
+    }
+    this.pendingPermissions.clear();
+    this.sessions.clear();
     this.listeners.clear();
-    await this.eventLoop?.catch(() => {});
+    if (child) {
+      try {
+        child.kill();
+      } catch {
+        // 已退出
+      }
+      await new Promise<void>((resolve) => {
+        if (child.exitCode !== null || child.signalCode !== null) {
+          resolve();
+          return;
+        }
+        const timer = setTimeout(() => {
+          try {
+            child.kill('SIGKILL');
+          } catch {
+            // 已退出
+          }
+          resolve();
+        }, 1500);
+        child.once('exit', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
   }
 }

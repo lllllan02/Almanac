@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
-import { cp, mkdtemp, rm } from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { AiEvent } from '../core/ai.ts';
 import {
+  AcpProvider,
   type AiProvider,
+  formatPrompt,
   modelKey,
-  normalizeMessages,
-  OpenCodeProvider,
+  parseCommand,
   parseModelKey,
 } from '../server/ai.ts';
 import { FakeAiProvider } from '../server/ai-fake.ts';
@@ -227,7 +227,7 @@ test('ai：关闭助手时返回 503，空问题返回 400', async () => {
   });
 });
 
-test('ai：消息归一化、模型键和上下文前缀', async () => {
+test('ai：模型键、上下文前缀和命令解析', async () => {
   assert.deepEqual(parseModelKey('my-relay/Lanz-Medium'), {
     providerID: 'my-relay',
     id: 'Lanz-Medium',
@@ -235,302 +235,309 @@ test('ai：消息归一化、模型键和上下文前缀', async () => {
   assert.deepEqual(parseModelKey('a/b/c'), { providerID: 'a', id: 'b/c' });
   assert.equal(parseModelKey('nope'), null);
   assert.equal(modelKey({ providerID: 'p', id: 'm' }), 'p/m');
+  assert.equal(modelKey({ providerID: '', id: 'm', value: 'claude-sonnet' }), 'claude-sonnet');
+  assert.deepEqual(parseCommand('opencode acp'), ['opencode', 'acp']);
+  assert.deepEqual(parseCommand(`"my agent" '--x y' acp`), ['my agent', '--x y', 'acp']);
 
-  // OpenCode 按新到旧返回，回答里的文本 / 思考 / 工具要合并到一条助手消息里
-  const messages = normalizeMessages([
-    { id: 'm3', type: 'idle' },
-    {
-      id: 'm2',
-      type: 'assistant',
-      content: [
-        { type: 'reasoning', text: '先看看' },
-        {
-          type: 'tool',
-          id: 't1',
-          name: 'read',
-          state: {
-            status: 'completed',
-            content: [{ text: 'a' }, { text: 'b' }],
-            input: { path: 'x.md' },
-          },
-        },
-        {
-          type: 'tool',
-          id: 't2',
-          name: 'edit',
-          state: { status: 'error', error: { message: '失败' } },
-        },
-        { type: 'text', text: '答案' },
-      ],
-    },
-    { id: 'm1', type: 'user', text: '问题' },
-  ]);
-  assert.deepEqual(messages, [
-    { id: 'm1', role: 'user', text: '问题' },
-    {
-      id: 'm2',
-      role: 'assistant',
-      text: '答案',
-      reasoning: '先看看',
-      tools: [
-        {
-          id: 't1',
-          name: 'read',
-          input: { path: 'x.md' },
-          status: 'done',
-          output: 'a\nb',
-          error: undefined,
-        },
-        {
-          id: 't2',
-          name: 'edit',
-          input: undefined,
-          status: 'error',
-          output: undefined,
-          error: '失败',
-        },
-      ],
-    },
-  ]);
+  const prompt = formatPrompt('这是什么？', {
+    path: 'learning/notes/a.md',
+    title: '笔记 A',
+    selection: '第一行\n第二行',
+    route: '#/doc/learning/notes/a.md',
+  });
+  assert.match(prompt, /当前文档：笔记 A（learning\/notes\/a\.md）/);
+  assert.match(prompt, /> 第一行\n> 第二行/);
+  assert.match(prompt, /这是什么？$/);
+  assert.equal(formatPrompt('普通问题'), '普通问题');
 });
 
-/** 一个极简的假 OpenCode HTTP 服务：只实现适配器用到的接口，记录收到的请求 */
-async function startFakeOpenCode(): Promise<{
-  server: Server;
-  url: string;
-  seen: { method: string; path: string; body: Record<string, unknown> | null }[];
-  emit: (event: Record<string, unknown>) => void;
-}> {
-  const seen: { method: string; path: string; body: Record<string, unknown> | null }[] = [];
-  const streams = new Set<{ write: (chunk: string) => void }>();
-  const server = createServer(async (req, res) => {
-    const expectAuth = `Basic ${Buffer.from('opencode:secret').toString('base64')}`;
-    if (req.headers.authorization !== expectAuth) {
-      res.writeHead(401).end();
-      return;
-    }
-    const url = new URL(req.url ?? '/', 'http://x');
-    const chunks: Buffer[] = [];
-    for await (const chunk of req) chunks.push(chunk as Buffer);
-    const raw = Buffer.concat(chunks).toString('utf8');
-    const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
-    seen.push({ method: req.method ?? 'GET', path: url.pathname + url.search, body });
-    const json = (data: unknown, status = 200) => {
-      res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(data));
-    };
-    const p = url.pathname;
-    if (p === '/api/info') return json({ ok: true });
-    if (p === '/api/model') {
-      return json({
-        data: [
-          { id: 'm1', providerID: 'p', name: '模型一', enabled: true },
-          { id: 'off', providerID: 'p', name: '停用', enabled: false },
-          { id: 'secret', providerID: 'p', apiKey: 'should-not-leak' },
-        ],
-      });
-    }
-    if (p === '/api/model/default') return json({ data: { id: 'm1', providerID: 'p' } });
-    if (p === '/api/event') {
-      res.writeHead(200, { 'content-type': 'text/event-stream' });
-      const stream = { write: (chunk: string) => res.write(chunk) };
-      streams.add(stream);
-      req.on('close', () => streams.delete(stream));
-      return;
-    }
-    if (p === '/api/session' && req.method === 'POST') return json({ data: { id: 'ses_1' } });
-    if (p === '/api/session/ses_1' && req.method === 'PATCH') return json({ data: {} });
-    if (p === '/api/session/ses_1/model' && req.method === 'POST') return json({ data: {} });
-    if (p === '/api/session/ses_1/prompt' && req.method === 'POST') {
-      res.writeHead(204).end();
-      return;
-    }
-    if (p === '/api/session/ses_1/interrupt' && req.method === 'POST') {
-      res.writeHead(204).end();
-      return;
-    }
-    if (p === '/api/session/ses_1/permission/r1/reply' && req.method === 'POST') {
-      res.writeHead(204).end();
-      return;
-    }
-    if (p === '/api/session/ses_1/message') {
-      return json({
-        data: [
-          { id: 'a1', type: 'assistant', content: [{ type: 'text', text: '你好' }] },
-          { id: 'u1', type: 'user', text: '问' },
-        ],
-      });
-    }
-    if (p === '/api/session/ses_1' && req.method === 'DELETE') {
-      res.writeHead(204).end();
-      return;
-    }
-    json({ error: 'not found' }, 404);
+const FAKE_AGENT = path.join(WEB, 'test/fixtures/fake-acp-agent.mjs');
+
+/** 起一个假 ACP agent 的 provider；FAKE_ACP_LOG 记下 agent 收到的消息 */
+async function startAcp(options: { model?: string } = {}) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'almanac-acp-'));
+  const logFile = path.join(dir, 'log.jsonl');
+  const provider = new AcpProvider({
+    cwd: dir,
+    command: `${process.execPath} ${FAKE_AGENT}`,
+    model: options.model,
+    env: { FAKE_ACP_LOG: logFile },
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  const port = typeof address === 'object' && address ? address.port : 0;
-  return {
-    server,
-    url: `http://127.0.0.1:${port}`,
-    seen,
-    emit: (event) => {
-      const chunk = `data: ${JSON.stringify(event)}\n\n`;
-      for (const stream of streams) stream.write(chunk);
-    },
+  const readLog = async (): Promise<Record<string, unknown>[]> => {
+    try {
+      const raw = await readFile(logFile, 'utf8');
+      return raw
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+    } catch {
+      return [];
+    }
   };
+  const cleanup = async () => {
+    await provider.close();
+    await rm(dir, { recursive: true, force: true });
+  };
+  return { provider, readLog, cleanup };
 }
 
-test('ai：OpenCode 适配器按协议收发并归一化事件', async () => {
-  const fake = await startFakeOpenCode();
-  const provider = new OpenCodeProvider({
-    cwd: '/tmp/content',
-    service: { url: fake.url, password: 'secret' },
-    model: 'p/m2',
-  });
+async function waitFor<T>(
+  fn: () => Promise<T | undefined> | T | undefined,
+  timeoutMs = 4000,
+): Promise<T> {
+  const start = Date.now();
+  for (;;) {
+    const value = await fn();
+    if (value) return value;
+    if (Date.now() - start > timeoutMs) throw new Error('等待条件超时');
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+test('ai：ACP 适配器按协议收发并归一化事件', async () => {
+  const { provider, readLog, cleanup } = await startAcp({ model: 'p/m2' });
   try {
     const status = await provider.status();
     assert.equal(status.available, true);
+    assert.equal(status.provider, 'acp');
     assert.equal(status.model, 'p/m2');
-    // 停用的模型不列出来；只给界面 id / providerID / name，不透传 apiKey 等敏感字段
     assert.deepEqual(
       status.models.map((m) => modelKey(m)),
-      ['p/m1', 'p/secret'],
+      ['p/m1', 'p/m2'],
     );
-    assert.ok(!JSON.stringify(status).includes('should-not-leak'));
+    // 拿模型列表开的探测会话要删掉
+    const probeLog = await readLog();
+    assert.equal(probeLog.filter((e) => e.type === 'session/new').length, 1);
+    assert.ok(probeLog.some((e) => e.type === 'session/delete'));
 
     const events: AiEvent[] = [];
     const unsubscribe = provider.subscribe((e) => events.push(e));
 
     const sid = await provider.create({ title: '测试', permissions: 'ask' });
-    assert.equal(sid, 'ses_1');
-    const createReq = fake.seen.find((s) => s.path === '/api/session' && s.method === 'POST');
-    assert.ok(createReq?.body);
-    assert.deepEqual((createReq.body as { model: unknown }).model, { id: 'm2', providerID: 'p' });
-    assert.deepEqual(createReq.body.permissions, [
-      { action: 'read', resource: '*', effect: 'allow' },
-      { action: '*', resource: '*', effect: 'ask' },
-    ]);
+    assert.ok(sid.startsWith('ses_'));
+    let agentLog = await readLog();
+    assert.ok(
+      agentLog.some(
+        (e) =>
+          e.type === 'set_config_option' &&
+          e.sessionId === sid &&
+          e.configId === 'model' &&
+          e.value === 'p/m2',
+      ),
+    );
 
-    await provider.configure(sid, { permissions: 'allow', model: 'q/m9' });
-    const patch = fake.seen.find((s) => s.method === 'PATCH');
-    assert.deepEqual(patch?.body?.permissions, [{ action: '*', resource: '*', effect: 'allow' }]);
-    const modelReq = fake.seen.find((s) => s.path === '/api/session/ses_1/model');
-    assert.deepEqual(modelReq?.body?.model, { id: 'm9', providerID: 'q' });
+    await provider.configure(sid, { model: 'p/m1', permissions: 'allow' });
+    agentLog = await readLog();
+    assert.ok(
+      agentLog.some(
+        (e) => e.type === 'set_config_option' && e.sessionId === sid && e.value === 'p/m1',
+      ),
+    );
 
+    await provider.configure(sid, { permissions: 'ask' });
     await provider.prompt(sid, '这是什么？', {
       path: 'learning/notes/a.md',
       title: '笔记 A',
       selection: '第一行\n第二行',
       route: '#/doc/learning/notes/a.md',
     });
-    const promptReq = fake.seen.find((s) => s.path === '/api/session/ses_1/prompt');
-    const promptText = String(promptReq?.body?.text ?? '');
+    await waitFor(() =>
+      events.find(
+        (e) =>
+          e.type === 'execution' &&
+          e.sessionID === sid &&
+          (e.state === 'succeeded' || e.state === 'failed'),
+      ),
+    );
+    agentLog = await readLog();
+    const promptEntry = agentLog.find((e) => e.type === 'prompt' && e.sessionId === sid);
+    const promptText = String(promptEntry?.text ?? '');
     assert.match(promptText, /当前文档：笔记 A（learning\/notes\/a\.md）/);
     assert.match(promptText, /> 第一行\n> 第二行/);
     assert.match(promptText, /这是什么？$/);
 
-    // 等 SSE 连上
-    for (let i = 0; i < 20 && !fake.seen.some((s) => s.path === '/api/event'); i++) {
-      await new Promise((r) => setTimeout(r, 20));
-    }
-    fake.emit({
-      type: 'session.execution.started',
-      data: { sessionID: 'ses_1' },
-    });
-    fake.emit({
-      type: 'session.reasoning.delta',
-      data: { sessionID: 'ses_1', assistantMessageID: 'a1', delta: '想' },
-    });
-    fake.emit({
-      type: 'session.text.delta',
-      data: { sessionID: 'ses_1', assistantMessageID: 'a1', delta: '你好' },
-    });
-    fake.emit({
-      type: 'session.tool.input.started',
-      data: { sessionID: 'ses_1', id: 't1', name: 'read' },
-    });
-    fake.emit({
-      type: 'session.tool.called',
-      data: { sessionID: 'ses_1', assistantMessageID: 'a1', id: 't1', input: { path: 'a.md' } },
-    });
-    fake.emit({
-      type: 'session.tool.success',
-      data: { sessionID: 'ses_1', id: 't1', content: [{ type: 'text', text: '内容' }] },
-    });
-    fake.emit({
-      type: 'permission.asked',
-      data: {
-        sessionID: 'ses_1',
-        id: 'r1',
-        action: 'edit',
-        resources: ['a.md'],
-        message: '要改文件',
-      },
-    });
-    fake.emit({
-      type: 'permission.replied',
-      data: { sessionID: 'ses_1', requestID: 'r1' },
-    });
-    fake.emit({ type: 'session.execution.succeeded', data: { sessionID: 'ses_1' } });
-    // 别的会话的事件不能混进来
-    fake.emit({
-      type: 'session.text.delta',
-      data: { sessionID: 'other', assistantMessageID: 'x', delta: '噪声' },
-    });
-    for (let i = 0; i < 30 && events.length < 9; i++) {
-      await new Promise((r) => setTimeout(r, 20));
-    }
-    assert.deepEqual(
-      events.map((e) => e.type),
-      [
-        'execution',
-        'reasoning',
-        'text',
-        'tool',
-        'tool-done',
-        'permission',
-        'permission-resolved',
-        'execution',
-        'text',
-      ],
+    const mine = events.filter((e) => e.sessionID === sid);
+    assert.equal(mine[0]?.type === 'execution' && mine[0].state, 'started');
+    assert.ok(mine.some((e) => e.type === 'reasoning' && e.delta === '想'));
+    assert.ok(mine.some((e) => e.type === 'text' && e.delta === '你好'));
+    assert.ok(mine.some((e) => e.type === 'tool' && e.id === 't1' && e.name === 'read'));
+    assert.ok(
+      mine.some(
+        (e) =>
+          e.type === 'tool' &&
+          e.id === 't1' &&
+          typeof e.input === 'object' &&
+          e.input !== null &&
+          (e.input as { path?: string }).path === 'a.md',
+      ),
     );
-    assert.equal(events[0].type === 'execution' && events[0].state, 'started');
-    assert.equal(events[3].type === 'tool' && events[3].name, 'read');
-    assert.equal(events[4].type === 'tool-done' && events[4].output, '内容');
-    assert.equal(events[5].type === 'permission' && events[5].permission.action, 'edit');
-    assert.equal(events[8].type === 'text' && events[8].delta, '噪声');
-
-    await provider.replyPermission(sid, 'r1', 'always');
-    const reply = fake.seen.find((s) => s.path.endsWith('/permission/r1/reply'));
-    assert.equal(reply?.body?.decision, 'always');
+    assert.ok(mine.some((e) => e.type === 'tool-done' && e.id === 't1' && e.output === '内容'));
+    const done = mine.at(-1);
+    assert.ok(done && done.type === 'execution' && done.state === 'succeeded');
 
     const msgs = await provider.messages(sid);
     assert.deepEqual(
       msgs.map((m) => [m.role, m.text]),
       [
-        ['user', '问'],
+        ['user', '这是什么？'],
         ['assistant', '你好'],
       ],
     );
+    assert.equal(msgs[1].reasoning, '想');
+    assert.deepEqual(msgs[1].tools, [
+      { id: 't1', name: 'read', input: { path: 'a.md' }, status: 'done', output: '内容' },
+    ]);
 
     await provider.closeSession(sid);
+    agentLog = await readLog();
+    assert.ok(agentLog.some((e) => e.type === 'session/delete' && e.sessionId === sid));
+    assert.deepEqual(await provider.messages(sid), []);
     unsubscribe();
-    await provider.close();
   } finally {
-    await new Promise<void>((resolve) => fake.server.close(() => resolve()));
+    await cleanup();
   }
 });
 
-test('ai：OpenCode 服务不可用时状态里带原因', async () => {
-  const provider = new OpenCodeProvider({
+test('ai：ACP 权限请求走卡片确认，拒绝和全部允许都能跑通', async () => {
+  const { provider, readLog, cleanup } = await startAcp();
+  const events: AiEvent[] = [];
+  provider.subscribe((e) => events.push(e));
+  try {
+    // ask：弹卡片，批准一次
+    const sid = await provider.create({ permissions: 'ask' });
+    await provider.prompt(sid, '帮我改一下这个文件', { path: 'daily/2026/2026-12-01.md' });
+    const permission = await waitFor(() =>
+      events.find(
+        (e): e is Extract<AiEvent, { type: 'permission' }> =>
+          e.type === 'permission' && e.sessionID === sid,
+      ),
+    );
+    assert.equal(permission.permission.action, 'edit');
+    assert.deepEqual(permission.permission.resources, ['a.md']);
+    const input = permission.permission.metadata?.input as { content?: string } | undefined;
+    assert.equal(input?.content, 'x');
+    assert.ok(events.some((e) => e.type === 'tool' && e.id === 't2'));
+
+    await provider.replyPermission(sid, permission.permission.id, 'once');
+    await waitFor(() =>
+      events.find((e) => e.type === 'execution' && e.sessionID === sid && e.state === 'succeeded'),
+    );
+    assert.ok(
+      events.some(
+        (e) =>
+          e.type === 'permission-resolved' &&
+          e.sessionID === sid &&
+          e.requestID === permission.permission.id,
+      ),
+    );
+    let agentLog = await readLog();
+    assert.ok(
+      agentLog.some(
+        (e) => e.type === 'permission-reply' && e.sessionId === sid && e.optionId === 'allow_once',
+      ),
+    );
+    assert.match(((await provider.messages(sid)).at(-1) ?? { text: '' }).text, /好的，已改/);
+    await assert.rejects(
+      () => provider.replyPermission(sid, permission.permission.id, 'reject'),
+      /不存在或已处理/,
+    );
+
+    // ask：拒绝
+    const sidReject = await provider.create({ permissions: 'ask' });
+    await provider.prompt(sidReject, '帮我改一下');
+    const permReject = await waitFor(() =>
+      events.find(
+        (e): e is Extract<AiEvent, { type: 'permission' }> =>
+          e.type === 'permission' && e.sessionID === sidReject,
+      ),
+    );
+    await provider.replyPermission(sidReject, permReject.permission.id, 'reject');
+    await waitFor(() =>
+      events.find(
+        (e) => e.type === 'execution' && e.sessionID === sidReject && e.state === 'succeeded',
+      ),
+    );
+    agentLog = await readLog();
+    assert.ok(
+      agentLog.some(
+        (e) =>
+          e.type === 'permission-reply' &&
+          e.sessionId === sidReject &&
+          e.optionId === 'reject_once',
+      ),
+    );
+    assert.match(((await provider.messages(sidReject)).at(-1) ?? { text: '' }).text, /不改了/);
+
+    // allow：不弹卡片，直接 allow_always
+    const sidAllow = await provider.create({ permissions: 'allow' });
+    await provider.prompt(sidAllow, '帮我改一下');
+    await waitFor(() =>
+      events.find(
+        (e) => e.type === 'execution' && e.sessionID === sidAllow && e.state === 'succeeded',
+      ),
+    );
+    assert.ok(!events.some((e) => e.type === 'permission' && e.sessionID === sidAllow));
+    agentLog = await readLog();
+    assert.ok(
+      agentLog.some(
+        (e) =>
+          e.type === 'permission-reply' &&
+          e.sessionId === sidAllow &&
+          e.optionId === 'allow_always',
+      ),
+    );
+  } finally {
+    await cleanup();
+  }
+});
+
+test('ai：ACP 中断、失败和不可用', async () => {
+  const { provider, readLog, cleanup } = await startAcp();
+  const events: AiEvent[] = [];
+  provider.subscribe((e) => events.push(e));
+  try {
+    const sid = await provider.create({ permissions: 'ask' });
+    await provider.prompt(sid, '慢一点回答');
+    await waitFor(() => events.find((e) => e.type === 'execution' && e.sessionID === sid));
+    await provider.interrupt(sid);
+    await waitFor(() =>
+      events.find(
+        (e) => e.type === 'execution' && e.sessionID === sid && e.state === 'interrupted',
+      ),
+    );
+    assert.ok((await readLog()).some((e) => e.type === 'cancel' && e.sessionId === sid));
+
+    // 中断后还能继续问
+    await provider.prompt(sid, '再问一次');
+    await waitFor(() =>
+      events.find((e) => e.type === 'execution' && e.sessionID === sid && e.state === 'succeeded'),
+    );
+
+    // agent 返回错误：发成 execution failed
+    const sidFail = await provider.create({ permissions: 'ask' });
+    await provider.prompt(sidFail, '这次崩一下');
+    const failed = await waitFor(() =>
+      events.find(
+        (e): e is Extract<AiEvent, { type: 'execution' }> =>
+          e.type === 'execution' && e.sessionID === sidFail && e.state === 'failed',
+      ),
+    );
+    assert.match(failed.error ?? '', /假装失败/);
+  } finally {
+    await cleanup();
+  }
+
+  // 命令不存在：状态里带原因，创建会话也报错
+  const broken = new AcpProvider({
     cwd: '/tmp/content',
-    service: { url: 'http://127.0.0.1:1', password: 'x' },
+    command: '/nonexistent/almanac-acp-agent-xyz',
   });
-  const status = await provider.status();
+  const status = await broken.status();
   assert.equal(status.available, false);
-  assert.equal(status.provider, 'opencode');
-  assert.match(status.reason ?? '', /未启动/);
-  await assert.rejects(() => provider.create({ permissions: 'ask' }), /未启动/);
-  await provider.close();
+  assert.equal(status.provider, 'acp');
+  assert.ok(status.reason, '不可用时要有原因');
+  assert.match(status.reason ?? '', /启动 ACP agent 失败|ENOENT/);
+  await assert.rejects(() => broken.create({ permissions: 'ask' }), /启动 ACP agent 失败|ENOENT/);
+  await broken.close();
 });

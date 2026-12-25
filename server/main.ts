@@ -4,7 +4,7 @@ import { createServer, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../core/config.ts';
-import { type AiProvider, OpenCodeProvider } from './ai.ts';
+import { AcpProvider, type AiProvider } from './ai.ts';
 import { FakeAiProvider } from './ai-fake.ts';
 import { handle } from './api.ts';
 import { Store } from './index.ts';
@@ -159,18 +159,21 @@ export async function startViewer(options: ViewerOptions = {}): Promise<Viewer> 
   const events = new EventHub();
   const stopWatch = options.watch === false ? () => {} : watchRepo(store, events);
 
-  // 助手默认接本机 OpenCode 服务，工作目录就是内容仓库；测试可注入假 provider 或关掉
+  // 助手默认走 ACP：启 `opencode acp`（AI_ACP_CMD 可换成别的 agent），工作目录就是内容仓库；
+  // 测试可注入假 provider 或关掉
   let ai: AiProvider | undefined;
+  const defaultModel = process.env.AI_MODEL || process.env.OPENCODE_MODEL || undefined;
   if (options.ai === false || process.env.AI_ENABLED === '0') {
     ai = undefined;
   } else if (options.ai) {
     ai = options.ai;
   } else if (process.env.ALMANAC_AI_FAKE === '1') {
-    ai = new FakeAiProvider({ cwd: root, model: process.env.OPENCODE_MODEL || undefined });
+    ai = new FakeAiProvider({ cwd: root, model: defaultModel });
   } else {
-    ai = new OpenCodeProvider({
+    ai = new AcpProvider({
       cwd: process.env.AI_CWD || root,
-      model: process.env.OPENCODE_MODEL || undefined,
+      command: process.env.AI_ACP_CMD || undefined,
+      model: defaultModel,
     });
   }
 
