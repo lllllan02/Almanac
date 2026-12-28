@@ -106,6 +106,34 @@ test('api：跨仓库文档只读，越界 403', async () => {
   });
 });
 
+test('api：标记阅读完成后写入 frontmatter，可筛选且可取消', async () => {
+  await withViewer(async (viewer, root) => {
+    const rel = 'learning/notes/cmdb-boundary.md';
+    const file = path.join(root, rel);
+    const before = await (await doc(viewer, rel)).json();
+    assert.equal(before.meta.read, undefined);
+    const res = await fetch(`${viewer.url}/api/read`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: rel, read: true }),
+    });
+    assert.equal(res.status, 200);
+    const text = await readFile(file, 'utf8');
+    assert.match(text, /^read: true$/m);
+    const index = await (await fetch(`${viewer.url}/api/index`)).json();
+    const note = index.learning.notes.find((n: { path: string }) => n.path === rel);
+    assert.equal(note.read, true);
+
+    const unread = await fetch(`${viewer.url}/api/read`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: rel, read: false }),
+    });
+    assert.equal(unread.status, 200);
+    assert.doesNotMatch(await readFile(file, 'utf8'), /^read:/m);
+  });
+});
+
 test('api：附件图片和静态文件', async () => {
   await withViewer(async (viewer) => {
     const image = await fetch(`${viewer.url}/attachments/2026-11-25-flow.png`);

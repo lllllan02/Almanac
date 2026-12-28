@@ -4,6 +4,7 @@ import { isDailyNotePath } from '../../core/paths.ts';
 import type { DocPayload } from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
 import { EntryList } from '../components/EntryList.tsx';
+import { ReadToggle } from '../components/ReadToggle.tsx';
 import { isFiltering, matchesEntry } from '../filters.ts';
 import { canFilter, Toc, usePageHead } from '../layout.tsx';
 import { dayHref, docHref } from '../router.ts';
@@ -134,6 +135,7 @@ export function DayPage({ date }: { date: string }) {
     <div class="day-layout">
       <div class="day-main">
         <div class="day-bar">
+          <ReadToggle path={summaryPath} read={dayDoc?.meta?.read === true} />
           <div class="tabs">
             <button
               type="button"
@@ -502,10 +504,21 @@ function GenericDocPage({ path }: { path: string }) {
   if (!payload) return <Empty>加载中…</Empty>;
   if (!payload.exists)
     return <Empty>{payload.foreign ? '跨仓库文档已不存在' : '文档不存在'}</Empty>;
-  if (payload.kind === 'task') return <TaskPage path={path} />;
+  if (payload.kind === 'task')
+    return (
+      <div>
+        <div class="doc-read-row">
+          <ReadToggle path={path} read={payload.meta?.read === true} disabled={payload.foreign} />
+        </div>
+        <TaskPage path={path} />
+      </div>
+    );
 
   return (
     <div>
+      <div class="doc-read-row">
+        <ReadToggle path={path} read={payload.meta?.read === true} disabled={payload.foreign} />
+      </div>
       <Annotations
         path={path}
         html={payload.html ?? ''}

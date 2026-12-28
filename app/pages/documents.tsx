@@ -17,6 +17,7 @@ interface DocEntry {
   projects: string[];
   tags: string[];
   author: string;
+  read: boolean;
   href: string;
 }
 
@@ -25,6 +26,7 @@ const query = signal('');
 const category = signal('');
 const area = signal('');
 const project = signal('');
+const readFilter = signal<'' | 'read' | 'unread'>('');
 
 function unique(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))];
@@ -47,6 +49,7 @@ function entriesOf(): DocEntry[] {
         projects: note.projects,
         tags: note.tags,
         author: note.author,
+        read: note.read,
         href: docHref(note.path),
       });
     } else {
@@ -61,6 +64,7 @@ function entriesOf(): DocEntry[] {
         projects: note.projects,
         tags: note.tags,
         author: note.author,
+        read: note.read,
         href: docHref(note.path),
       });
     }
@@ -89,6 +93,8 @@ export function DocumentsPage() {
   const keyword = query.value.toLowerCase().trim();
   const filtered = entries.filter((entry) => {
     if (category.value && entry.category !== category.value) return false;
+    if (readFilter.value === 'read' && !entry.read) return false;
+    if (readFilter.value === 'unread' && entry.read) return false;
     if (area.value && (entry.kind !== 'note' || !entry.areas.includes(area.value))) return false;
     if (
       project.value &&
@@ -114,7 +120,9 @@ export function DocumentsPage() {
     category.value = '';
     area.value = '';
     project.value = '';
+    readFilter.value = '';
   };
+  const readCount = entries.filter((entry) => entry.read).length;
   return (
     <div class="ws-knowledge ws-documents">
       <div class="ws-doc-search">
@@ -127,6 +135,17 @@ export function DocumentsPage() {
         />
       </div>
       <div class="ws-doc-filters">
+        <select
+          aria-label="阅读状态"
+          value={readFilter.value}
+          onChange={(e) =>
+            (readFilter.value = (e.target as HTMLSelectElement).value as typeof readFilter.value)
+          }
+        >
+          <option value="">全部阅读状态</option>
+          <option value="read">已读</option>
+          <option value="unread">未读</option>
+        </select>
         <select
           aria-label="分类"
           value={category.value}
@@ -165,12 +184,19 @@ export function DocumentsPage() {
         </select>
       </div>
       <section aria-label="文档列表" class="knowledge-list">
-        <small class="knowledge-count">{filtered.length} 篇文档</small>
+        <small class="knowledge-count">
+          {filtered.length} 篇文档 · 已读 {readCount} · 未读 {entries.length - readCount}
+        </small>
         {filtered.map((entry) => (
-          <a class="knowledge-item" key={entry.path} href={entry.href}>
+          <a
+            class={`knowledge-item${entry.read ? ' is-read' : ''}`}
+            key={entry.path}
+            href={entry.href}
+          >
             <span class="knowledge-item-title">
               <span class={`doc-kind kind-${entry.kind}`}>{entry.category}</span>
               {entry.title}
+              {entry.read ? <span class="doc-read-badge">✓ 已读</span> : null}
             </span>
             {entry.excerpt ? <span class="knowledge-item-excerpt">{entry.excerpt}</span> : null}
             <span class="knowledge-item-meta">

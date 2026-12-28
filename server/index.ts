@@ -491,6 +491,7 @@ export class Store {
           created: n.created,
           author: n.author,
           tags: n.tags,
+          read: n.read,
           daily: isDailyNotePath(n.path),
           category: noteCategory(n),
           areas: noteAreas(n),

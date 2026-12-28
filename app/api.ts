@@ -57,6 +57,7 @@ export interface Summary {
       created: string;
       author: string;
       tags: string[];
+      read: boolean;
       daily: boolean;
       category: string;
       areas: string[];
@@ -121,7 +122,7 @@ export interface AnnotationSave {
   after?: string;
 }
 
-/** 批注是 Almanac 唯一的写操作，只允许 learning/ 下的文档 */
+/** 批注是用户显式保存的写操作，只允许 learning/ 下的文档 */
 export async function saveAnnotation(input: AnnotationSave): Promise<{ id: string }> {
   const res = await fetch('/api/annotations', {
     method: 'POST',
@@ -131,4 +132,15 @@ export async function saveAnnotation(input: AnnotationSave): Promise<{ id: strin
   const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
   if (!res.ok) throw new Error(data.error || `保存失败（${res.status}）`);
   return { id: data.id ?? input.id ?? '' };
+}
+
+/** 阅读标识：用户显式标记本地文档已读 / 未读 */
+export async function saveReadMark(input: { path: string; read: boolean }): Promise<void> {
+  const res = await fetch('/api/read', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(data.error || `保存失败（${res.status}）`);
 }

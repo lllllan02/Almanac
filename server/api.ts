@@ -9,6 +9,7 @@ import {
   updateAnnotation,
 } from '../core/annotations.ts';
 import { renderMarkdown } from '../core/markdown/render.ts';
+import { setReadMark } from '../core/read.ts';
 import type { AiProvider } from './ai.ts';
 import type { Store } from './index.ts';
 import { Repo } from './repo.ts';
@@ -280,6 +281,31 @@ async function saveAnnotation(
   }
 }
 
+/** 阅读标识：用户显式标记某篇本地文档已读 / 未读，只改 frontmatter 的 read 字段 */
+async function saveReadMark(
+  req: IncomingMessage,
+  res: ServerResponse,
+  store: Store,
+  events: EventHub,
+): Promise<void> {
+  try {
+    const body = await readJson(req);
+    const rel = str(body.path).replace(/^\.?\//, '');
+    if (!rel.endsWith('.md')) return json(res, 400, { error: '只支持 Markdown 文档' });
+    const abs = await store.repo.safePath(rel);
+    if (!abs) return json(res, 404, { error: '文档不存在' });
+    const read = body.read === true;
+    const text = await readFile(abs, 'utf8');
+    await writeFile(abs, setReadMark(text, read), 'utf8');
+    await store.rebuildFile(rel);
+    events.broadcast({ file: rel });
+    return json(res, 200, { ok: true, read });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return json(res, err instanceof AnnotationError ? 400 : 500, { error: message });
+  }
+}
+
 /** 文档接口：本仓库或 repos 里登记的仓库，路径检查在 Store / Repo 里做 */
 async function docPayload(
   store: Store,
@@ -369,6 +395,9 @@ export async function handle(
   if (p === '/api/events') return opts.events.subscribe(res);
   if (p === '/api/annotations' && req.method === 'POST') {
     return saveAnnotation(req, res, store, opts.events);
+  }
+  if (p === '/api/read' && req.method === 'POST') {
+    return saveReadMark(req, res, store, opts.events);
   }
 
   if (p.startsWith('/api/')) return json(res, 404, { error: 'unknown api' });

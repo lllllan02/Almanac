@@ -10,6 +10,7 @@ Almanac 只读内容仓库，自己不保存状态；索引在内存里，文件
   - `parse/` 一类文档一个解析器（day / task / note / issue / report）
   - `markdown/` `mdast.ts`（remark 解析）、`tags.ts`（跳过行内代码和色值）、`render.ts`（标签 / 编号 / 链接在 mdast 阶段处理，`console` 代码块紧跟 `output` 代码块时折成「执行结果」，最后过 rehype-sanitize）、`highlight.ts`（按围栏语言用 highlight.js 给代码块加 token span，`console` 按 shell 高亮，未知语言和纯文本不着色）、`annotations.ts`（`==高亮==` 转 `<mark>`，脚注转旁注按钮和隐藏的批注区）、`sections.ts`
   - `annotations.ts` 批注的源文件操作：定位原句、插入 / 更新 / 删除 `==…==[^n]` 和文末脚注，纯字符串函数
+  - `read.ts` 阅读标识的源文件操作：在 frontmatter 写入 / 移除 `read: true`，保留其他字段和正文
   - `lint/` 内容检查，规则集中在 `index.ts`，一条规则一个函数
   - `migrate/` 批量迁移，先打印 diff，`--write` 才写
   - `scan.ts` 列出内容文件并解析成文档
@@ -37,6 +38,7 @@ Almanac 只读内容仓库，自己不保存状态；索引在内存里，文件
 3. 前端连 `/api/events`；文件变化后服务端增量重建，推一条 `event: change`，前端重新拉数据。
 4. 跨仓库链接走 `/api/doc?path=仓库:相对路径`，服务端用内容仓库 `log.config.yaml` 的 `repos` 解析，只读且限制在仓库内。
 5. 阅读页批注走 `POST /api/annotations`：只接受 `learning/` 下的 `.md`，`core/annotations.ts` 按「原句 + 前后文」定位后改文件，写完立即 `rebuildFile` 并广播 `change`。
+6. 阅读标识走 `POST /api/read`：接受任意本地 `.md`，`core/read.ts` 只改 frontmatter 的 `read` 字段（`true` / 移除），写入后 `rebuildFile` 并广播；文档页按钮用于标记 / 取消，文档列表可按已读 / 未读筛选。
 6. 助手走 `/api/ai/*`：`status` 查可用性、模型和当前权限模式；`POST /api/ai/session` 建会话（可带 `model` 和 `permissions`），`PATCH` 切模型 / 权限，`DELETE` 关闭；`GET /api/ai/events` 是一条 SSE，按 `sessionID` 分发归一化事件；`POST .../prompt` 提问（自动拼当前文档路径、标题、选区），`.../interrupt` 停止，`.../permission` 回答权限请求。后端走 ACP（`AcpProvider`），OpenCode / Codex / Claude Code 的差异只在启动命令和 `configOptions` 里的模型列表，换 agent 不用改前端和路由。
 
 ## 助手
@@ -86,5 +88,5 @@ npm run e2e                      # Playwright 端到端
 ## 别做的事
 
 - 前端不要直接读 Markdown：正文 HTML、整理片段、正文小节都由服务端渲染好，前端只负责拼页面。
-- 内容层（`../content/daily/`、`../content/tasks/` 等）和工具层（本仓库）分开，工具除了用户显式保存批注和 `new` / `tidy` / `fix` 外不写内容。
+- 内容层（`../content/daily/`、`../content/tasks/` 等）和工具层（本仓库）分开，工具除了用户显式保存批注、标记阅读完成和 `new` / `tidy` / `fix` 外不写内容。
 - 样式只改 `app/styles/app.css`，不要再引第二份 CSS。

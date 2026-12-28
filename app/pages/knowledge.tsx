@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { dailyDateOfPath } from '../../core/paths.ts';
 import type { DocPayload } from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
+import { ReadToggle } from '../components/ReadToggle.tsx';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { getDoc, index, revision } from '../store.ts';
 
@@ -78,6 +79,9 @@ export function KnowledgeArticle({ path }: { path: string }) {
 
   return (
     <div class="knowledge-article">
+      <div class="doc-read-row">
+        <ReadToggle path={note.path} read={note.read} disabled={payload?.foreign === true} />
+      </div>
       {payload ? (
         <Annotations
           path={note.path}

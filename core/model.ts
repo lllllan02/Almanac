@@ -126,6 +126,7 @@ export interface Note {
   created: string;
   updated: string;
   tags: string[];
+  read: boolean;
   links: LinkRef[];
   frontmatter: Record<string, unknown>;
   body: string;
