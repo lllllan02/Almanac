@@ -176,7 +176,15 @@ function MessageView({
   if (message.role === 'user') {
     return (
       <div class="ai-msg user">
-        <div class="ai-bubble">{message.text}</div>
+        <div class="ai-bubble">
+          {message.quote ? (
+            <div class="ai-msg-quote" title={message.quote.title || message.quote.path}>
+              <span class="ai-quote-tag">引用</span>
+              <span class="ai-msg-quote-text">{message.quote.text}</span>
+            </div>
+          ) : null}
+          {message.text}
+        </div>
       </div>
     );
   }
@@ -639,7 +647,11 @@ export function Assistant() {
           ? undefined
           : base;
       forceScrollRef.current = true;
-      setMessages((prev) => [...prev, { id: `user-${Date.now()}`, role: 'user', text: question }]);
+      const sentQuote = quote ? { ...quote } : undefined;
+      setMessages((prev) => [
+        ...prev,
+        { id: `user-${Date.now()}`, role: 'user', text: question, quote: sentQuote },
+      ]);
       setInput('');
       aiQuote.value = null;
       await postJson(`/api/ai/session/${encodeURIComponent(sid)}/prompt`, {

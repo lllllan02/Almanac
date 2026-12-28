@@ -120,8 +120,18 @@ test.describe('Almanac 助手（假后端）', () => {
     const panel = page.locator('.ai-panel');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.ai-quote')).toContainText(selected.trim().slice(0, 4));
-    await panel.locator('.ai-quote-x').click();
+    // 发出去后用户消息里仍保留引用内容
+    const textarea = panel.locator('textarea');
+    await textarea.fill('解释一下这句');
+    await textarea.press('Enter');
+    await expect(panel.locator('.ai-msg.user .ai-msg-quote')).toContainText(
+      selected.trim().slice(0, 4),
+    );
+    await expect(panel.locator('.ai-msg.user .ai-bubble')).toContainText('解释一下这句');
     await expect(panel.locator('.ai-quote')).toHaveCount(0);
+    await expect(panel.locator('.ai-msg.assistant .md')).toContainText('假助手', {
+      timeout: 10_000,
+    });
   });
 
   test('助手：可放大到整页，宽屏下侧栏推开正文而不是盖住', async ({ page }) => {

@@ -4160,6 +4160,26 @@ html.ai-expanded .to-top {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.ai-msg-quote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 4px 7px;
+  border-left: 3px solid var(--primary);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.ai-msg-quote-text {
+  flex: 1;
+  min-width: 0;
+  max-height: 4.8em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 .ai-msg.assistant {
   display: flex;
   flex-direction: column;
