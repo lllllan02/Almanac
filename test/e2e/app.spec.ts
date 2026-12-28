@@ -463,34 +463,3 @@ test('文档页：批注入口滚动时吸附在顶栏下面', async ({ page }) 
   await expect(page.locator('.annot-drawer')).toBeVisible();
   expect(errors).toEqual([]);
 });
-
-test('文档页：选中跨过批注数字时，引用的原文不带数字', async ({ page }) => {
-  await page.goto('/#/doc/learning%2Fnotes%2Fannotated.md');
-  await expect(page.locator('mark.annot-mark')).toContainText('digest');
-  // 等批注层的 selection 监听挂上再选中
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))));
-
-  const ok = await page.evaluate(() => {
-    const p = [...document.querySelectorAll('article.md p')].find((el) =>
-      el.textContent.includes('这一句里的'),
-    );
-    if (!p) return false;
-    const nodes: Text[] = [];
-    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n as Text);
-    const first = nodes[0];
-    const last = nodes[nodes.length - 1];
-    const range = document.createRange();
-    range.setStart(first, 0);
-    range.setEnd(last, (last.nodeValue ?? '').length);
-    const sel = window.getSelection()!;
-    sel.removeAllRanges();
-    sel.addRange(range);
-    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    return true;
-  });
-  expect(ok).toBe(true);
-
-  await page.locator('.annot-pick').click();
-  await expect(page.locator('.annot-quote')).toHaveText('“这一句里的 digest 被标了出来。”');
-});

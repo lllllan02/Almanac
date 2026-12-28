@@ -12,19 +12,9 @@ interface NoteItem {
   el: HTMLElement | null;
 }
 
-interface Pick {
-  quote: string;
-  before: string;
-  after: string;
-  rect: DOMRect;
-}
-
 interface ComposerState {
-  mode: 'add' | 'edit';
   id?: string;
   quote: string;
-  before: string;
-  after: string;
   text: string;
   rect: DOMRect;
 }
@@ -35,18 +25,6 @@ function cleanText(el: Element): string {
   const clone = el.cloneNode(true) as Element;
   for (const junk of clone.querySelectorAll('.annot-ref, .annot-store, .copy-code')) junk.remove();
   return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
-}
-
-/** 选区里的纯文字：去掉批注数字和复制按钮，否则原文里永远对不上 */
-function rangeText(range: Range): string {
-  const holder = document.createElement('div');
-  holder.appendChild(range.cloneContents());
-  return cleanText(holder);
-}
-
-function blockOf(node: Node): Element | null {
-  const el = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element);
-  return el?.closest(BLOCK) ?? null;
 }
 
 function collect(article: HTMLElement): NoteItem[] {
@@ -99,7 +77,6 @@ export function Annotations({
 }) {
   const ref = useRef<HTMLElement>(null);
   const [items, setItems] = useState<NoteItem[]>([]);
-  const [pick, setPick] = useState<Pick | null>(null);
   const [active, setActive] = useState<{ id: string; rect: DOMRect } | null>(null);
   const [composer, setComposer] = useState<ComposerState | null>(null);
   const [drawer, setDrawer] = useState(false);
@@ -111,7 +88,6 @@ export function Annotations({
     const article = ref.current;
     if (!article) return;
     setItems(collect(article));
-    setPick(null);
     setActive(null);
     setComposer(null);
     setDrawer(false);
@@ -120,7 +96,7 @@ export function Annotations({
 
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest('.annot-pop, .annot-drawer, .annot-pick')) return;
+      if (target?.closest('.annot-pop, .annot-drawer')) return;
       const host = target?.closest<HTMLElement>('.annot-ref, mark.annot-mark');
       const id = host?.dataset.note;
       if (id) {
@@ -133,56 +109,18 @@ export function Annotations({
       const selection = window.getSelection();
       if (selection && !selection.isCollapsed && article.contains(selection.anchorNode)) return;
       setActive(null);
-      setPick(null);
-    };
-
-    const onSelection = () => {
-      if (!writable) return;
-      const selection = window.getSelection();
-      if (!selection || selection.isCollapsed || !selection.rangeCount) {
-        setPick(null);
-        return;
-      }
-      const range = selection.getRangeAt(0);
-      if (!article.contains(range.commonAncestorContainer)) {
-        setPick(null);
-        return;
-      }
-      const block = blockOf(range.startContainer);
-      // 一条批注只锚一段话：跨段落 / 跨列表项时不给入口
-      if (!block || block !== blockOf(range.endContainer)) {
-        setPick(null);
-        return;
-      }
-      const quote = rangeText(range);
-      if (!quote || quote.length > 160) {
-        setPick(null);
-        return;
-      }
-      const text = cleanText(block);
-      const at = text.indexOf(quote);
-      const before = at >= 0 ? text.slice(Math.max(0, at - 40), at) : '';
-      const after = at >= 0 ? text.slice(at + quote.length, at + quote.length + 40) : '';
-      const rect = range.getBoundingClientRect();
-      setPick({ quote, before, after, rect });
-      setActive(null);
     };
 
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      setPick(null);
       setActive(null);
       setComposer(null);
       setDrawer(false);
     };
 
-    document.addEventListener('mouseup', onSelection);
-    document.addEventListener('keyup', onSelection);
     document.addEventListener('click', onClick);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mouseup', onSelection);
-      document.removeEventListener('keyup', onSelection);
       document.removeEventListener('click', onClick);
       document.removeEventListener('keydown', onKey);
     };
@@ -190,21 +128,8 @@ export function Annotations({
 
   const item = active ? items.find((entry) => entry.id === active.id) : undefined;
 
-  const openComposer = (state: Pick) => {
-    setComposer({
-      mode: 'add',
-      quote: state.quote,
-      before: state.before,
-      after: state.after,
-      text: '',
-      rect: state.rect,
-    });
-    setPick(null);
-    setError('');
-  };
-
   const submit = async () => {
-    if (!composer || saving) return;
+    if (!composer || !composer.id || saving) return;
     const note = composer.text.trim();
     if (!note) {
       setError('写点什么再保存');
@@ -212,20 +137,9 @@ export function Annotations({
     }
     setSaving(true);
     setError('');
-    const payload: AnnotationSave =
-      composer.mode === 'add'
-        ? {
-            path,
-            op: 'add',
-            quote: composer.quote,
-            note,
-            before: composer.before,
-            after: composer.after,
-          }
-        : { path, op: 'update', id: composer.id, note };
     try {
-      await saveAnnotation(payload);
-      say(composer.mode === 'add' ? '批注已添加' : '批注已更新');
+      await saveAnnotation({ path, op: 'update', id: composer.id, note });
+      say('批注已更新');
       setComposer(null);
       setActive(null);
       clearDocCache();
@@ -273,21 +187,6 @@ export function Annotations({
 
       <article class="md" ref={ref} dangerouslySetInnerHTML={{ __html: html }} />
 
-      {pick ? (
-        <button
-          type="button"
-          class="annot-pick"
-          style={{
-            left: `${Math.max(70, Math.min(pick.rect.left + pick.rect.width / 2, window.innerWidth - 70))}px`,
-            top: `${Math.max(10, Math.min(pick.rect.top - 10, window.innerHeight - 44))}px`,
-          }}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => openComposer(pick)}
-        >
-          加批注
-        </button>
-      ) : null}
-
       {composer ? (
         <div
           class="annot-pop annot-compose"
@@ -296,9 +195,9 @@ export function Annotations({
             top: `${Math.max(12, Math.min(composer.rect.bottom + 10, window.innerHeight - 300))}px`,
           }}
           role="dialog"
-          aria-label={composer.mode === 'add' ? '添加批注' : '编辑批注'}
+          aria-label="编辑批注"
         >
-          {composer.mode === 'add' ? <p class="annot-quote">“{composer.quote}”</p> : null}
+          {composer.quote ? <p class="annot-quote">“{composer.quote}”</p> : null}
           <textarea
             class="annot-input"
             rows={4}
@@ -371,11 +270,8 @@ export function Annotations({
                     class="annot-btn"
                     onClick={() => {
                       setComposer({
-                        mode: 'edit',
                         id: item.id,
                         quote: item.quote,
-                        before: '',
-                        after: '',
                         text: noteText(item.html),
                         rect: active.rect,
                       });
@@ -428,7 +324,7 @@ export function Annotations({
                 ))}
               </ol>
             ) : (
-              <p class="annot-empty">选中正文里的文字，就能在旁边加一条批注。</p>
+              <p class="annot-empty">批注由助手添加，点正文里的数字查看。</p>
             )}
           </aside>
         </div>
