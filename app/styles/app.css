@@ -3026,11 +3026,11 @@ a.doc-row:hover .doc-main {
 .md .term-out .code-block > pre {
   margin: 8px 0 4px;
   min-height: 26px;
-  padding: 3px 36px 3px 0;
+  padding: 6px 46px 6px 0;
 }
 .md .term-out .code-block .copy-code {
-  top: 5px;
-  right: 0;
+  top: 7px;
+  right: 7px;
 }
 
 /* 正文高亮 / 命令输出 */
