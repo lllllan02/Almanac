@@ -1079,114 +1079,116 @@ export function Assistant() {
       <div class="ai-compose-dock">
         <footer class="ai-foot">
           <div class="ai-foot-in">
-            {quote ? (
-              <div class="ai-quote">
-                <span class="ai-quote-tag">引用</span>
-                <span class="ai-quote-text" title={quote.text}>
-                  {quote.text.replace(/\s+/g, ' ')}
-                </span>
-                <button
-                  type="button"
-                  class="ai-quote-x"
-                  aria-label="移除引用"
-                  title="移除引用"
-                  onClick={() => (aiQuote.value = null)}
-                >
-                  ×
-                </button>
-              </div>
-            ) : null}
-            {context && !contextDismissed ? (
-              <div class="ai-ctx">
-                <span class="ai-ctx-tag">上下文</span>
-                <span class="ai-ctx-text" title={ctxTitle}>
-                  {ctxLabel}
-                  {ctxPath && context.title ? ` · ${ctxPath}` : ''}
-                  {context.selection ? ` · 已选 ${context.selection.length} 字` : ''}
-                </span>
-                <button
-                  type="button"
-                  class="ai-ctx-x"
-                  aria-label="不附带页面上下文"
-                  title="不附带页面上下文"
-                  onClick={() => setContextDismissed(true)}
-                >
-                  ×
-                </button>
-              </div>
-            ) : null}
             <div class="ai-compose">
-              <div class="ai-compose-left">
-                <div class="ai-controls">
-                  <label class="ai-control">
-                    <span>模型</span>
-                    <select
-                      value={model}
-                      disabled={!status?.available || !status.models.length}
-                      onChange={(e) => void changeModel((e.target as HTMLSelectElement).value)}
-                    >
-                      {!status?.models.some((m) => modelKey(m) === model) && model ? (
-                        <option value={model}>{model}</option>
-                      ) : null}
-                      {(status?.models ?? []).map((m) => (
-                        <option key={modelKey(m)} value={modelKey(m)}>
-                          {m.name || modelKey(m)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label class="ai-control">
-                    <span>权限</span>
-                    <select
-                      value={permissionMode}
-                      disabled={!status?.available}
-                      onChange={(e) =>
-                        void changePermissionMode(
-                          (e.target as HTMLSelectElement).value as AiPermissionMode,
-                        )
-                      }
-                    >
-                      <option value="ask">改动前询问</option>
-                      <option value="allow">全部允许</option>
-                    </select>
-                  </label>
-                </div>
-              </div>
-              <textarea
-                ref={inputRef}
-                rows={1}
-                value={input}
-                placeholder={
-                  !liveSession
-                    ? '历史记录仅可查看'
-                    : status?.available
-                      ? '问点什么…（Enter 发送，Shift+Enter 换行）'
-                      : '助手未连接'
-                }
-                disabled={!status?.available || !liveSession}
-                onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-                    e.preventDefault();
-                    void send(input);
-                  }
-                }}
-              />
-              <div class="ai-compose-bar">
-                {running ? (
-                  <button type="button" class="ai-btn danger ai-send" onClick={() => void stop()}>
-                    停止
-                  </button>
-                ) : (
+              {quote ? (
+                <div class="ai-quote">
+                  <span class="ai-quote-tag">引用</span>
+                  <span class="ai-quote-text" title={quote.text}>
+                    {quote.text.replace(/\s+/g, ' ')}
+                  </span>
                   <button
                     type="button"
-                    class="ai-btn primary ai-send"
-                    disabled={!liveSession || !input.trim() || sending || !status?.available}
-                    onClick={() => void send(input)}
+                    class="ai-quote-x"
+                    aria-label="移除引用"
+                    title="移除引用"
+                    onClick={() => (aiQuote.value = null)}
                   >
-                    {sending ? '发送中…' : '发送'}
+                    ×
                   </button>
-                )}
+                </div>
+              ) : null}
+              {context && !contextDismissed ? (
+                <div class="ai-ctx">
+                  <span class="ai-ctx-tag">上下文</span>
+                  <span class="ai-ctx-text" title={ctxTitle}>
+                    {ctxLabel}
+                    {ctxPath && context.title ? ` · ${ctxPath}` : ''}
+                    {context.selection ? ` · 已选 ${context.selection.length} 字` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    class="ai-ctx-x"
+                    aria-label="不附带页面上下文"
+                    title="不附带页面上下文"
+                    onClick={() => setContextDismissed(true)}
+                  >
+                    ×
+                  </button>
+                </div>
+              ) : null}
+              <div class="ai-compose-row">
+                <div class="ai-compose-left">
+                  <div class="ai-controls">
+                    <label class="ai-control">
+                      <span>模型</span>
+                      <select
+                        value={model}
+                        disabled={!status?.available || !status.models.length}
+                        onChange={(e) => void changeModel((e.target as HTMLSelectElement).value)}
+                      >
+                        {!status?.models.some((m) => modelKey(m) === model) && model ? (
+                          <option value={model}>{model}</option>
+                        ) : null}
+                        {(status?.models ?? []).map((m) => (
+                          <option key={modelKey(m)} value={modelKey(m)}>
+                            {m.name || modelKey(m)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label class="ai-control">
+                      <span>权限</span>
+                      <select
+                        value={permissionMode}
+                        disabled={!status?.available}
+                        onChange={(e) =>
+                          void changePermissionMode(
+                            (e.target as HTMLSelectElement).value as AiPermissionMode,
+                          )
+                        }
+                      >
+                        <option value="ask">改动前询问</option>
+                        <option value="allow">全部允许</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+                <textarea
+                  ref={inputRef}
+                  rows={1}
+                  value={input}
+                  placeholder={
+                    !liveSession
+                      ? '历史记录仅可查看'
+                      : status?.available
+                        ? '问点什么…（Enter 发送，Shift+Enter 换行）'
+                        : '助手未连接'
+                  }
+                  disabled={!status?.available || !liveSession}
+                  onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                      e.preventDefault();
+                      void send(input);
+                    }
+                  }}
+                />
+                <div class="ai-compose-bar">
+                  {running ? (
+                    <button type="button" class="ai-btn danger ai-send" onClick={() => void stop()}>
+                      停止
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      class="ai-btn primary ai-send"
+                      disabled={!liveSession || !input.trim() || sending || !status?.available}
+                      onClick={() => void send(input)}
+                    >
+                      {sending ? '发送中…' : '发送'}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
             <div class="ai-foot-note">

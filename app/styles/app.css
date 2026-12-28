@@ -3912,7 +3912,12 @@ html.ai-expanded .to-top {
   background: transparent;
   box-shadow: none;
   padding: 0;
-  flex-direction: row;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.ai-compose-dock .ai-compose-row {
+  display: flex;
   align-items: flex-end;
   gap: 8px;
 }
@@ -3959,7 +3964,15 @@ html.ai-expanded .to-top {
 }
 .ai-compose-dock .ai-quote,
 .ai-compose-dock .ai-ctx {
-  margin-bottom: 4px;
+  margin-bottom: 0;
+}
+.ai-compose-dock .ai-ctx {
+  align-self: flex-start;
+  max-width: 100%;
+}
+.ai-compose-dock .ai-quote {
+  width: 100%;
+  box-sizing: border-box;
 }
 /* 正文底部留出常驻输入框的空间，避免最后一段被盖住 */
 main {
