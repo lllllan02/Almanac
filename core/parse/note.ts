@@ -11,7 +11,6 @@ export function parseNote(md: string, filePath: string, config: Config): Note {
     source: str(meta, 'source'),
     author: str(meta, 'author'),
     category: str(meta, 'category'),
-    docKind: str(meta, 'kind'),
     areas: list(meta, 'areas'),
     projects: list(meta, 'projects'),
     created: str(meta, 'created'),

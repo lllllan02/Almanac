@@ -10,7 +10,6 @@ interface DocEntry {
   path: string;
   title: string;
   kind: DocKind;
-  docKind: string;
   category: string;
   excerpt: string;
   updated: string;
@@ -30,7 +29,6 @@ const area = signal('');
 const project = signal('');
 const readFilter = signal<'' | 'read' | 'unread'>('');
 const pinnedOnly = signal(false);
-const docKind = signal('');
 
 function unique(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))];
@@ -46,7 +44,6 @@ function entriesOf(): DocEntry[] {
         path: note.path,
         title: note.title,
         kind: 'daily',
-        docKind: note.docKind || '文档',
         category: note.category,
         excerpt: note.excerpt,
         updated: note.updated ?? '',
@@ -63,7 +60,6 @@ function entriesOf(): DocEntry[] {
         path: note.path,
         title: note.title,
         kind: 'note',
-        docKind: note.docKind || '文档',
         category: note.category,
         excerpt: note.excerpt,
         updated: note.updated ?? '',
@@ -90,7 +86,7 @@ export function DocumentsPage() {
     const qs = location.hash.split('?')[1] ?? '';
     const params = new URLSearchParams(qs);
     pinnedOnly.value = params.get('pinned') === '1';
-    docKind.value = params.get('kind') ?? '';
+    area.value = params.get('area') ?? '';
   }, [route.value]);
   usePageHead(() => <h1>文档</h1>, []);
   const entries = entriesOf();
@@ -107,7 +103,6 @@ export function DocumentsPage() {
   const keyword = query.value.toLowerCase().trim();
   const filtered = entries.filter((entry) => {
     if (category.value && entry.category !== category.value) return false;
-    if (docKind.value && entry.docKind !== docKind.value) return false;
     if (readFilter.value === 'read' && !entry.read) return false;
     if (readFilter.value === 'unread' && entry.read) return false;
     if (pinnedOnly.value && !(entry.kind === 'note' && entry.pinned)) return false;
@@ -137,9 +132,8 @@ export function DocumentsPage() {
     area.value = '';
     project.value = '';
     readFilter.value = '';
-    if (pinnedOnly.value || docKind.value) {
+    if (pinnedOnly.value || area.value) {
       pinnedOnly.value = false;
-      docKind.value = '';
       location.hash = '#/documents';
     }
   };
@@ -166,15 +160,6 @@ export function DocumentsPage() {
           <option value="">全部阅读状态</option>
           <option value="read">已读</option>
           <option value="unread">未读</option>
-        </select>
-        <select
-          aria-label="类型"
-          value={docKind.value}
-          onChange={(e) => (docKind.value = (e.target as HTMLSelectElement).value)}
-        >
-          <option value="">全部类型</option>
-          <option value="文档">文档</option>
-          <option value="资料">资料</option>
         </select>
         <select
           aria-label="分类"

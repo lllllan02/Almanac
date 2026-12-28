@@ -495,7 +495,6 @@ export class Store {
           pinned: n.pinned,
           daily: isDailyNotePath(n.path),
           category: noteCategory(n),
-          docKind: n.docKind,
           areas: noteAreas(n),
           projects: noteProjects(n),
           excerpt: leadOf(n.body),
