@@ -45,7 +45,6 @@ test('workspace：每日学习笔记、分类和摘要', async () => {
       areas: string[];
       projects: string[];
       excerpt: string;
-      takeaway: string;
       questionCount: number;
     }[];
     const daily = notes.find((n) => n.path === 'learning/daily/2026-12-01.md');
@@ -61,7 +60,6 @@ test('workspace：每日学习笔记、分类和摘要', async () => {
     assert.equal(topic.daily, false);
     assert.equal(topic.category, '专题');
     assert.deepEqual(topic.projects, []);
-    assert.equal(topic.takeaway, '边界在于是否描述配置。');
   });
 });
 

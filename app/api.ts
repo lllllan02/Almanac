@@ -64,7 +64,6 @@ export interface Summary {
       areas: string[];
       projects: string[];
       excerpt: string;
-      takeaway: string;
       questionCount: number;
     }[];
   };

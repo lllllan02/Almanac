@@ -104,20 +104,6 @@ function leadOf(body: string): string {
   return clip(plainText(lines.join(' ')), 128);
 }
 
-/** 结论句：只取「一句话 / 要记住的」这类明确写出的结论小节，不从不相关段落里猜 */
-function takeawayOf(body: string): string {
-  const sections = bodyBlocks(body);
-  const picked = sections.find((section) =>
-    /一句话|要记住|记住|下次|结论|小结|习惯/.test(section.head),
-  );
-  if (!picked) return '';
-  const text = plainText(
-    picked.body.split('\n').find((line) => line.trim() && !line.trim().startsWith('-')) ??
-      picked.body,
-  );
-  return clip(text, 160);
-}
-
 function noteCategory(note: Note): string {
   return note.category.trim() || '专题';
 }
@@ -498,7 +484,6 @@ export class Store {
           areas: noteAreas(n),
           projects: noteProjects(n),
           excerpt: leadOf(n.body),
-          takeaway: takeawayOf(n.body),
           questionCount: bodyBlocks(n.body).filter((s) => /^\d+[.、]\s*/.test(s.head)).length,
         })),
       },

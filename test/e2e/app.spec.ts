@@ -327,7 +327,6 @@ test('文档页：笔记正文和标题', async ({ page }) => {
   await expect(
     page.locator('.knowledge-article article.md h2', { hasText: '一句话' }),
   ).toBeVisible();
-  await expect(page.locator('.knowledge-article .ws-aside')).toContainText('边界在于是否描述配置');
   expect(errors).toEqual([]);
 });
 

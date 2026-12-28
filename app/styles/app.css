@@ -2288,22 +2288,6 @@ a.cal-cell.is-today:hover {
   font-size: 15.5px;
   line-height: 1.9;
 }
-.knowledge-article .ws-aside {
-  margin: 24px 0 0;
-  padding: 16px 20px;
-  border-left: 0;
-  background: linear-gradient(160deg, #eaf2ee, #f2f6f2);
-  border-radius: 16px;
-  font-size: 13.5px;
-  line-height: 1.75;
-  color: var(--ink-2);
-}
-.ws-aside h3 {
-  margin: 0 0 3px;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--primary-strong);
-}
 .knowledge-article .backlinks {
   margin: 32px 0 0;
   padding: 16px 20px;

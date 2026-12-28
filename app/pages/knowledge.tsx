@@ -7,32 +7,6 @@ import { canFilter, usePageHead } from '../layout.tsx';
 import { docHref } from '../router.ts';
 import { getDoc, index, revision } from '../store.ts';
 
-/** 若正文某段与自动提取的结论句相同，渲染时去掉正文里的那份，由「记住这一点」卡片承载 */
-function stripDuplicateTakeaway(takeaway: string, html: string): string {
-  const el = document.createElement('div');
-  el.innerHTML = html;
-  const compact = (s: string) => s.replace(/\s+/g, '');
-  const target = compact(takeaway);
-  let changed = false;
-  for (const node of el.querySelectorAll('p, li, blockquote')) {
-    if (compact(node.textContent ?? '') === target) {
-      node.remove();
-      changed = true;
-    }
-  }
-  return changed ? el.innerHTML : html;
-}
-
-function dropEmptyHeadings(root: HTMLElement): void {
-  for (const heading of root.querySelectorAll('h2, h3, h4')) {
-    let next = heading.nextElementSibling;
-    while (next && !/^H[2-4]$/.test(next.tagName) && !(next.textContent ?? '').trim()) {
-      next = next.nextElementSibling;
-    }
-    if (!next || /^H[2-4]$/.test(next.tagName)) heading.remove();
-  }
-}
-
 function useDocPayload(path: string | undefined): DocPayload | null {
   const [payload, setPayload] = useState<DocPayload | null>(null);
   useEffect(() => {
@@ -110,32 +84,17 @@ export function KnowledgeArticle({ path }: { path: string }) {
     );
   }
 
-  const docHtml = payload?.html ?? '';
-  let bodyHtml = note.takeaway ? stripDuplicateTakeaway(note.takeaway, docHtml) : docHtml;
-  if (note.takeaway && bodyHtml !== docHtml) {
-    const el = document.createElement('div');
-    el.innerHTML = bodyHtml;
-    dropEmptyHeadings(el);
-    bodyHtml = el.innerHTML;
-  }
-
   return (
     <div class="knowledge-article">
       {payload ? (
         <Annotations
           path={note.path}
-          html={bodyHtml}
+          html={payload.html ?? ''}
           writable={!payload.foreign && note.path.startsWith('learning/')}
         />
       ) : (
         <p class="ws-empty">加载中…</p>
       )}
-      {note.takeaway ? (
-        <aside class="ws-aside">
-          <h3>记住这一点</h3>
-          <p>{note.takeaway}</p>
-        </aside>
-      ) : null}
       {payload?.backlinks?.length ? (
         <section class="doc-group backlinks">
           <div class="doc-group-head">
