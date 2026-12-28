@@ -4,6 +4,7 @@ import type {
   AiEvent,
   AiMessage,
   AiPermissionMode,
+  AiQuote,
   AiStatus,
 } from '../core/ai.ts';
 import type { AiProvider } from './ai.ts';
@@ -96,12 +97,17 @@ export class FakeAiProvider implements AiProvider {
     return parts.join('；');
   }
 
-  async prompt(sessionID: string, text: string, context?: AiContext): Promise<void> {
+  async prompt(
+    sessionID: string,
+    text: string,
+    context?: AiContext,
+    quote?: AiQuote,
+  ): Promise<void> {
     const session = this.sessions.get(sessionID);
     if (!session) throw new Error('会话不存在');
     const userID = `u-${++this.seq}`;
     const assistantID = `a-${++this.seq}`;
-    session.messages.push({ id: userID, role: 'user', text });
+    session.messages.push({ id: userID, role: 'user', text, quote });
 
     const needsApproval =
       session.permissions === 'ask' && /写|改|删除|运行|命令|shell|edit|write/i.test(text);
@@ -215,6 +221,10 @@ export class FakeAiProvider implements AiProvider {
 
   async messages(sessionID: string): Promise<AiMessage[]> {
     return structuredClone(this.sessions.get(sessionID)?.messages ?? []);
+  }
+
+  hasSession(sessionID: string): boolean {
+    return this.sessions.has(sessionID);
   }
 
   subscribe(listener: (event: AiEvent) => void): () => void {

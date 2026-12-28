@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
-import type { AiContext, AiDecision, AiPermissionMode } from '../core/ai.ts';
+import type { AiContext, AiDecision, AiPermissionMode, AiQuote } from '../core/ai.ts';
 import {
   AnnotationError,
   addAnnotation,
@@ -11,6 +11,7 @@ import {
 import { renderMarkdown } from '../core/markdown/render.ts';
 import { setReadMark } from '../core/read.ts';
 import type { AiProvider } from './ai.ts';
+import type { AiHistory } from './ai-history.ts';
 import type { Store } from './index.ts';
 import { Repo } from './repo.ts';
 
@@ -116,6 +117,7 @@ async function handleAi(
   url: URL,
   ai: AiProvider | undefined,
   store: Store,
+  history?: AiHistory,
 ): Promise<void> {
   if (!ai) return json(res, 503, { error: '助手未配置' });
   const p = url.pathname;
@@ -123,6 +125,9 @@ async function handleAi(
 
   if (p === '/api/ai/status' && method === 'GET') {
     return json(res, 200, await ai.status());
+  }
+  if (p === '/api/ai/sessions' && method === 'GET') {
+    return json(res, 200, { sessions: history?.list() ?? [] });
   }
   if (p === '/api/ai/events' && method === 'GET') {
     res.writeHead(200, {
@@ -145,6 +150,7 @@ async function handleAi(
     const model = str(body.model);
     try {
       const id = await ai.create({ title, model, permissions });
+      history?.ensure(id, { title, model, permissions });
       return json(res, 200, { id });
     } catch (err) {
       return json(res, 502, { error: err instanceof Error ? err.message : String(err) });
@@ -171,20 +177,14 @@ async function handleAi(
       }
       if (!ai.configure) return json(res, 501, { error: '当前助手不支持修改配置' });
       await ai.configure(sessionID, input);
-      return json(res, 200, { ok: true });
-    }
-    if (!action && method === 'PATCH') {
-      const body = await readJson(req);
-      const input: { model?: string; permissions?: AiPermissionMode } = {};
-      if (typeof body.model === 'string' && body.model) input.model = body.model;
-      if (body.permissions === 'ask' || body.permissions === 'allow') {
-        input.permissions = body.permissions;
-      }
-      if (input.model || input.permissions) await ai.configure?.(sessionID, input);
+      history?.configure(sessionID, input);
       return json(res, 200, { ok: true });
     }
     if (action === 'messages' && method === 'GET') {
-      return json(res, 200, { messages: await ai.messages(sessionID) });
+      const live = ai.hasSession ? ai.hasSession(sessionID) : true;
+      let messages = live ? await ai.messages(sessionID) : [];
+      if (!messages.length) messages = history?.messages(sessionID) ?? [];
+      return json(res, 200, { messages, live });
     }
     if (action === 'prompt' && method === 'POST') {
       const body = await readJson(req);
@@ -198,7 +198,18 @@ async function handleAi(
         selection: str(rawContext.selection).slice(0, 4000) || undefined,
         route: str(rawContext.route).slice(0, 200) || undefined,
       };
-      await ai.prompt(sessionID, text, context);
+      const rawQuote = (body.quote ?? null) as Record<string, unknown> | null;
+      const quoteText =
+        rawQuote && typeof rawQuote === 'object' ? str(rawQuote.text).slice(0, 4000) : '';
+      const quote: AiQuote | undefined = quoteText
+        ? {
+            text: quoteText,
+            path: str(rawQuote?.path).slice(0, 300) || undefined,
+            title: str(rawQuote?.title).slice(0, 200) || undefined,
+          }
+        : undefined;
+      await ai.prompt(sessionID, text, context, quote);
+      history?.retitle(sessionID, text);
       return json(res, 200, { ok: true });
     }
     if (action === 'interrupt' && method === 'POST') {
@@ -369,12 +380,18 @@ export async function handle(
   req: IncomingMessage,
   res: ServerResponse,
   store: Store,
-  opts: { root: string; events: EventHub; publicDir: string; ai?: AiProvider },
+  opts: {
+    root: string;
+    events: EventHub;
+    publicDir: string;
+    ai?: AiProvider;
+    history?: AiHistory;
+  },
 ): Promise<void> {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
   const p = url.pathname;
 
-  if (p.startsWith('/api/ai/')) return handleAi(req, res, url, opts.ai, store);
+  if (p.startsWith('/api/ai/')) return handleAi(req, res, url, opts.ai, store, opts.history);
   if (p === '/api/index') return json(res, 200, store.summary());
   if (p === '/api/days') {
     const from = url.searchParams.get('from') ?? '';

@@ -203,3 +203,36 @@ test.describe('Almanac 助手（假后端）', () => {
     await expect(panel.locator('button', { hasText: '发送' })).toBeDisabled();
   });
 });
+
+test('助手：刷新页面与历史对话里都能看到之前的记录', async ({ page }) => {
+  await page.goto('/#/');
+  await page.locator('.ai-toggle').click();
+  const panel = page.locator('.ai-panel');
+  const textarea = panel.locator('textarea');
+  await textarea.fill('记住这个历史问题');
+  await textarea.press('Enter');
+  await expect(panel.locator('.ai-msg.assistant .md')).toContainText('假助手', {
+    timeout: 10_000,
+  });
+  await expect(panel.locator('button', { hasText: '发送' })).toBeVisible();
+
+  // 刷新后恢复上次会话
+  await page.reload();
+  await page.locator('.ai-toggle').click();
+  await expect(panel.locator('.ai-msg.user .ai-bubble')).toContainText('记住这个历史问题');
+  await expect(panel.locator('.ai-msg.assistant .md')).toContainText('假助手', {
+    timeout: 10_000,
+  });
+
+  // 新对话清空当前视图，但旧会话留在历史里
+  await panel.locator('header button', { hasText: '新对话' }).click();
+  await expect(panel.locator('.ai-msg')).toHaveCount(0);
+  await panel.locator('header button', { hasText: '历史' }).click();
+  const item = panel.locator('.ai-history-item', { hasText: '记住这个历史问题' });
+  await expect(item).toContainText('记住这个历史问题');
+  await item.click();
+  await expect(panel.locator('.ai-msg.user .ai-bubble')).toContainText('记住这个历史问题');
+  await expect(panel.locator('.ai-msg.assistant .md')).toContainText('假助手', {
+    timeout: 10_000,
+  });
+});

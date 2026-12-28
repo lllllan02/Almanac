@@ -29,12 +29,13 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'node server/main.ts',
+    command: 'rm -f /tmp/almanac-e2e-ai-history.json && node server/main.ts',
     url: `http://127.0.0.1:${PORT}/api/index`,
     env: {
       PORT: String(PORT),
       LOG_ROOT: path.resolve('test/fixtures/repo'),
       ALMANAC_AI_FAKE: process.env.ALMANAC_AI_FAKE,
+      ALMANAC_AI_HISTORY: '/tmp/almanac-e2e-ai-history.json',
     },
     reuseExistingServer: true,
     timeout: 180_000,

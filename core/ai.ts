@@ -37,12 +37,18 @@ export interface AiTool {
   error?: string;
 }
 
+export interface AiQuote {
+  text: string;
+  path?: string;
+  title?: string;
+}
+
 export interface AiMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
   /** 这条提问附带的正文引用，发出去后在气泡里保留 */
-  quote?: { text: string; path?: string; title?: string };
+  quote?: AiQuote;
   reasoning?: string;
   tools?: AiTool[];
 }

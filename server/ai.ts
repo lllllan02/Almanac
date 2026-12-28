@@ -8,6 +8,7 @@ import type {
   AiMessage,
   AiModel,
   AiPermissionMode,
+  AiQuote,
   AiStatus,
   AiTool,
 } from '../core/ai.ts';
@@ -24,10 +25,12 @@ export interface AiProvider {
     sessionID: string,
     input: { model?: string; permissions?: AiPermissionMode },
   ): Promise<void>;
-  prompt(sessionID: string, text: string, context?: AiContext): Promise<void>;
+  prompt(sessionID: string, text: string, context?: AiContext, quote?: AiQuote): Promise<void>;
   interrupt(sessionID: string): Promise<void>;
   replyPermission(sessionID: string, requestID: string, decision: AiDecision): Promise<void>;
   messages(sessionID: string): Promise<AiMessage[]>;
+  /** provider 进程里是否还留着这个会话（重启后历史会话只能看不能继续） */
+  hasSession?(sessionID: string): boolean;
   /** 订阅归一化事件；返回取消订阅函数 */
   subscribe(listener: (event: AiEvent) => void): () => void;
   closeSession?(sessionID: string): Promise<void>;
@@ -764,14 +767,19 @@ export class AcpProvider implements AiProvider {
     });
   }
 
-  async prompt(sessionID: string, text: string, context?: AiContext): Promise<void> {
+  async prompt(
+    sessionID: string,
+    text: string,
+    context?: AiContext,
+    quote?: AiQuote,
+  ): Promise<void> {
     const session = this.sessions.get(sessionID);
     if (!session) throw new Error('会话不存在');
     if (session.active) throw new Error('上一条消息还在回答，先停止或等它结束');
     await this.ensureStarted();
     const userText = formatPrompt(text, context);
     const userID = `u-${++this.seq}`;
-    session.messages.push({ id: userID, role: 'user', text });
+    session.messages.push({ id: userID, role: 'user', text, quote });
     const turn: Turn = { id: `a-${++this.seq}`, created: false };
     session.turn = turn;
     session.active = true;
@@ -860,6 +868,10 @@ export class AcpProvider implements AiProvider {
 
   async messages(sessionID: string): Promise<AiMessage[]> {
     return structuredClone(this.sessions.get(sessionID)?.messages ?? []);
+  }
+
+  hasSession(sessionID: string): boolean {
+    return this.sessions.has(sessionID);
   }
 
   subscribe(listener: (event: AiEvent) => void): () => void {

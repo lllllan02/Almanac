@@ -88,6 +88,63 @@ async function post(url: string, body: unknown, method = 'POST') {
   });
 }
 
+test('ai：会话历史落盘，刷新或重启服务后仍能查看', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'almanac-ai-history-'));
+  await cp(FIXTURE, root, { recursive: true });
+  const historyPath = path.join(root, '..', `${path.basename(root)}.history.json`);
+  const ai = new FakeAiProvider({ cwd: '/tmp/content' });
+  const first = await startViewer({ root, port: 0, ai, historyPath });
+  let sid = '';
+  try {
+    const created = await (
+      await post(`${first.url}/api/ai/session`, { permissions: 'ask' })
+    ).json();
+    sid = created.id as string;
+    const done = readAiEvents(
+      `${first.url}/api/ai/events`,
+      (e) => e.type === 'execution' && e.sessionID === sid && e.state === 'succeeded',
+      5000,
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    await post(`${first.url}/api/ai/session/${sid}/prompt`, {
+      text: '第一问：这份文档讲了什么',
+      quote: { text: '引用原文', path: 'learning/notes/foo.md', title: '示例笔记' },
+    });
+    await done;
+    await new Promise((r) => setTimeout(r, 100));
+    const list = await (await fetch(`${first.url}/api/ai/sessions`)).json();
+    assert.equal(list.sessions.length, 1);
+    assert.match(list.sessions[0].title, /第一问/);
+    assert.ok(list.sessions[0].messageCount >= 2);
+    const messages = await (await fetch(`${first.url}/api/ai/session/${sid}/messages`)).json();
+    assert.equal(messages.live, true);
+    assert.equal(messages.messages[0].quote.text, '引用原文');
+  } finally {
+    await first.close();
+  }
+
+  const second = await startViewer({
+    root,
+    port: 0,
+    ai: new FakeAiProvider({ cwd: '/tmp/content' }),
+    historyPath,
+  });
+  try {
+    const list = await (await fetch(`${second.url}/api/ai/sessions`)).json();
+    assert.equal(list.sessions.length, 1);
+    assert.equal(list.sessions[0].id, sid);
+    const messages = await (await fetch(`${second.url}/api/ai/session/${sid}/messages`)).json();
+    assert.equal(messages.live, false);
+    assert.equal(messages.messages.length >= 2, true);
+    assert.equal(messages.messages[0].quote.title, '示例笔记');
+    assert.match(messages.messages[1].text, /假助手的回答/);
+  } finally {
+    await second.close();
+    await rm(root, { recursive: true, force: true });
+    await rm(historyPath, { force: true });
+  }
+});
+
 test('ai：状态、创建会话并流式收到回答', async () => {
   const ai = new FakeAiProvider({ cwd: '/tmp/content' });
   await withViewer(ai, async (viewer) => {

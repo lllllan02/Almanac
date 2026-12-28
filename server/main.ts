@@ -1,11 +1,14 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { createServer, type Server, type ServerResponse } from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../core/config.ts';
 import { AcpProvider, type AiProvider } from './ai.ts';
 import { FakeAiProvider } from './ai-fake.ts';
+import { AiHistory } from './ai-history.ts';
 import { handle } from './api.ts';
 import { Store } from './index.ts';
 import { Repo, resolveRoot } from './repo.ts';
@@ -58,6 +61,14 @@ export interface ViewerOptions {
   watch?: boolean;
   /** 助手后端；传 false 关闭助手，不传则用本机 OpenCode 服务 */
   ai?: AiProvider | false;
+  /** 助手历史文件路径；false 关闭落盘。不传时按环境自动选 */
+  historyPath?: string | false;
+}
+
+function defaultHistoryPath(root: string): string {
+  const state = process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local/state');
+  const key = createHash('sha1').update(root).digest('hex').slice(0, 12);
+  return path.join(state, 'almanac', 'ai', `${key}.json`);
 }
 
 /** 监听仓库内容变化，更新索引并推送事件 */
@@ -177,9 +188,19 @@ export async function startViewer(options: ViewerOptions = {}): Promise<Viewer> 
     });
   }
 
+  let historyPath: string | false;
+  if (options.historyPath !== undefined) historyPath = options.historyPath;
+  else if (process.env.ALMANAC_AI_HISTORY === '0') historyPath = false;
+  else if (process.env.ALMANAC_AI_HISTORY)
+    historyPath = path.resolve(process.env.ALMANAC_AI_HISTORY);
+  else if (options.ai) historyPath = false;
+  else historyPath = defaultHistoryPath(root);
+  const history = ai && historyPath !== false ? await AiHistory.open(historyPath, root) : undefined;
+  if (ai && history) history.attach(ai);
+
   const server = createServer(async (req, res) => {
     try {
-      await handle(req, res, store, { root, events, publicDir, ai });
+      await handle(req, res, store, { root, events, publicDir, ai, history });
     } catch (err) {
       if (!res.headersSent) {
         res.writeHead(500, { 'content-type': 'application/json; charset=utf-8' });
@@ -205,13 +226,14 @@ export async function startViewer(options: ViewerOptions = {}): Promise<Viewer> 
     store,
     events,
     url: `http://${host}:${actualPort}`,
-    close: () =>
-      new Promise<void>((resolve) => {
-        stopWatch();
-        events.close();
-        void ai?.close();
-        server.close(() => resolve());
-      }),
+    close: async () => {
+      stopWatch();
+      events.close();
+      if (ai && history) history.detach(ai);
+      await ai?.close();
+      await history?.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
   };
 }
 

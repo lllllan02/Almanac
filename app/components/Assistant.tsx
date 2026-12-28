@@ -24,6 +24,38 @@ const MAX_WIDTH = 760;
 /** 停靠时正文至少留出的宽度 */
 const MIN_PAGE_WIDTH = 640;
 const WIDTH_STORAGE_KEY = 'almanac.ai.width';
+const SESSION_STORAGE_KEY = 'almanac.ai.session';
+
+interface AiSessionSummary {
+  id: string;
+  title: string;
+  updated: string;
+  messageCount: number;
+}
+
+function loadStoredSession(): string {
+  try {
+    return localStorage.getItem(SESSION_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function storeSession(id: string): void {
+  try {
+    if (id) localStorage.setItem(SESSION_STORAGE_KEY, id);
+    else localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // 隐私模式等读不到 localStorage
+  }
+}
+
+function formatHistoryTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 const modelKey = (m: { providerID: string; id: string; value?: string }) =>
   m.value ?? `${m.providerID}/${m.id}`;
@@ -249,11 +281,7 @@ function MessageView({
   return (
     <div class="ai-msg assistant">
       {message.reasoning || message.tools?.length ? (
-        <ProcessBlock
-          reasoning={message.reasoning}
-          tools={message.tools}
-          streaming={streaming}
-        />
+        <ProcessBlock reasoning={message.reasoning} tools={message.tools} streaming={streaming} />
       ) : null}
       {message.text ? <AssistantText sessionID={sessionID} text={message.text} /> : null}
       {streaming && !message.text && !message.tools?.length && !message.reasoning ? (
@@ -411,6 +439,9 @@ export function Assistant() {
   const [expanded, setExpanded] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
   const [elapsed, setElapsed] = useState(0);
+  const [history, setHistory] = useState<AiSessionSummary[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [liveSession, setLiveSession] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const sessionRef = useRef('');
@@ -465,6 +496,51 @@ export function Assistant() {
     };
   }, [open, status]);
 
+  const loadHistory = async () => {
+    try {
+      const out = await fetch('/api/ai/sessions').then(
+        (res) => res.json() as Promise<{ sessions?: AiSessionSummary[] }>,
+      );
+      setHistory(Array.isArray(out.sessions) ? out.sessions : []);
+    } catch {
+      // 历史加载失败不挡住当前对话
+    }
+  };
+
+  // 打开助手时恢复上次会话，并拉一次历史列表
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    void loadHistory();
+    if (sessionRef.current) return;
+    const saved = loadStoredSession();
+    if (!saved) return;
+    fetch(`/api/ai/session/${encodeURIComponent(saved)}/messages`)
+      .then(
+        (res) => res.json() as Promise<{ messages?: AiMessage[]; live?: boolean; error?: string }>,
+      )
+      .then((out) => {
+        if (!alive || sessionRef.current) return;
+        const msgs = Array.isArray(out.messages) ? out.messages : [];
+        if (!msgs.length) {
+          storeSession('');
+          return;
+        }
+        sessionRef.current = saved;
+        runningSessionRef.current = saved;
+        setSessionID(saved);
+        setMessages(msgs);
+        setLiveSession(out.live !== false);
+        forceScrollRef.current = true;
+      })
+      .catch(() => {
+        // 读不到就保持空对话
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+
   // 事件流：只认当前会话
   useEffect(() => {
     if (!open) return;
@@ -480,6 +556,7 @@ export function Assistant() {
         } else {
           setRunning(false);
           if (event.state === 'failed') setError(event.error || '助手执行失败');
+          void loadHistory();
         }
       } else if (event.type === 'text' || event.type === 'reasoning') {
         setMessages((prev) => {
@@ -675,13 +752,15 @@ export function Assistant() {
     });
     sessionRef.current = out.id;
     setSessionID(out.id);
+    setLiveSession(true);
+    storeSession(out.id);
     return out.id;
   };
 
   const send = async (text: string) => {
     const question = text.trim();
     if (!question || sending || running) return;
-    if (!status?.available) return;
+    if (!status?.available || !liveSession) return;
     setSending(true);
     setError('');
     try {
@@ -708,6 +787,7 @@ export function Assistant() {
       await postJson(`/api/ai/session/${encodeURIComponent(sid)}/prompt`, {
         text: question,
         context: ctx ?? {},
+        quote: sentQuote,
       });
       setRunning(true);
       inputRef.current?.focus();
@@ -740,20 +820,49 @@ export function Assistant() {
   };
 
   const newSession = async () => {
-    const old = sessionRef.current;
     sessionRef.current = '';
     setSessionID('');
     setMessages([]);
     setPermissions([]);
     setRunning(false);
     setError('');
+    setLiveSession(true);
+    setShowHistory(false);
     aiQuote.value = null;
+    storeSession('');
     atBottomRef.current = true;
     setAtBottom(true);
-    if (old) {
-      fetch(`/api/ai/session/${encodeURIComponent(old)}`, { method: 'DELETE' }).catch(() => {});
-    }
     inputRef.current?.focus();
+  };
+
+  const openSession = async (id: string) => {
+    if (running || sending) return;
+    try {
+      const out = await fetch(`/api/ai/session/${encodeURIComponent(id)}/messages`).then(
+        (res) => res.json() as Promise<{ messages?: AiMessage[]; live?: boolean; error?: string }>,
+      );
+      sessionRef.current = id;
+      runningSessionRef.current = id;
+      setSessionID(id);
+      setMessages(Array.isArray(out.messages) ? out.messages : []);
+      setLiveSession(out.live !== false);
+      setPermissions([]);
+      setRunning(false);
+      setError('');
+      setShowHistory(false);
+      storeSession(id);
+      forceScrollRef.current = true;
+      atBottomRef.current = true;
+      setAtBottom(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const toggleHistory = () => {
+    const next = !showHistory;
+    setShowHistory(next);
+    if (next) void loadHistory();
   };
 
   const changeModel = async (next: string) => {
@@ -814,6 +923,15 @@ export function Assistant() {
         <div class="ai-head-actions">
           <button
             type="button"
+            class={`ai-icon-btn${showHistory ? ' active' : ''}`}
+            title="历史对话"
+            aria-pressed={showHistory}
+            onClick={toggleHistory}
+          >
+            历史
+          </button>
+          <button
+            type="button"
             class="ai-icon-btn"
             title="新对话"
             onClick={() => void newSession()}
@@ -853,70 +971,97 @@ export function Assistant() {
       ) : null}
 
       <div class="ai-list-wrap">
-        <div class="ai-list" ref={listRef} onScroll={onListScroll}>
-          <div
-            class={`ai-stream${!messages.length && status?.available ? ' empty' : ''}`}
-            aria-live="polite"
-          >
-            {!messages.length && status?.available ? (
-              <div class="ai-empty">
-                <span class="ai-empty-mark" aria-hidden="true" />
-                <h3>有什么可以帮你？</h3>
-                <p>我可以读这个仓库里的日志、任务和文档；需要改动文件或执行命令时会先问你。</p>
-                <div class="ai-sugs">
-                  {SUGGESTIONS.map((s) => (
-                    <button
-                      type="button"
-                      key={s}
-                      class="ai-sug"
-                      disabled={running || sending}
-                      onClick={() => void send(s)}
-                    >
-                      <span>{s}</span>
-                      <span class="ai-sug-arrow" aria-hidden="true">
-                        →
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            {messages.map((msg) => (
-              <MessageView
-                key={msg.id}
-                sessionID={sessionID}
-                message={msg}
-                streaming={running && msg.role === 'assistant' && msg === lastMessage}
-              />
-            ))}
-            {running && lastMessage?.role !== 'assistant' ? (
-              <div class="ai-msg assistant">
-                <div class="ai-wait" role="status">
-                  <span class="ai-typing" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
+        {showHistory ? (
+          <section class="ai-history" aria-label="历史对话">
+            {history.length ? (
+              history.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  class={`ai-history-item${item.id === sessionID ? ' active' : ''}`}
+                  onClick={() => void openSession(item.id)}
+                >
+                  <span class="ai-history-title">{item.title}</span>
+                  <span class="ai-history-meta">
+                    {formatHistoryTime(item.updated)} · {item.messageCount} 条消息
                   </span>
-                  正在思考{elapsed > 0 ? `… ${elapsed}s` : '…'}
+                </button>
+              ))
+            ) : (
+              <p class="ai-history-empty">还没有历史对话。</p>
+            )}
+          </section>
+        ) : (
+          <div class="ai-list" ref={listRef} onScroll={onListScroll}>
+            <div
+              class={`ai-stream${!messages.length && status?.available ? ' empty' : ''}`}
+              aria-live="polite"
+            >
+              {!messages.length && status?.available ? (
+                <div class="ai-empty">
+                  <span class="ai-empty-mark" aria-hidden="true" />
+                  <h3>有什么可以帮你？</h3>
+                  <p>我可以读这个仓库里的日志、任务和文档；需要改动文件或执行命令时会先问你。</p>
+                  <div class="ai-sugs">
+                    {SUGGESTIONS.map((s) => (
+                      <button
+                        type="button"
+                        key={s}
+                        class="ai-sug"
+                        disabled={running || sending}
+                        onClick={() => void send(s)}
+                      >
+                        <span>{s}</span>
+                        <span class="ai-sug-arrow" aria-hidden="true">
+                          →
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ) : null}
-            {permissions.map((permission) => (
-              <PermissionCard
-                key={permission.id}
-                permission={permission}
-                onDecide={(decision) => void decide(permission, decision)}
-              />
-            ))}
+              ) : null}
+              {messages.map((msg) => (
+                <MessageView
+                  key={msg.id}
+                  sessionID={sessionID}
+                  message={msg}
+                  streaming={running && msg.role === 'assistant' && msg === lastMessage}
+                />
+              ))}
+              {running && lastMessage?.role !== 'assistant' ? (
+                <div class="ai-msg assistant">
+                  <div class="ai-wait" role="status">
+                    <span class="ai-typing" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                    </span>
+                    正在思考{elapsed > 0 ? `… ${elapsed}s` : '…'}
+                  </div>
+                </div>
+              ) : null}
+              {permissions.map((permission) => (
+                <PermissionCard
+                  key={permission.id}
+                  permission={permission}
+                  onDecide={(decision) => void decide(permission, decision)}
+                />
+              ))}
+            </div>
           </div>
-        </div>
-        {!atBottom && messages.length ? (
+        )}
+        {!showHistory && !atBottom && messages.length ? (
           <button type="button" class="ai-jump" onClick={scrollToBottom}>
             回到底部 ↓
           </button>
         ) : null}
       </div>
 
+      {!liveSession ? (
+        <div class="ai-archived" role="status">
+          这是历史记录，仅可查看；点「新对话」继续提问。
+        </div>
+      ) : null}
       {error ? <div class="ai-error">{error}</div> : null}
 
       <footer class="ai-foot">
@@ -963,9 +1108,13 @@ export function Assistant() {
               rows={1}
               value={input}
               placeholder={
-                status?.available ? '问点什么…（Enter 发送，Shift+Enter 换行）' : '助手未连接'
+                !liveSession
+                  ? '历史记录仅可查看'
+                  : status?.available
+                    ? '问点什么…（Enter 发送，Shift+Enter 换行）'
+                    : '助手未连接'
               }
-              disabled={!status?.available}
+              disabled={!status?.available || !liveSession}
               onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -1017,7 +1166,7 @@ export function Assistant() {
                 <button
                   type="button"
                   class="ai-btn primary ai-send"
-                  disabled={!input.trim() || sending || !status?.available}
+                  disabled={!liveSession || !input.trim() || sending || !status?.available}
                   onClick={() => void send(input)}
                 >
                   {sending ? '发送中…' : '发送'}
