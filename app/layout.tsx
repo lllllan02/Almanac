@@ -18,6 +18,8 @@ import { index, loading, revision } from './store.ts';
 import { esc, Icon, tagLabel } from './utils.tsx';
 
 export const pageHead = signal<ComponentChildren>(null);
+/** 文档正文里的批注入口，显示在页头操作区，和阅读完成并排 */
+export const docAction = signal<{ count: number; open: () => void } | null>(null);
 export const canFilter = signal(false);
 const paletteOpen = signal(false);
 const helpOpen = signal(false);
@@ -705,8 +707,13 @@ export function Layout({ children }: { children: ComponentChildren }) {
         <Topbar />
         <main>
           <div class="page">
-            <div id="pagehead" class="page-head">
+            <div id="pagehead" class={`page-head${docAction.value ? ' has-actions' : ''}`}>
               {pageHead.value}
+              {docAction.value ? (
+                <button type="button" class="annot-open" onClick={() => docAction.value?.open()}>
+                  批注 <span>{docAction.value.count}</span>
+                </button>
+              ) : null}
             </div>
             {canFilter.value ? (
               <div class="filter-dock">

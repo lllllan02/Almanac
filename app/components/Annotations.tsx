@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AnnotationSave } from '../api.ts';
 import { saveAnnotation } from '../api.ts';
-import { say } from '../layout.tsx';
+import { docAction, say } from '../layout.tsx';
 import { clearDocCache } from '../store.ts';
 
 interface NoteItem {
@@ -126,6 +126,13 @@ export function Annotations({
     };
   }, [html, writable]);
 
+  useEffect(() => {
+    docAction.value = items.length ? { count: items.length, open: () => setDrawer(true) } : null;
+    return () => {
+      docAction.value = null;
+    };
+  }, [items.length]);
+
   const item = active ? items.find((entry) => entry.id === active.id) : undefined;
 
   const submit = async () => {
@@ -177,14 +184,6 @@ export function Annotations({
 
   return (
     <div class="doc-annot">
-      {items.length ? (
-        <div class="annot-bar">
-          <button type="button" class="annot-open" onClick={() => setDrawer(true)}>
-            批注 <span>{items.length}</span>
-          </button>
-        </div>
-      ) : null}
-
       <article class="md" ref={ref} dangerouslySetInnerHTML={{ __html: html }} />
 
       {composer ? (

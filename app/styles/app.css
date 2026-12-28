@@ -2173,8 +2173,19 @@ a.cal-cell.is-today:hover {
   background: #f5ecdc;
   color: var(--warn);
 }
+.page-head.has-actions {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.page-head.has-actions > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .page-head > .read-toggle-wrap {
   padding-bottom: 2px;
+}
+.page-head.has-actions > .read-toggle-wrap {
+  padding-bottom: 0;
 }
 .read-toggle {
   display: inline-flex;
@@ -3064,31 +3075,23 @@ a.doc-row:hover .doc-main {
   position: relative;
   min-width: 0;
 }
-.annot-bar {
-  position: sticky;
-  top: calc(var(--topbar-h) + 10px);
-  z-index: 35;
-  display: flex;
-  justify-content: flex-end;
-  margin: 0 0 8px;
-  pointer-events: none;
-}
 .annot-open {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 9px;
-  border: 1px solid var(--line);
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
   border-radius: 999px;
-  background: var(--surface);
-  font-size: 11.5px;
+  background: #fffdf9;
+  font-size: 12px;
   color: var(--muted);
   cursor: pointer;
-  pointer-events: auto;
-  box-shadow: var(--shadow-sm);
+  white-space: nowrap;
+  transition: all 0.16s var(--ease);
 }
 .annot-open:hover {
-  border-color: var(--primary-line);
+  border-color: var(--primary);
   color: var(--primary-strong);
 }
 .annot-open span {
@@ -3805,7 +3808,7 @@ a.doc-row:hover .doc-main {
   .filter-dock,
   .to-top,
   .toast,
-  .annot-bar,
+  .page-head .annot-open,
   .ws-action {
     display: none !important;
   }
@@ -4237,19 +4240,65 @@ html.ai-expanded .to-top {
   background: var(--surface-2);
   color: var(--ink);
 }
-.ai-reasoning {
-  border-left: 2px solid var(--line);
-  padding-left: 10px;
+.ai-process {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--bg) 50%, var(--surface));
+  font-size: 12px;
   color: var(--muted);
-  font-size: 12.5px;
 }
-.ai-reasoning summary {
+.ai-process summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
   cursor: pointer;
-  color: var(--faint);
+  list-style: none;
   user-select: none;
 }
+.ai-process summary::-webkit-details-marker {
+  display: none;
+}
+.ai-process .ai-tool-dot {
+  background: var(--faint);
+}
+.ai-process.running .ai-tool-dot {
+  background: var(--warn);
+  animation: ai-pulse 1s ease-in-out infinite;
+}
+.ai-process-label {
+  flex: none;
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+.ai-process-brief {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.ai-process-chevron {
+  flex: none;
+  color: var(--faint);
+  font-size: 10px;
+  transition: transform 0.14s var(--ease);
+}
+.ai-process[open] .ai-process-chevron {
+  transform: rotate(90deg);
+}
+.ai-process-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 9px 8px;
+}
 .ai-reasoning-text {
-  padding-top: 5px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
   white-space: pre-wrap;
   line-height: 1.65;
 }
