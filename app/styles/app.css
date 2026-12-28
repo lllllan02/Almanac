@@ -3814,6 +3814,11 @@ body.ai-resizing {
   /* 和正文页一样是纸底上的圆角卡片，两侧留同样的边距和间距 */
   html.ai-open main {
     padding-left: 16px;
+    padding-bottom: 20px;
+  }
+  /* 左右并排时正文卡片底边与右侧助手面板底边齐平（都距视口 20px） */
+  html.ai-open .page {
+    margin-bottom: 0;
   }
   html.ai-open .ai-panel {
     top: calc(var(--topbar-h) + 20px);
