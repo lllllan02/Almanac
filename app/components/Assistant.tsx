@@ -375,7 +375,7 @@ export function QuotePicker() {
     aiQuote.value = { text, path: ctx.path, title: ctx.title };
     aiOpen.value = true;
     window.setTimeout(() => {
-      document.querySelector<HTMLTextAreaElement>('.ai-panel textarea')?.focus();
+      document.querySelector<HTMLTextAreaElement>('.ai-dock textarea')?.focus();
     }, 0);
   };
   return (
@@ -822,6 +822,7 @@ export function Assistant() {
   const ctxLabel = context?.title || ctxPath || context?.route || '当前页面';
   const ctxTitle = context?.title && ctxPath ? `${context.title} · ${ctxPath}` : ctxLabel;
   const lastMessage = messages[messages.length - 1];
+  // 对话面板是独立的抽屉：收起时只留底部输入框；输入框本身始终固定在底部
   const showConversation =
     open ||
     expanded ||
@@ -829,164 +830,168 @@ export function Assistant() {
     running ||
     showHistory ||
     Boolean(error) ||
-    !liveSession ||
-    Boolean(status && !status.available);
+    !liveSession;
 
   return (
-    <aside
-      class={`ai-panel${expanded ? ' expanded' : ''}${showConversation ? '' : ' compact'}`}
-      aria-label="Almanac 助手"
-    >
-      <header class="ai-head">
-        <div class="ai-title">
-          <span class="ai-mark" aria-hidden="true" />
-          <h2>Almanac 助手</h2>
-        </div>
-        <div class="ai-head-actions">
-          <button
-            type="button"
-            class={`ai-icon-btn${showHistory ? ' active' : ''}`}
-            title="历史对话"
-            aria-pressed={showHistory}
-            onClick={toggleHistory}
-          >
-            历史
-          </button>
-          <button
-            type="button"
-            class="ai-icon-btn"
-            title="新对话"
-            onClick={() => void newSession()}
-          >
-            新对话
-          </button>
-          <button
-            type="button"
-            class={`ai-icon-btn${expanded ? ' active' : ''}`}
-            title={expanded ? '还原到侧栏' : '放大到整页'}
-            aria-label={expanded ? '还原助手' : '放大助手'}
-            aria-pressed={expanded}
-            onClick={() => setExpanded((v) => !v)}
-          >
-            {expanded ? '还原' : '放大'}
-          </button>
-          <button
-            type="button"
-            class="ai-icon-btn ai-close"
-            title="收起对话（输入框常驻底部，Esc）"
-            aria-label="收起助手对话"
-            onClick={() => (aiOpen.value = false)}
-          >
-            ×
-          </button>
-        </div>
-      </header>
-
-      {status && !status.available ? (
-        <div class="ai-offline">
-          <strong>助手暂时不可用</strong>
-          <p>{status.reason || '没有连上 ACP agent'}</p>
-          <p class="ai-offline-hint">
-            确认 `opencode acp` 可用，或用 AI_ACP_CMD 指定别的 ACP agent 后重试。
-          </p>
-        </div>
-      ) : null}
-
+    <div class={`ai-dock${expanded ? ' expanded' : ''}`} aria-label="Almanac 助手">
       {showConversation ? (
-        <div class="ai-list-wrap">
-          {showHistory ? (
-            <section class="ai-history" aria-label="历史对话">
-              {history.length ? (
-                history.map((item) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    class={`ai-history-item${item.id === sessionID ? ' active' : ''}`}
-                    onClick={() => void openSession(item.id)}
-                  >
-                    <span class="ai-history-title">{item.title}</span>
-                    <span class="ai-history-meta">
-                      {formatHistoryTime(item.updated)} · {item.messageCount} 条消息
-                    </span>
-                  </button>
-                ))
-              ) : (
-                <p class="ai-history-empty">还没有历史对话。</p>
-              )}
-            </section>
-          ) : (
-            <div class="ai-list" ref={listRef} onScroll={onListScroll}>
-              <div
-                class={`ai-stream${!messages.length && status?.available ? ' empty' : ''}`}
-                aria-live="polite"
-              >
-                {!messages.length && status?.available ? (
-                  <div class="ai-empty">
-                    <span class="ai-empty-mark" aria-hidden="true" />
-                    <h3>有什么可以帮你？</h3>
-                    <p>我可以读这个仓库里的日志、任务和文档；需要改动文件或执行命令时会先问你。</p>
-                    <div class="ai-sugs">
-                      {SUGGESTIONS.map((s) => (
-                        <button
-                          type="button"
-                          key={s}
-                          class="ai-sug"
-                          disabled={running || sending}
-                          onClick={() => void send(s)}
-                        >
-                          <span>{s}</span>
-                          <span class="ai-sug-arrow" aria-hidden="true">
-                            →
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-                {messages.map((msg) => (
-                  <MessageView
-                    key={msg.id}
-                    sessionID={sessionID}
-                    message={msg}
-                    streaming={running && msg.role === 'assistant' && msg === lastMessage}
-                  />
-                ))}
-                {running && lastMessage?.role !== 'assistant' ? (
-                  <div class="ai-msg assistant">
-                    <div class="ai-wait" role="status">
-                      <span class="ai-typing" aria-hidden="true">
-                        <span />
-                        <span />
-                        <span />
-                      </span>
-                      正在思考{elapsed > 0 ? `… ${elapsed}s` : '…'}
-                    </div>
-                  </div>
-                ) : null}
-                {permissions.map((permission) => (
-                  <PermissionCard
-                    key={permission.id}
-                    permission={permission}
-                    onDecide={(decision) => void decide(permission, decision)}
-                  />
-                ))}
-              </div>
+        <section class="ai-conv" aria-label="助手对话">
+          <header class="ai-head">
+            <div class="ai-title">
+              <span class="ai-mark" aria-hidden="true" />
+              <h2>Almanac 助手</h2>
             </div>
-          )}
-          {!showHistory && !atBottom && messages.length ? (
-            <button type="button" class="ai-jump" onClick={scrollToBottom}>
-              回到底部 ↓
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+            <div class="ai-head-actions">
+              <button
+                type="button"
+                class={`ai-icon-btn${showHistory ? ' active' : ''}`}
+                title="历史对话"
+                aria-pressed={showHistory}
+                onClick={toggleHistory}
+              >
+                历史
+              </button>
+              <button
+                type="button"
+                class="ai-icon-btn"
+                title="新对话"
+                onClick={() => void newSession()}
+              >
+                新对话
+              </button>
+              <button
+                type="button"
+                class={`ai-icon-btn${expanded ? ' active' : ''}`}
+                title={expanded ? '还原到侧栏' : '放大到整页'}
+                aria-label={expanded ? '还原助手' : '放大助手'}
+                aria-pressed={expanded}
+                onClick={() => setExpanded((v) => !v)}
+              >
+                {expanded ? '还原' : '放大'}
+              </button>
+              <button
+                type="button"
+                class="ai-icon-btn ai-close"
+                title="收起对话（输入框常驻底部，Esc）"
+                aria-label="收起助手对话"
+                onClick={() => {
+                  aiOpen.value = false;
+                  setExpanded(false);
+                  setShowHistory(false);
+                }}
+              >
+                ×
+              </button>
+            </div>
+          </header>
 
-      {!liveSession ? (
-        <div class="ai-archived" role="status">
-          这是历史记录，仅可查看；点「新对话」继续提问。
-        </div>
+          {status && !status.available ? (
+            <div class="ai-offline">
+              <strong>助手暂时不可用</strong>
+              <p>{status.reason || '没有连上 ACP agent'}</p>
+              <p class="ai-offline-hint">
+                确认 `opencode acp` 可用，或用 AI_ACP_CMD 指定别的 ACP agent 后重试。
+              </p>
+            </div>
+          ) : null}
+
+          <div class="ai-list-wrap">
+            {showHistory ? (
+              <section class="ai-history" aria-label="历史对话">
+                {history.length ? (
+                  history.map((item) => (
+                    <button
+                      type="button"
+                      key={item.id}
+                      class={`ai-history-item${item.id === sessionID ? ' active' : ''}`}
+                      onClick={() => void openSession(item.id)}
+                    >
+                      <span class="ai-history-title">{item.title}</span>
+                      <span class="ai-history-meta">
+                        {formatHistoryTime(item.updated)} · {item.messageCount} 条消息
+                      </span>
+                    </button>
+                  ))
+                ) : (
+                  <p class="ai-history-empty">还没有历史对话。</p>
+                )}
+              </section>
+            ) : (
+              <div class="ai-list" ref={listRef} onScroll={onListScroll}>
+                <div
+                  class={`ai-stream${!messages.length && status?.available ? ' empty' : ''}`}
+                  aria-live="polite"
+                >
+                  {!messages.length && status?.available ? (
+                    <div class="ai-empty">
+                      <span class="ai-empty-mark" aria-hidden="true" />
+                      <h3>有什么可以帮你？</h3>
+                      <p>
+                        我可以读这个仓库里的日志、任务和文档；需要改动文件或执行命令时会先问你。
+                      </p>
+                      <div class="ai-sugs">
+                        {SUGGESTIONS.map((s) => (
+                          <button
+                            type="button"
+                            key={s}
+                            class="ai-sug"
+                            disabled={running || sending}
+                            onClick={() => void send(s)}
+                          >
+                            <span>{s}</span>
+                            <span class="ai-sug-arrow" aria-hidden="true">
+                              →
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                  {messages.map((msg) => (
+                    <MessageView
+                      key={msg.id}
+                      sessionID={sessionID}
+                      message={msg}
+                      streaming={running && msg.role === 'assistant' && msg === lastMessage}
+                    />
+                  ))}
+                  {running && lastMessage?.role !== 'assistant' ? (
+                    <div class="ai-msg assistant">
+                      <div class="ai-wait" role="status">
+                        <span class="ai-typing" aria-hidden="true">
+                          <span />
+                          <span />
+                          <span />
+                        </span>
+                        正在思考{elapsed > 0 ? `… ${elapsed}s` : '…'}
+                      </div>
+                    </div>
+                  ) : null}
+                  {permissions.map((permission) => (
+                    <PermissionCard
+                      key={permission.id}
+                      permission={permission}
+                      onDecide={(decision) => void decide(permission, decision)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            {!showHistory && !atBottom && messages.length ? (
+              <button type="button" class="ai-jump" onClick={scrollToBottom}>
+                回到底部 ↓
+              </button>
+            ) : null}
+          </div>
+
+          {!liveSession ? (
+            <div class="ai-archived" role="status">
+              这是历史记录，仅可查看；点「新对话」继续提问。
+            </div>
+          ) : null}
+          {error ? <div class="ai-error">{error}</div> : null}
+        </section>
       ) : null}
-      {error ? <div class="ai-error">{error}</div> : null}
 
       <footer class="ai-foot">
         <div class="ai-foot-in">
@@ -1105,6 +1110,6 @@ export function Assistant() {
           </div>
         </div>
       </footer>
-    </aside>
+    </div>
   );
 }

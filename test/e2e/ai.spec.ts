@@ -17,14 +17,14 @@ test.describe('Almanac 助手（假后端）', () => {
     await expect(page.locator('#pagehead h1')).toBeVisible();
 
     // 不需要先唤醒助手：底部输入框一开始就在，直接输入回车
-    const panel = page.locator('.ai-panel');
+    const panel = page.locator('.ai-dock');
     await expect(panel).toBeVisible();
-    await expect(panel).toHaveClass(/compact/);
+    await expect(panel.locator('.ai-conv')).toHaveCount(0);
     const textarea = panel.locator('textarea');
     await expect(textarea).toBeEnabled();
     await textarea.fill('总结这篇笔记');
     await textarea.press('Enter');
-    await expect(panel).not.toHaveClass(/compact/);
+    await expect(panel.locator('.ai-conv')).toBeVisible();
     await expect(panel.locator('.ai-ctx')).toContainText('learning/notes/cmdb-boundary.md');
 
     await expect(panel.locator('.ai-msg.user .ai-bubble')).toHaveText('总结这篇笔记');
@@ -40,15 +40,19 @@ test.describe('Almanac 助手（假后端）', () => {
     await expect(panel.locator('button', { hasText: '发送' })).toBeVisible();
 
     // 收起对话后底部输入框仍在，再打开对话内容还在
+    // 收起的是对话面板，底部输入框仍在原处
+    const footBox = await panel.locator('.ai-foot').boundingBox();
     await panel.locator('header button[aria-label="收起助手对话"]').click();
-    await expect(panel).toHaveClass(/compact/);
+    await expect(panel.locator('.ai-conv')).toHaveCount(0);
     await expect(panel.locator('textarea')).toBeVisible();
+    const footAfter = await panel.locator('.ai-foot').boundingBox();
+    expect(footAfter!.y).toBeCloseTo(footBox!.y, 0);
     await page.locator('.ai-toggle').click();
-    await expect(page.locator('.ai-panel .ai-msg.assistant .md')).toContainText('假助手');
+    await expect(page.locator('.ai-dock .ai-msg.assistant .md')).toContainText('假助手');
 
     // 新对话清空
-    await page.locator('.ai-panel header button', { hasText: '新对话' }).click();
-    await expect(page.locator('.ai-panel .ai-msg')).toHaveCount(0);
+    await page.locator('.ai-dock header button', { hasText: '新对话' }).click();
+    await expect(page.locator('.ai-dock .ai-msg')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
@@ -57,7 +61,7 @@ test.describe('Almanac 助手（假后端）', () => {
     await page.goto('/#/');
     await expect(page.locator('.ai-toggle')).toBeVisible();
     await page.keyboard.press('Alt+j');
-    const panel = page.locator('.ai-panel');
+    const panel = page.locator('.ai-dock');
     await expect(panel).toBeVisible();
 
     const textarea = panel.locator('textarea');
@@ -104,9 +108,9 @@ test.describe('Almanac 助手（假后端）', () => {
     });
     expect(ok).toBe(true);
     await page.locator('.ai-toggle').click();
-    await expect(page.locator('.ai-panel .ai-ctx')).toContainText('已选');
-    await page.locator('.ai-panel .ai-ctx-x').click();
-    await expect(page.locator('.ai-panel .ai-ctx')).toHaveCount(0);
+    await expect(page.locator('.ai-dock .ai-ctx')).toContainText('已选');
+    await page.locator('.ai-dock .ai-ctx-x').click();
+    await expect(page.locator('.ai-dock .ai-ctx')).toHaveCount(0);
   });
 
   test('正文选中文字后可引用到助手', async ({ page }) => {
@@ -124,7 +128,7 @@ test.describe('Almanac 助手（假后端）', () => {
     const pick = page.locator('.ai-quote-pick');
     await expect(pick).toBeVisible();
     await pick.click();
-    const panel = page.locator('.ai-panel');
+    const panel = page.locator('.ai-dock');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.ai-quote')).toContainText(selected.trim().slice(0, 4));
     // 发出去后用户消息里仍保留引用内容
@@ -145,7 +149,7 @@ test.describe('Almanac 助手（假后端）', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/#/doc/learning%2Fnotes%2Fcmdb-boundary.md');
     await expect(page.locator('article.md')).toBeVisible();
-    const panel = page.locator('.ai-panel');
+    const panel = page.locator('.ai-dock');
     await expect(panel).toBeVisible();
 
     // 底部居中停靠，正文不被左右推开
@@ -156,7 +160,9 @@ test.describe('Almanac 助手（假后端）', () => {
     const pageBox = await page.locator('.page').boundingBox();
     expect(pageBox!.x).toBeLessThan(panelBox!.x);
 
-    // 放大：铺满顶栏以下的整页，正文列居中限宽
+    // 展开对话面板，放大：铺满顶栏以下的整页，正文列居中限宽
+    await page.locator('.ai-toggle').click();
+    await expect(panel.locator('.ai-conv')).toBeVisible();
     await panel.locator('button[aria-label="放大助手"]').click();
     await expect(panel).toHaveClass(/expanded/);
     const expandedBox = await panel.boundingBox();
@@ -171,13 +177,13 @@ test.describe('Almanac 助手（假后端）', () => {
   test('助手：输入框常驻，Esc 收起对话，Alt+J 切换，快捷键帮助里有说明', async ({ page }) => {
     await page.goto('/#/');
     await expect(page.locator('.ai-toggle')).toBeVisible();
-    const panel = page.locator('.ai-panel');
-    await expect(panel).toHaveClass(/compact/);
+    const panel = page.locator('.ai-dock');
+    await expect(panel.locator('.ai-conv')).toHaveCount(0);
     await expect(panel.locator('textarea')).toBeVisible();
     await page.keyboard.press('Alt+j');
-    await expect(panel).not.toHaveClass(/compact/);
+    await expect(panel.locator('.ai-conv')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(panel).toHaveClass(/compact/);
+    await expect(panel.locator('.ai-conv')).toHaveCount(0);
     await expect(panel.locator('textarea')).toBeVisible();
     await panel.locator('textarea').blur();
     await page.keyboard.press('?');
@@ -202,7 +208,7 @@ test.describe('Almanac 助手（假后端）', () => {
     );
     await page.goto('/#/');
     await page.locator('.ai-toggle').click();
-    const panel = page.locator('.ai-panel');
+    const panel = page.locator('.ai-dock');
     await expect(panel.locator('.ai-offline')).toContainText('OpenCode 服务未启动');
     await expect(panel.locator('textarea')).toBeDisabled();
     await expect(panel.locator('button', { hasText: '发送' })).toBeDisabled();
@@ -212,7 +218,7 @@ test.describe('Almanac 助手（假后端）', () => {
 test('助手：刷新页面与历史对话里都能看到之前的记录', async ({ page }) => {
   await page.goto('/#/');
   await page.locator('.ai-toggle').click();
-  const panel = page.locator('.ai-panel');
+  const panel = page.locator('.ai-dock');
   const textarea = panel.locator('textarea');
   await textarea.fill('记住这个历史问题');
   await textarea.press('Enter');
