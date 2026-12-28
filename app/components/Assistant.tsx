@@ -1079,43 +1079,43 @@ export function Assistant() {
       <div class="ai-compose-dock">
         <footer class="ai-foot">
           <div class="ai-foot-in">
+            {quote ? (
+              <div class="ai-quote">
+                <span class="ai-quote-tag">引用</span>
+                <span class="ai-quote-text" title={quote.text}>
+                  {quote.text.replace(/\s+/g, ' ')}
+                </span>
+                <button
+                  type="button"
+                  class="ai-quote-x"
+                  aria-label="移除引用"
+                  title="移除引用"
+                  onClick={() => (aiQuote.value = null)}
+                >
+                  ×
+                </button>
+              </div>
+            ) : null}
+            {context && !contextDismissed ? (
+              <div class="ai-ctx">
+                <span class="ai-ctx-tag">上下文</span>
+                <span class="ai-ctx-text" title={ctxTitle}>
+                  {ctxLabel}
+                  {ctxPath && context.title ? ` · ${ctxPath}` : ''}
+                  {context.selection ? ` · 已选 ${context.selection.length} 字` : ''}
+                </span>
+                <button
+                  type="button"
+                  class="ai-ctx-x"
+                  aria-label="不附带页面上下文"
+                  title="不附带页面上下文"
+                  onClick={() => setContextDismissed(true)}
+                >
+                  ×
+                </button>
+              </div>
+            ) : null}
             <div class="ai-compose">
-              {quote ? (
-                <div class="ai-quote">
-                  <span class="ai-quote-tag">引用</span>
-                  <span class="ai-quote-text" title={quote.text}>
-                    {quote.text.replace(/\s+/g, ' ')}
-                  </span>
-                  <button
-                    type="button"
-                    class="ai-quote-x"
-                    aria-label="移除引用"
-                    title="移除引用"
-                    onClick={() => (aiQuote.value = null)}
-                  >
-                    ×
-                  </button>
-                </div>
-              ) : null}
-              {context && !contextDismissed ? (
-                <div class="ai-ctx">
-                  <span class="ai-ctx-tag">上下文</span>
-                  <span class="ai-ctx-text" title={ctxTitle}>
-                    {ctxLabel}
-                    {ctxPath && context.title ? ` · ${ctxPath}` : ''}
-                    {context.selection ? ` · 已选 ${context.selection.length} 字` : ''}
-                  </span>
-                  <button
-                    type="button"
-                    class="ai-ctx-x"
-                    aria-label="不附带页面上下文"
-                    title="不附带页面上下文"
-                    onClick={() => setContextDismissed(true)}
-                  >
-                    ×
-                  </button>
-                </div>
-              ) : null}
               <div class="ai-compose-row">
                 <div class="ai-compose-left">
                   <div class="ai-controls">

@@ -3688,6 +3688,8 @@ a.doc-row:hover .doc-main {
   .ai-compose-dock {
     bottom: 0;
     width: 100%;
+  }
+  .ai-compose-dock .ai-compose {
     border-radius: 16px 16px 0 0;
     border-bottom: 0;
   }
@@ -3880,6 +3882,20 @@ html.ai-expanded .to-top {
   width: min(880px, calc(100vw - 32px));
   max-height: calc(100vh - var(--topbar-h) - 32px);
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ai-compose-dock .ai-foot {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+/* 输入框本体：扁胶囊，引用/上下文是它外面的独立卡片 */
+.ai-compose-dock .ai-compose {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
   padding: 7px 8px 7px 18px;
   border: 1px solid color-mix(in srgb, var(--line) 82%, var(--primary));
   border-radius: 999px;
@@ -3892,29 +3908,11 @@ html.ai-expanded .to-top {
     border-color 0.14s var(--ease),
     box-shadow 0.14s var(--ease);
 }
-.ai-compose-dock:has(.ai-quote, .ai-ctx) {
-  border-radius: 24px;
-}
-.ai-compose-dock:focus-within {
+.ai-compose-dock .ai-compose:focus-within {
   border-color: var(--primary-line);
   box-shadow:
     0 0 0 3px var(--primary-soft),
     0 12px 32px -20px rgb(45 47 44 / 42%);
-}
-.ai-compose-dock .ai-foot {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.ai-compose-dock .ai-compose,
-.ai-compose-dock .ai-compose:focus-within {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  padding: 0;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
 }
 .ai-compose-dock .ai-compose-row {
   display: flex;
@@ -3962,17 +3960,21 @@ html.ai-expanded .to-top {
 .ai-compose-dock .ai-foot-note {
   display: none;
 }
-.ai-compose-dock .ai-quote,
-.ai-compose-dock .ai-ctx {
+.ai-compose-dock .ai-quote {
+  width: 100%;
+  box-sizing: border-box;
   margin-bottom: 0;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 20px -18px rgb(45 47 44 / 40%);
 }
 .ai-compose-dock .ai-ctx {
   align-self: flex-start;
   max-width: 100%;
-}
-.ai-compose-dock .ai-quote {
-  width: 100%;
-  box-sizing: border-box;
+  margin-bottom: 0;
+  background: color-mix(in srgb, var(--primary-soft) 88%, var(--surface));
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 20px -18px rgb(45 47 44 / 40%);
 }
 /* 正文底部留出常驻输入框的空间，避免最后一段被盖住 */
 main {
