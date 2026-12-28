@@ -4,6 +4,7 @@ import type { DocPayload } from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
 import { ReadToggle } from '../components/ReadToggle.tsx';
 import { canFilter, usePageHead } from '../layout.tsx';
+import { docHref } from '../router.ts';
 import { getDoc, index, revision } from '../store.ts';
 
 function useDocPayload(path: string | undefined): DocPayload | null {
@@ -99,6 +100,25 @@ export function KnowledgeArticle({ path }: { path: string }) {
           <h3>记住这一点</h3>
           <p>{note.takeaway}</p>
         </aside>
+      ) : null}
+      {payload?.backlinks?.length ? (
+        <section class="doc-group backlinks">
+          <div class="doc-group-head">
+            被引用<span>{payload.backlinks.length} 处</span>
+          </div>
+          <div class="doc-list">
+            {payload.backlinks.map((backlink) => (
+              <a
+                class="doc-row"
+                href={docHref(backlink.from)}
+                key={`${backlink.from}-${backlink.line}`}
+              >
+                <span class="doc-main">{backlink.title}</span>
+                <span class="doc-meta">{backlink.from}</span>
+              </a>
+            ))}
+          </div>
+        </section>
       ) : null}
     </div>
   );
