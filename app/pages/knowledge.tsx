@@ -7,6 +7,13 @@ import { canFilter, usePageHead } from '../layout.tsx';
 import { docHref } from '../router.ts';
 import { getDoc, index, revision } from '../store.ts';
 
+function bodyContains(takeaway: string, html: string): boolean {
+  const el = document.createElement('div');
+  el.innerHTML = html;
+  const compact = (s: string) => s.replace(/\s+/g, '');
+  return compact(el.textContent ?? '').includes(compact(takeaway));
+}
+
 function useDocPayload(path: string | undefined): DocPayload | null {
   const [payload, setPayload] = useState<DocPayload | null>(null);
   useEffect(() => {
@@ -95,7 +102,7 @@ export function KnowledgeArticle({ path }: { path: string }) {
       ) : (
         <p class="ws-empty">加载中…</p>
       )}
-      {note.takeaway ? (
+      {note.takeaway && !(payload?.html && bodyContains(note.takeaway, payload.html)) ? (
         <aside class="ws-aside">
           <h3>记住这一点</h3>
           <p>{note.takeaway}</p>
