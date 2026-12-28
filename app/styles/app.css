@@ -2902,7 +2902,7 @@ a.doc-row:hover .doc-main {
 .md pre {
   position: relative;
   margin: 0 0 16px;
-  padding: 14px 16px;
+  padding: 14px 46px 14px 16px;
   border: 0;
   border-radius: 14px;
   background: #fffdf9;
@@ -3025,6 +3025,12 @@ a.doc-row:hover .doc-main {
 }
 .md .term-out .code-block > pre {
   margin: 8px 0 4px;
+  min-height: 26px;
+  padding: 3px 36px 3px 0;
+}
+.md .term-out .code-block .copy-code {
+  top: 5px;
+  right: 0;
 }
 
 /* 正文高亮 / 命令输出 */
