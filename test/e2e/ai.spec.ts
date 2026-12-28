@@ -104,25 +104,22 @@ test.describe('Almanac 助手（假后端）', () => {
 
   test('正文选中文字后可引用到助手', async ({ page }) => {
     await page.goto('/#/doc/learning%2Fnotes%2Fcmdb-boundary.md');
-    await expect(page.locator('article.md p').first()).toBeVisible();
-    await page.evaluate(() => {
-      const p = document.querySelector('article.md p');
-      if (!p?.firstChild) return;
-      const range = document.createRange();
-      range.setStart(p.firstChild, 0);
-      range.setEnd(p.firstChild, Math.min(6, p.firstChild.textContent?.length ?? 0));
-      const sel = window.getSelection();
-      sel?.removeAllRanges();
-      sel?.addRange(range);
-      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    });
+    const para = page.locator('article.md p').first();
+    await expect(para).toBeVisible();
+    // 真实拖选一段文字，松开鼠标后按钮不能被随后的 click 清掉
+    const box = (await para.boundingBox())!;
+    await page.mouse.move(box.x + 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 120, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.up();
+    const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    expect(selected.length).toBeGreaterThan(0);
     const pick = page.locator('.ai-quote-pick');
     await expect(pick).toBeVisible();
-    const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
     await pick.click();
     const panel = page.locator('.ai-panel');
     await expect(panel).toBeVisible();
-    await expect(panel.locator('.ai-quote')).toContainText(selected.slice(0, 4));
+    await expect(panel.locator('.ai-quote')).toContainText(selected.trim().slice(0, 4));
     await panel.locator('.ai-quote-x').click();
     await expect(panel.locator('.ai-quote')).toHaveCount(0);
   });

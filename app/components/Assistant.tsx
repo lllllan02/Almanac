@@ -279,6 +279,12 @@ export function QuotePicker() {
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest('.ai-quote-pick')) return;
+      // 拖选 / 双击选词后浏览器还会补一个 click，别马上把刚出现的按钮清掉
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && sel.rangeCount) {
+        const content = document.getElementById('content');
+        if (content?.contains(sel.getRangeAt(0).commonAncestorContainer)) return;
+      }
       setPick(null);
     };
     const onKey = (event: KeyboardEvent) => {
