@@ -11,19 +11,21 @@ function watchErrors(page: import('@playwright/test').Page): string[] {
 }
 
 test.describe('Almanac 助手（假后端）', () => {
-  test('文档页：打开助手直接提问，带上下文流式回答', async ({ page }) => {
+  test('底部常驻输入框直接提问，带上下文流式回答', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/#/doc/learning%2Fnotes%2Fcmdb-boundary.md');
     await expect(page.locator('#pagehead h1')).toBeVisible();
 
-    await page.locator('.ai-toggle').click();
+    // 不需要先唤醒助手：底部输入框一开始就在，直接输入回车
     const panel = page.locator('.ai-panel');
     await expect(panel).toBeVisible();
-    await expect(panel.locator('.ai-ctx')).toContainText('learning/notes/cmdb-boundary.md');
-
+    await expect(panel).toHaveClass(/compact/);
     const textarea = panel.locator('textarea');
+    await expect(textarea).toBeEnabled();
     await textarea.fill('总结这篇笔记');
     await textarea.press('Enter');
+    await expect(panel).not.toHaveClass(/compact/);
+    await expect(panel.locator('.ai-ctx')).toContainText('learning/notes/cmdb-boundary.md');
 
     await expect(panel.locator('.ai-msg.user .ai-bubble')).toHaveText('总结这篇笔记');
     // 模型还没吐出第一个字时也要有反馈
@@ -37,9 +39,10 @@ test.describe('Almanac 助手（假后端）', () => {
     // 流结束后按钮回到发送
     await expect(panel.locator('button', { hasText: '发送' })).toBeVisible();
 
-    // 关闭后再打开，对话还在
-    await panel.locator('header button[aria-label="关闭助手"]').click();
-    await expect(panel).toHaveCount(0);
+    // 收起对话后底部输入框仍在，再打开对话内容还在
+    await panel.locator('header button[aria-label="收起助手对话"]').click();
+    await expect(panel).toHaveClass(/compact/);
+    await expect(panel.locator('textarea')).toBeVisible();
     await page.locator('.ai-toggle').click();
     await expect(page.locator('.ai-panel .ai-msg.assistant .md')).toContainText('假助手');
 
@@ -138,23 +141,20 @@ test.describe('Almanac 助手（假后端）', () => {
     });
   });
 
-  test('助手：可放大到整页，宽屏下侧栏推开正文而不是盖住', async ({ page }) => {
+  test('助手：固定在底部居中，可放大到整页再还原', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/#/doc/learning%2Fnotes%2Fcmdb-boundary.md');
     await expect(page.locator('article.md')).toBeVisible();
-    await page.locator('.ai-toggle').click();
     const panel = page.locator('.ai-panel');
     await expect(panel).toBeVisible();
 
-    // 侧栏停靠右侧，正文页右边界让开侧栏
+    // 底部居中停靠，正文不被左右推开
     const panelBox = await panel.boundingBox();
-    expect(panelBox!.width).toBeGreaterThanOrEqual(400);
-    await expect
-      .poll(async () => {
-        const pageBox = await page.locator('.page').boundingBox();
-        return pageBox ? pageBox.x + pageBox.width : Infinity;
-      })
-      .toBeLessThanOrEqual(panelBox!.x + 1);
+    expect(panelBox!.width).toBeGreaterThanOrEqual(800);
+    expect(panelBox!.x + panelBox!.width / 2).toBeCloseTo(720, 0);
+    expect(Math.abs(panelBox!.y + panelBox!.height - (900 - 16))).toBeLessThanOrEqual(4);
+    const pageBox = await page.locator('.page').boundingBox();
+    expect(pageBox!.x).toBeLessThan(panelBox!.x);
 
     // 放大：铺满顶栏以下的整页，正文列居中限宽
     await panel.locator('button[aria-label="放大助手"]').click();
@@ -168,13 +168,18 @@ test.describe('Almanac 助手（假后端）', () => {
     await expect(panel).not.toHaveClass(/expanded/);
   });
 
-  test('助手：Esc 关闭、Alt+J 切换、快捷键帮助里有说明', async ({ page }) => {
+  test('助手：输入框常驻，Esc 收起对话，Alt+J 切换，快捷键帮助里有说明', async ({ page }) => {
     await page.goto('/#/');
     await expect(page.locator('.ai-toggle')).toBeVisible();
+    const panel = page.locator('.ai-panel');
+    await expect(panel).toHaveClass(/compact/);
+    await expect(panel.locator('textarea')).toBeVisible();
     await page.keyboard.press('Alt+j');
-    await expect(page.locator('.ai-panel')).toBeVisible();
+    await expect(panel).not.toHaveClass(/compact/);
     await page.keyboard.press('Escape');
-    await expect(page.locator('.ai-panel')).toHaveCount(0);
+    await expect(panel).toHaveClass(/compact/);
+    await expect(panel.locator('textarea')).toBeVisible();
+    await panel.locator('textarea').blur();
     await page.keyboard.press('?');
     await expect(page.locator('.help-box')).toContainText('打开 / 关闭助手');
   });
@@ -216,9 +221,8 @@ test('助手：刷新页面与历史对话里都能看到之前的记录', async
   });
   await expect(panel.locator('button', { hasText: '发送' })).toBeVisible();
 
-  // 刷新后恢复上次会话
+  // 刷新后自动恢复上次会话
   await page.reload();
-  await page.locator('.ai-toggle').click();
   await expect(panel.locator('.ai-msg.user .ai-bubble')).toContainText('记住这个历史问题');
   await expect(panel.locator('.ai-msg.assistant .md')).toContainText('假助手', {
     timeout: 10_000,

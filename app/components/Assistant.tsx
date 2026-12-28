@@ -18,12 +18,6 @@ export const aiOpen = signal(false);
 /** 正文里显式「引用」的一段原文；发送时优先于默认选区 */
 export const aiQuote = signal<{ text: string; path?: string; title?: string } | null>(null);
 
-const DEFAULT_WIDTH = 520;
-const MIN_WIDTH = 400;
-const MAX_WIDTH = 760;
-/** 停靠时正文至少留出的宽度 */
-const MIN_PAGE_WIDTH = 640;
-const WIDTH_STORAGE_KEY = 'almanac.ai.width';
 const SESSION_STORAGE_KEY = 'almanac.ai.session';
 
 interface AiSessionSummary {
@@ -59,29 +53,6 @@ function formatHistoryTime(iso: string): string {
 
 const modelKey = (m: { providerID: string; id: string; value?: string }) =>
   m.value ?? `${m.providerID}/${m.id}`;
-
-function loadWidth(): number {
-  try {
-    const saved = Number(localStorage.getItem(WIDTH_STORAGE_KEY));
-    if (saved >= MIN_WIDTH && saved <= MAX_WIDTH) return saved;
-  } catch {
-    // 隐私模式等读不到 localStorage
-  }
-  return DEFAULT_WIDTH;
-}
-
-function saveWidth(width: number): void {
-  try {
-    localStorage.setItem(WIDTH_STORAGE_KEY, String(Math.round(width)));
-  } catch {
-    // 忽略
-  }
-}
-
-function clampWidth(width: number): number {
-  const max = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, window.innerWidth - MIN_PAGE_WIDTH));
-  return Math.max(MIN_WIDTH, Math.min(max, width));
-}
 
 /** 当前页面能提供的上下文：文档路径、标题和选中的原文 */
 export function currentContext(): AiContext {
@@ -435,7 +406,6 @@ export function Assistant() {
   const [model, setModel] = useState('');
   const [context, setContext] = useState<AiContext | null>(null);
   const [contextDismissed, setContextDismissed] = useState(false);
-  const [width, setWidth] = useState(loadWidth);
   const [expanded, setExpanded] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
   const [elapsed, setElapsed] = useState(0);
@@ -457,28 +427,18 @@ export function Assistant() {
     runningSessionRef.current = sessionID;
   }, [sessionID]);
 
-  // 打开时给 html 加状态类：宽屏停靠并推开正文，放大时独占整页
+  // 给 html 加状态类，配合底部常驻助手留出正文空间；放大时独占整页
   useEffect(() => {
     const rootEl = document.documentElement;
-    rootEl.classList.toggle('ai-open', open && !expanded);
-    rootEl.classList.toggle('ai-expanded', open && expanded);
-    rootEl.style.setProperty('--ai-w', `${width}px`);
+    rootEl.classList.toggle('ai-expanded', expanded);
     return () => {
-      rootEl.classList.remove('ai-open', 'ai-expanded');
+      rootEl.classList.remove('ai-expanded');
     };
-  }, [open, expanded, width]);
+  }, [expanded]);
 
-  // 窗口变窄时把存下来的宽度压回到正文留得下的范围
+  // 页面加载时就取一次服务状态，底部输入框无需先打开助手
   useEffect(() => {
-    if (!open) return;
-    const onResize = () => setWidth((w) => clampWidth(w));
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [open]);
-
-  // 打开时取一次服务状态
-  useEffect(() => {
-    if (!open || status) return;
+    if (status) return;
     let alive = true;
     fetch('/api/ai/status')
       .then((res) => res.json() as Promise<AiStatus>)
@@ -494,7 +454,7 @@ export function Assistant() {
     return () => {
       alive = false;
     };
-  }, [open, status]);
+  }, [status]);
 
   const loadHistory = async () => {
     try {
@@ -507,9 +467,8 @@ export function Assistant() {
     }
   };
 
-  // 打开助手时恢复上次会话，并拉一次历史列表
+  // 启动时恢复上次会话，并拉一次历史列表
   useEffect(() => {
-    if (!open) return;
     let alive = true;
     void loadHistory();
     if (sessionRef.current) return;
@@ -532,6 +491,7 @@ export function Assistant() {
         setMessages(msgs);
         setLiveSession(out.live !== false);
         forceScrollRef.current = true;
+        aiOpen.value = true;
       })
       .catch(() => {
         // 读不到就保持空对话
@@ -539,11 +499,10 @@ export function Assistant() {
     return () => {
       alive = false;
     };
-  }, [open]);
+  }, []);
 
   // 事件流：只认当前会话
   useEffect(() => {
-    if (!open) return;
     const source = new EventSource('/api/ai/events');
     source.addEventListener('ai', (raw) => {
       const event = JSON.parse((raw as MessageEvent<string>).data) as AiEvent;
@@ -624,7 +583,7 @@ export function Assistant() {
       }
     });
     return () => source.close();
-  }, [open]);
+  }, []);
 
   // 自动滚到底部：只在用户本来就在底部或刚发送时跟随；往上翻时不打扰
   useEffect(() => {
@@ -658,7 +617,6 @@ export function Assistant() {
 
   // 路由变化后重新读取页面上下文，并恢复“附带上下文”
   useEffect(() => {
-    if (!open) return;
     const refresh = () => {
       setContext(currentContext());
       setContextDismissed(false);
@@ -673,23 +631,23 @@ export function Assistant() {
       document.removeEventListener('mouseup', onSel);
       document.removeEventListener('keyup', onSel);
     };
-  }, [open, route.value]);
+  }, [route.value]);
 
-  // 打开时聚焦输入框
+  // 展开对话或放大时聚焦输入框
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') aiOpen.value = false;
+      if (e.key === 'Escape') {
+        if (expanded) setExpanded(false);
+        else aiOpen.value = false;
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
-
-  if (!open) return null;
+  }, [expanded]);
 
   const scrollToBottom = () => {
     const el = listRef.current;
@@ -704,43 +662,6 @@ export function Assistant() {
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     atBottomRef.current = near;
     setAtBottom(near);
-  };
-
-  const startResize = (e: PointerEvent) => {
-    if (expanded) return;
-    e.preventDefault();
-    const startX = e.clientX;
-    const startWidth = width;
-    let next = width;
-    document.body.classList.add('ai-resizing');
-    const move = (ev: PointerEvent) => {
-      next = clampWidth(startWidth + (startX - ev.clientX));
-      setWidth(next);
-    };
-    const up = () => {
-      document.body.classList.remove('ai-resizing');
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-      saveWidth(next);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-  };
-
-  const onResizeKey = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    e.preventDefault();
-    const step = e.shiftKey ? 40 : 20;
-    const next = clampWidth(width + (e.key === 'ArrowLeft' ? step : -step));
-    setWidth(next);
-    saveWidth(next);
-  };
-
-  const resetWidth = () => {
-    setWidth(DEFAULT_WIDTH);
-    saveWidth(DEFAULT_WIDTH);
   };
 
   const ensureSession = async (): Promise<string> => {
@@ -765,7 +686,8 @@ export function Assistant() {
     setError('');
     try {
       const sid = await ensureSession();
-      const base = context ?? currentContext();
+      // 发送时现取一次上下文，避免页面刚渲染时缓存的标题/选区还没跟上
+      const base = currentContext();
       const ctx = quote
         ? {
             ...base,
@@ -777,6 +699,7 @@ export function Assistant() {
           ? undefined
           : base;
       forceScrollRef.current = true;
+      aiOpen.value = true;
       const sentQuote = quote ? { ...quote } : undefined;
       setMessages((prev) => [
         ...prev,
@@ -899,22 +822,21 @@ export function Assistant() {
   const ctxLabel = context?.title || ctxPath || context?.route || '当前页面';
   const ctxTitle = context?.title && ctxPath ? `${context.title} · ${ctxPath}` : ctxLabel;
   const lastMessage = messages[messages.length - 1];
+  const showConversation =
+    open ||
+    expanded ||
+    permissions.length > 0 ||
+    running ||
+    showHistory ||
+    Boolean(error) ||
+    !liveSession ||
+    Boolean(status && !status.available);
 
   return (
-    <aside class={`ai-panel${expanded ? ' expanded' : ''}`} aria-label="Almanac 助手">
-      <hr
-        class="ai-resize"
-        aria-orientation="vertical"
-        aria-label="调整助手宽度"
-        aria-valuenow={width}
-        aria-valuemin={MIN_WIDTH}
-        aria-valuemax={MAX_WIDTH}
-        tabIndex={0}
-        title="拖动调整宽度，双击还原"
-        onPointerDown={(e) => startResize(e)}
-        onDblClick={resetWidth}
-        onKeyDown={(e) => onResizeKey(e)}
-      />
+    <aside
+      class={`ai-panel${expanded ? ' expanded' : ''}${showConversation ? '' : ' compact'}`}
+      aria-label="Almanac 助手"
+    >
       <header class="ai-head">
         <div class="ai-title">
           <span class="ai-mark" aria-hidden="true" />
@@ -951,8 +873,8 @@ export function Assistant() {
           <button
             type="button"
             class="ai-icon-btn ai-close"
-            title="关闭（Esc）"
-            aria-label="关闭助手"
+            title="收起对话（输入框常驻底部，Esc）"
+            aria-label="收起助手对话"
             onClick={() => (aiOpen.value = false)}
           >
             ×
@@ -970,92 +892,94 @@ export function Assistant() {
         </div>
       ) : null}
 
-      <div class="ai-list-wrap">
-        {showHistory ? (
-          <section class="ai-history" aria-label="历史对话">
-            {history.length ? (
-              history.map((item) => (
-                <button
-                  type="button"
-                  key={item.id}
-                  class={`ai-history-item${item.id === sessionID ? ' active' : ''}`}
-                  onClick={() => void openSession(item.id)}
-                >
-                  <span class="ai-history-title">{item.title}</span>
-                  <span class="ai-history-meta">
-                    {formatHistoryTime(item.updated)} · {item.messageCount} 条消息
-                  </span>
-                </button>
-              ))
-            ) : (
-              <p class="ai-history-empty">还没有历史对话。</p>
-            )}
-          </section>
-        ) : (
-          <div class="ai-list" ref={listRef} onScroll={onListScroll}>
-            <div
-              class={`ai-stream${!messages.length && status?.available ? ' empty' : ''}`}
-              aria-live="polite"
-            >
-              {!messages.length && status?.available ? (
-                <div class="ai-empty">
-                  <span class="ai-empty-mark" aria-hidden="true" />
-                  <h3>有什么可以帮你？</h3>
-                  <p>我可以读这个仓库里的日志、任务和文档；需要改动文件或执行命令时会先问你。</p>
-                  <div class="ai-sugs">
-                    {SUGGESTIONS.map((s) => (
-                      <button
-                        type="button"
-                        key={s}
-                        class="ai-sug"
-                        disabled={running || sending}
-                        onClick={() => void send(s)}
-                      >
-                        <span>{s}</span>
-                        <span class="ai-sug-arrow" aria-hidden="true">
-                          →
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-              {messages.map((msg) => (
-                <MessageView
-                  key={msg.id}
-                  sessionID={sessionID}
-                  message={msg}
-                  streaming={running && msg.role === 'assistant' && msg === lastMessage}
-                />
-              ))}
-              {running && lastMessage?.role !== 'assistant' ? (
-                <div class="ai-msg assistant">
-                  <div class="ai-wait" role="status">
-                    <span class="ai-typing" aria-hidden="true">
-                      <span />
-                      <span />
-                      <span />
+      {showConversation ? (
+        <div class="ai-list-wrap">
+          {showHistory ? (
+            <section class="ai-history" aria-label="历史对话">
+              {history.length ? (
+                history.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    class={`ai-history-item${item.id === sessionID ? ' active' : ''}`}
+                    onClick={() => void openSession(item.id)}
+                  >
+                    <span class="ai-history-title">{item.title}</span>
+                    <span class="ai-history-meta">
+                      {formatHistoryTime(item.updated)} · {item.messageCount} 条消息
                     </span>
-                    正在思考{elapsed > 0 ? `… ${elapsed}s` : '…'}
+                  </button>
+                ))
+              ) : (
+                <p class="ai-history-empty">还没有历史对话。</p>
+              )}
+            </section>
+          ) : (
+            <div class="ai-list" ref={listRef} onScroll={onListScroll}>
+              <div
+                class={`ai-stream${!messages.length && status?.available ? ' empty' : ''}`}
+                aria-live="polite"
+              >
+                {!messages.length && status?.available ? (
+                  <div class="ai-empty">
+                    <span class="ai-empty-mark" aria-hidden="true" />
+                    <h3>有什么可以帮你？</h3>
+                    <p>我可以读这个仓库里的日志、任务和文档；需要改动文件或执行命令时会先问你。</p>
+                    <div class="ai-sugs">
+                      {SUGGESTIONS.map((s) => (
+                        <button
+                          type="button"
+                          key={s}
+                          class="ai-sug"
+                          disabled={running || sending}
+                          onClick={() => void send(s)}
+                        >
+                          <span>{s}</span>
+                          <span class="ai-sug-arrow" aria-hidden="true">
+                            →
+                          </span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ) : null}
-              {permissions.map((permission) => (
-                <PermissionCard
-                  key={permission.id}
-                  permission={permission}
-                  onDecide={(decision) => void decide(permission, decision)}
-                />
-              ))}
+                ) : null}
+                {messages.map((msg) => (
+                  <MessageView
+                    key={msg.id}
+                    sessionID={sessionID}
+                    message={msg}
+                    streaming={running && msg.role === 'assistant' && msg === lastMessage}
+                  />
+                ))}
+                {running && lastMessage?.role !== 'assistant' ? (
+                  <div class="ai-msg assistant">
+                    <div class="ai-wait" role="status">
+                      <span class="ai-typing" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                      正在思考{elapsed > 0 ? `… ${elapsed}s` : '…'}
+                    </div>
+                  </div>
+                ) : null}
+                {permissions.map((permission) => (
+                  <PermissionCard
+                    key={permission.id}
+                    permission={permission}
+                    onDecide={(decision) => void decide(permission, decision)}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
-        )}
-        {!showHistory && !atBottom && messages.length ? (
-          <button type="button" class="ai-jump" onClick={scrollToBottom}>
-            回到底部 ↓
-          </button>
-        ) : null}
-      </div>
+          )}
+          {!showHistory && !atBottom && messages.length ? (
+            <button type="button" class="ai-jump" onClick={scrollToBottom}>
+              回到底部 ↓
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {!liveSession ? (
         <div class="ai-archived" role="status">
