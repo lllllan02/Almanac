@@ -210,9 +210,15 @@ export function DocumentsPage() {
             href={entry.href}
           >
             <span class="knowledge-item-title">
+              <span
+                class={`doc-read-mark${entry.read ? ' is-read' : ''}`}
+                aria-label={entry.read ? '已读' : '未读'}
+                title={entry.read ? '已读' : '未读'}
+              >
+                {entry.read ? '✓' : '○'}
+              </span>
               <span class={`doc-kind kind-${entry.kind}`}>{entry.category}</span>
               {entry.title}
-              {entry.read ? <span class="doc-read-badge">✓ 已读</span> : null}
             </span>
             {entry.excerpt ? <span class="knowledge-item-excerpt">{entry.excerpt}</span> : null}
             <span class="knowledge-item-meta">
