@@ -61,6 +61,7 @@ export interface Summary {
       pinned: boolean;
       daily: boolean;
       category: string;
+      docKind: string;
       areas: string[];
       projects: string[];
       excerpt: string;

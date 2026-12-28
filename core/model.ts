@@ -121,6 +121,7 @@ export interface Note {
   source: string;
   author: string;
   category: string;
+  docKind: string;
   areas: string[];
   projects: string[];
   created: string;
