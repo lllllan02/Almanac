@@ -126,16 +126,17 @@ export function DocumentsPage() {
       .toLowerCase();
     return text.includes(keyword);
   });
+  const hasFilter = Boolean(
+    query.value.trim() || category.value || area.value || project.value || readFilter.value || pinnedOnly.value,
+  );
   const resetFilters = () => {
     query.value = '';
     category.value = '';
     area.value = '';
     project.value = '';
     readFilter.value = '';
-    if (pinnedOnly.value || area.value) {
-      pinnedOnly.value = false;
-      location.hash = '#/documents';
-    }
+    pinnedOnly.value = false;
+    if (location.hash.includes('?')) location.hash = '#/documents';
   };
   const readCount = entries.filter((entry) => entry.read).length;
   return (
@@ -197,6 +198,14 @@ export function DocumentsPage() {
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          class="ws-action ws-doc-clear"
+          disabled={!hasFilter}
+          onClick={resetFilters}
+        >
+          清除筛选
+        </button>
       </div>
       <section aria-label="文档列表" class="knowledge-list">
         <small class="knowledge-count">
