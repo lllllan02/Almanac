@@ -50,15 +50,19 @@ function splitSections(md: string): { lead: string; sections: { head: string; bo
 }
 
 function plainText(md: string): string {
-  return md
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`([^`]+)`/g, '$1')
+  const codes: string[] = [];
+  const protectedMd = md.replace(/```[\s\S]*?```/g, ' ').replace(/`([^`]+)`/g, (_m, code: string) => {
+    codes.push(code);
+    return `\u0000${codes.length - 1}\u0000`;
+  });
+  return protectedMd
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, a: string, b?: string) => b || a)
     .replace(/<[^>]+>/g, ' ')
     .replace(/^(?:>\s*|#{1,6}\s*|[-*+]\s+(?:\[[ xX-]\]\s*)?|\d+\.\s+)/gm, '')
     .replace(/[*_~]+/g, '')
+    .replace(/\u0000(\d+)\u0000/g, (_m, i: string) => codes[Number(i)] ?? '')
     .replace(/\s+/g, ' ')
     .trim();
 }
