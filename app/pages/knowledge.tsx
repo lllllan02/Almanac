@@ -23,6 +23,16 @@ function stripDuplicateTakeaway(takeaway: string, html: string): string {
   return changed ? el.innerHTML : html;
 }
 
+function dropEmptyHeadings(root: HTMLElement): void {
+  for (const heading of root.querySelectorAll('h2, h3, h4')) {
+    let next = heading.nextElementSibling;
+    while (next && !/^H[2-4]$/.test(next.tagName) && !(next.textContent ?? '').trim()) {
+      next = next.nextElementSibling;
+    }
+    if (!next || /^H[2-4]$/.test(next.tagName)) heading.remove();
+  }
+}
+
 function useDocPayload(path: string | undefined): DocPayload | null {
   const [payload, setPayload] = useState<DocPayload | null>(null);
   useEffect(() => {
@@ -101,7 +111,13 @@ export function KnowledgeArticle({ path }: { path: string }) {
   }
 
   const docHtml = payload?.html ?? '';
-  const bodyHtml = note.takeaway ? stripDuplicateTakeaway(note.takeaway, docHtml) : docHtml;
+  let bodyHtml = note.takeaway ? stripDuplicateTakeaway(note.takeaway, docHtml) : docHtml;
+  if (note.takeaway && bodyHtml !== docHtml) {
+    const el = document.createElement('div');
+    el.innerHTML = bodyHtml;
+    dropEmptyHeadings(el);
+    bodyHtml = el.innerHTML;
+  }
 
   return (
     <div class="knowledge-article">

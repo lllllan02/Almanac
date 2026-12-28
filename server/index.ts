@@ -104,30 +104,18 @@ function leadOf(body: string): string {
   return clip(plainText(lines.join(' ')), 128);
 }
 
-/** 结论句：优先「一句话 / 要记住的」这类小节，否则取最后一段正常文字 */
+/** 结论句：只取「一句话 / 要记住的」这类明确写出的结论小节，不从不相关段落里猜 */
 function takeawayOf(body: string): string {
   const sections = bodyBlocks(body);
   const picked = sections.find((section) =>
     /一句话|要记住|记住|下次|结论|小结|习惯/.test(section.head),
   );
-  if (picked) {
-    const text = plainText(
-      picked.body.split('\n').find((line) => line.trim() && !line.trim().startsWith('-')) ??
-        picked.body,
-    );
-    if (text) return clip(text, 160);
-  }
-  let fence = false;
-  let last = '';
-  for (const line of body.split('\n')) {
-    if (/^\s*```/.test(line)) fence = !fence;
-    if (fence) continue;
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('>') || /^[-*+]\s/.test(trimmed))
-      continue;
-    last = trimmed;
-  }
-  return clip(plainText(last), 160);
+  if (!picked) return '';
+  const text = plainText(
+    picked.body.split('\n').find((line) => line.trim() && !line.trim().startsWith('-')) ??
+      picked.body,
+  );
+  return clip(text, 160);
 }
 
 function noteCategory(note: Note): string {
