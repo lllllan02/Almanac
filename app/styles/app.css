@@ -1141,6 +1141,22 @@ main {
 .home-task-card {
   grid-column: span 6;
 }
+.home-pinned-card {
+  grid-column: span 6;
+  padding-bottom: 12px;
+}
+.home-pinned-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 24px;
+}
+.home-pinned-note {
+  margin: 0;
+  padding: 8px 10px;
+}
+.home-pinned-note:first-of-type {
+  margin-top: 0;
+}
 /* 下排：待跟进问题 / 昨日开发学习 / 最近笔记 */
 .home-issue-card,
 .home-note,

@@ -492,6 +492,7 @@ export class Store {
           author: n.author,
           tags: n.tags,
           read: n.read,
+          pinned: n.pinned,
           daily: isDailyNotePath(n.path),
           category: noteCategory(n),
           areas: noteAreas(n),

@@ -140,6 +140,9 @@ export function OverviewPage() {
     .filter((n) => !n.daily)
     .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
     .slice(0, 3);
+  const pinnedNotes = notes
+    .filter((n) => n.pinned && !n.daily)
+    .sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
   const weekNo = Number(isoWeekKey(today).split('-W')[1]);
   const [, m, d] = today.split('-');
 
@@ -256,6 +259,27 @@ export function OverviewPage() {
             <p class="home-empty">没有进行中的任务</p>
           )}
         </section>
+
+        {/* 常用资料 */}
+        {pinnedNotes.length ? (
+          <section class="home-card home-pinned-card">
+            <div class="home-card-head">
+              <h2>常用资料</h2>
+              <a href="#/documents">全部文档 →</a>
+            </div>
+            <div class="home-pinned-list">
+              {pinnedNotes.map((note) => (
+                <a class="home-k-note home-pinned-note" href={docHref(note.path)} key={note.path}>
+                  <span class="t">{note.title}</span>
+                  <small>
+                    {note.category}
+                    {note.projects[0] ? ` · ${note.projects[0]}` : ''}
+                  </small>
+                </a>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {/* 待跟进问题 */}
         <section class="home-card home-issue-card">

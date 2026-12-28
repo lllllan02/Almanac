@@ -17,6 +17,7 @@ export function parseNote(md: string, filePath: string, config: Config): Note {
     updated: str(meta, 'updated'),
     tags: list(meta, 'tags'),
     read: meta.read === true,
+    pinned: meta.pinned === true,
     links: linksOf(body, config, bodyLine),
     frontmatter: meta,
     body,

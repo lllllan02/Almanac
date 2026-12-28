@@ -58,6 +58,7 @@ export interface Summary {
       author: string;
       tags: string[];
       read: boolean;
+      pinned: boolean;
       daily: boolean;
       category: string;
       areas: string[];
