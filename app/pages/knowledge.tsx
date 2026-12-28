@@ -123,7 +123,7 @@ export function KnowledgeArticle({ path }: { path: string }) {
       {payload?.backlinks?.length ? (
         <section class="doc-group backlinks">
           <div class="doc-group-head">
-            被引用<span>{payload.backlinks.length} 处</span>
+            被引用<span>{payload.backlinks.length} 篇</span>
           </div>
           <div class="doc-list">
             {payload.backlinks.map((backlink) => (

@@ -319,7 +319,13 @@ export class Store {
   }
 
   backlinksOf(file: string): Backlink[] {
-    return this.backlinks.get(file.replace(/\.md$/, '')) ?? [];
+    const list = this.backlinks.get(file.replace(/\.md$/, '')) ?? [];
+    const seen = new Set<string>();
+    return list.filter((item) => {
+      if (seen.has(item.from)) return false;
+      seen.add(item.from);
+      return true;
+    });
   }
 
   /** 跨仓库文档：仓库名来自 log.config.yaml 的 repos，只读 */
