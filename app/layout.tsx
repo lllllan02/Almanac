@@ -577,16 +577,17 @@ function Lightbox() {
 function ToTop() {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    const onScroll = () => setVisible(window.scrollY > 600);
+    const onScroll = () => setVisible(window.scrollY > 60);
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+  if (!visible) return null;
   return (
     <button
       class="to-top"
       type="button"
       aria-label="回到顶部"
-      hidden={!visible}
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
     >
       <Icon name="up" size={18} />

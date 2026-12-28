@@ -3572,6 +3572,9 @@ a.doc-row:hover .doc-main {
   cursor: pointer;
   box-shadow: var(--shadow-sm);
 }
+.to-top[hidden] {
+  display: none;
+}
 .to-top:hover {
   border-color: var(--primary-line);
   color: var(--primary-strong);
