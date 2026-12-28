@@ -677,14 +677,18 @@ export function Layout({ children }: { children: ComponentChildren }) {
     if (!root) return;
     const decorate = () => {
       for (const pre of root.querySelectorAll('pre')) {
-        if (pre.querySelector('.copy-code') || !pre.querySelector('code')) continue;
+        if (pre.closest('.code-block') || !pre.querySelector('code')) continue;
+        const wrap = document.createElement('div');
+        wrap.className = 'code-block';
+        pre.before(wrap);
+        wrap.append(pre);
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'copy-code';
         button.innerHTML = COPY_GLYPH;
         button.title = '复制';
         button.setAttribute('aria-label', '复制这段代码');
-        pre.append(button);
+        wrap.append(button);
       }
     };
     decorate();
@@ -845,7 +849,9 @@ function codeText(pre: Element): string {
 export function installCopyHandler(): void {
   const copy = async (target: HTMLElement) => {
     const isCode = target.classList.contains('copy-code');
-    const pre = isCode ? target.closest('pre') : null;
+    const pre = isCode
+      ? (target.closest('.code-block')?.querySelector('pre') ?? target.closest('pre'))
+      : null;
     const text = isCode ? (pre ? codeText(pre) : '') : (target.dataset.copy ?? '');
     if (!text) {
       say('没有可复制的内容', 'error');

@@ -347,7 +347,10 @@ test('文档页：命令块可复制，执行结果默认折叠', async ({ page,
   await expect(out.locator('pre code')).toHaveText('synced 3 items');
 
   // 复制命令时去掉 `$ ` 提示符
-  const copyButton = cmd.locator('.copy-code');
+  const copyButton = page
+    .locator('article.md .code-block')
+    .filter({ has: page.locator('pre', { hasText: '$ cmdbctl sync --all' }) })
+    .locator('.copy-code');
   await expect(copyButton).toHaveAttribute('aria-label', '复制这段代码');
   await expect(copyButton.locator('svg')).toBeVisible();
   await copyButton.click();

@@ -2908,6 +2908,7 @@ a.doc-row:hover .doc-main {
   background: #fffdf9;
   box-shadow: 0 12px 28px -26px rgb(45 47 44 / 35%);
   overflow-x: auto;
+  overflow-y: hidden;
   font: 12.5px / 1.65 var(--font-mono);
   color: var(--ink);
 }
@@ -2917,10 +2918,18 @@ a.doc-row:hover .doc-main {
   font-size: inherit;
   color: inherit;
 }
-.md pre .copy-code {
+.md .code-block {
+  position: relative;
+  margin: 0 0 16px;
+}
+.md .code-block > pre {
+  margin: 0;
+}
+.md .code-block .copy-code {
   position: absolute;
   top: 7px;
   right: 7px;
+  z-index: 1;
   width: 26px;
   height: 26px;
   display: grid;
@@ -2933,15 +2942,15 @@ a.doc-row:hover .doc-main {
   opacity: 0;
   transition: opacity 0.14s var(--ease);
 }
-.md pre:hover .copy-code,
-.md pre .copy-code:focus-visible {
+.md .code-block:hover .copy-code,
+.md .code-block .copy-code:focus-visible {
   opacity: 1;
 }
-.md pre .copy-code:hover {
+.md .code-block .copy-code:hover {
   color: var(--primary-strong);
   border-color: var(--primary-line);
 }
-.md pre .copy-code svg {
+.md .code-block .copy-code svg {
   width: 14px;
   height: 14px;
 }
@@ -3010,6 +3019,12 @@ a.doc-row:hover .doc-main {
   border: 0;
   padding: 0;
   background: transparent;
+}
+.md .term-out .code-block {
+  margin: 0;
+}
+.md .term-out .code-block > pre {
+  margin: 8px 0 4px;
 }
 
 /* 正文高亮 / 命令输出 */
