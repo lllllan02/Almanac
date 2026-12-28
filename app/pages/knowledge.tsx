@@ -59,9 +59,15 @@ export function KnowledgeArticle({ path }: { path: string }) {
             </p>
           ) : null}
         </div>
+        <ReadToggle
+          key={note?.path ?? path}
+          path={note?.path ?? path}
+          read={note?.read ?? false}
+          disabled={payload?.foreign === true}
+        />
       </>
     ),
-    [note?.path, note?.title, note?.updated],
+    [note?.path, note?.title, note?.updated, note?.read, payload?.foreign],
   );
 
   if (!note) {
@@ -79,9 +85,6 @@ export function KnowledgeArticle({ path }: { path: string }) {
 
   return (
     <div class="knowledge-article">
-      <div class="doc-read-row">
-        <ReadToggle path={note.path} read={note.read} disabled={payload?.foreign === true} />
-      </div>
       {payload ? (
         <Annotations
           path={note.path}

@@ -2139,15 +2139,8 @@ a.cal-cell.is-today:hover {
   background: #f5ecdc;
   color: var(--warn);
 }
-.doc-read-row {
-  display: flex;
-  justify-content: flex-end;
-  margin: 0 0 12px;
-}
-.read-toggle-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.page-head > .read-toggle-wrap {
+  padding-bottom: 2px;
 }
 .read-toggle {
   display: inline-flex;
@@ -2198,6 +2191,11 @@ a.cal-cell.is-today:hover {
 }
 .day-bar .read-toggle {
   margin-left: 8px;
+}
+.read-toggle-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .knowledge-count {
   display: block;

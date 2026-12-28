@@ -107,15 +107,18 @@ export function DayPage({ date }: { date: string }) {
   usePageHead(
     () => (
       <>
-        <h1>
-          {date} <span class="weekday">{day?.weekday ?? ''}</span>
-        </h1>
-        <p class="sub">
-          {day ? `${day.flat.length} 条记录${filtering ? ' · 已筛选' : ''}` : '没有记录'}
-        </p>
+        <div>
+          <h1>
+            {date} <span class="weekday">{day?.weekday ?? ''}</span>
+          </h1>
+          <p class="sub">
+            {day ? `${day.flat.length} 条记录${filtering ? ' · 已筛选' : ''}` : '没有记录'}
+          </p>
+        </div>
+        <ReadToggle path={summaryPath} read={dayDoc?.meta?.read === true} />
       </>
     ),
-    [date, day?.flat.length, filtering],
+    [date, day?.flat.length, filtering, summaryPath, dayDoc?.meta?.read],
   );
 
   if (!day) return <Empty>没有 {date} 的记录</Empty>;
@@ -135,7 +138,6 @@ export function DayPage({ date }: { date: string }) {
     <div class="day-layout">
       <div class="day-main">
         <div class="day-bar">
-          <ReadToggle path={summaryPath} read={dayDoc?.meta?.read === true} />
           <div class="tabs">
             <button
               type="button"
@@ -264,9 +266,14 @@ export function TaskPage({ path }: { path: string }) {
     () => (
       <>
         <h1>{task?.title ?? payload?.title ?? '任务'}</h1>
+        <ReadToggle
+          path={full}
+          read={payload?.meta?.read === true}
+          disabled={payload?.foreign === true}
+        />
       </>
     ),
-    [task?.title, payload?.title],
+    [task?.title, payload?.title, full, payload?.meta?.read, payload?.foreign],
   );
   if (error) return <Empty>{error}</Empty>;
   if (!payload) return <Empty>加载中…</Empty>;
@@ -487,38 +494,40 @@ function GenericDocPage({ path }: { path: string }) {
   const learningDoc = path.startsWith('learning/');
   usePageHead(
     () => (
-      <div>
-        {learningDoc ? (
-          <a class="crumb" href="#/documents">
-            ← 文档
-          </a>
+      <>
+        <div>
+          {learningDoc ? (
+            <a class="crumb" href="#/documents">
+              ← 文档
+            </a>
+          ) : null}
+          <h1>{payload?.title ?? path}</h1>
+          {payload?.meta ? <MetaBar meta={payload.meta} /> : null}
+        </div>
+        {payload?.exists && payload.kind !== 'task' ? (
+          <ReadToggle path={path} read={payload.meta?.read === true} disabled={payload.foreign} />
         ) : null}
-        <h1>{payload?.title ?? path}</h1>
-        {payload?.meta ? <MetaBar meta={payload.meta} /> : null}
-      </div>
+      </>
     ),
-    [payload?.title, payload?.meta, path],
+    [
+      payload?.title,
+      payload?.meta,
+      path,
+      payload?.exists,
+      payload?.kind,
+      payload?.foreign,
+      payload?.meta?.read,
+    ],
   );
 
   if (error) return <Empty>{error}</Empty>;
   if (!payload) return <Empty>加载中…</Empty>;
   if (!payload.exists)
     return <Empty>{payload.foreign ? '跨仓库文档已不存在' : '文档不存在'}</Empty>;
-  if (payload.kind === 'task')
-    return (
-      <div>
-        <div class="doc-read-row">
-          <ReadToggle path={path} read={payload.meta?.read === true} disabled={payload.foreign} />
-        </div>
-        <TaskPage path={path} />
-      </div>
-    );
+  if (payload.kind === 'task') return <TaskPage path={path} />;
 
   return (
     <div>
-      <div class="doc-read-row">
-        <ReadToggle path={path} read={payload.meta?.read === true} disabled={payload.foreign} />
-      </div>
       <Annotations
         path={path}
         html={payload.html ?? ''}
