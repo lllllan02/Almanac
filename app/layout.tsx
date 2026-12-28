@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from './api.ts';
-import { Assistant, aiOpen } from './components/Assistant.tsx';
+import { Assistant, aiOpen, QuotePicker } from './components/Assistant.tsx';
 import {
   isFiltering,
   query,
@@ -738,6 +738,7 @@ export function Layout({ children }: { children: ComponentChildren }) {
       <Palette />
       <Help />
       <Assistant />
+      <QuotePicker />
       <Lightbox />
       <Keyboard />
       {loading.value ? <div class="loading-bar" /> : null}

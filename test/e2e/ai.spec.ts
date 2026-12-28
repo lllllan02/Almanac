@@ -102,6 +102,31 @@ test.describe('Almanac 助手（假后端）', () => {
     await expect(page.locator('.ai-panel .ai-ctx')).toHaveCount(0);
   });
 
+  test('正文选中文字后可引用到助手', async ({ page }) => {
+    await page.goto('/#/doc/learning%2Fnotes%2Fcmdb-boundary.md');
+    await expect(page.locator('article.md p').first()).toBeVisible();
+    await page.evaluate(() => {
+      const p = document.querySelector('article.md p');
+      if (!p?.firstChild) return;
+      const range = document.createRange();
+      range.setStart(p.firstChild, 0);
+      range.setEnd(p.firstChild, Math.min(6, p.firstChild.textContent?.length ?? 0));
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    });
+    const pick = page.locator('.ai-quote-pick');
+    await expect(pick).toBeVisible();
+    const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    await pick.click();
+    const panel = page.locator('.ai-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('.ai-quote')).toContainText(selected.slice(0, 4));
+    await panel.locator('.ai-quote-x').click();
+    await expect(panel.locator('.ai-quote')).toHaveCount(0);
+  });
+
   test('助手：可放大到整页，宽屏下悬浮在右侧不改变正文布局', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/#/doc/learning%2Fnotes%2Fcmdb-boundary.md');

@@ -15,6 +15,9 @@ import { route } from '../router.ts';
 /** 助手抽屉开关；顶栏按钮和快捷键都改这里 */
 export const aiOpen = signal(false);
 
+/** 正文里显式「引用」的一段原文；发送时优先于默认选区 */
+export const aiQuote = signal<{ text: string; path?: string; title?: string } | null>(null);
+
 const DEFAULT_WIDTH = 520;
 const MIN_WIDTH = 400;
 const MAX_WIDTH = 760;
@@ -249,6 +252,79 @@ function PermissionCard({
   );
 }
 
+/** 正文选区旁的「引用到助手」：点一下把选中原文带进输入框，打开助手 */
+export function QuotePicker() {
+  const [pick, setPick] = useState<{ text: string; rect: DOMRect } | null>(null);
+
+  useEffect(() => {
+    const onSelection = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) {
+        setPick(null);
+        return;
+      }
+      const range = sel.getRangeAt(0);
+      const content = document.getElementById('content');
+      if (!content || !content.contains(range.commonAncestorContainer)) {
+        setPick(null);
+        return;
+      }
+      const text = sel.toString().trim();
+      if (!text) {
+        setPick(null);
+        return;
+      }
+      setPick({ text: text.slice(0, 4000), rect: range.getBoundingClientRect() });
+    };
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('.ai-quote-pick')) return;
+      setPick(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPick(null);
+    };
+    const onScroll = () => setPick(null);
+    document.addEventListener('mouseup', onSelection);
+    document.addEventListener('keyup', onSelection);
+    document.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      document.removeEventListener('mouseup', onSelection);
+      document.removeEventListener('keyup', onSelection);
+      document.removeEventListener('click', onClick);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+
+  if (!pick) return null;
+  const left = Math.max(60, Math.min(pick.rect.left + pick.rect.width / 2, window.innerWidth - 60));
+  const top = Math.min(pick.rect.bottom + 10, window.innerHeight - 44);
+  const quote = () => {
+    const ctx = currentContext();
+    const text = pick.text;
+    setPick(null);
+    aiQuote.value = { text, path: ctx.path, title: ctx.title };
+    aiOpen.value = true;
+    window.setTimeout(() => {
+      document.querySelector<HTMLTextAreaElement>('.ai-panel textarea')?.focus();
+    }, 0);
+  };
+  return (
+    <button
+      type="button"
+      class="ai-quote-pick"
+      style={{ left: `${left}px`, top: `${top}px` }}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={quote}
+    >
+      引用到助手
+    </button>
+  );
+}
+
 const SUGGESTIONS = ['总结这篇文档的要点', '这个仓库最近改了什么？', '帮我找相关的日志和任务'];
 
 export function Assistant() {
@@ -276,6 +352,7 @@ export function Assistant() {
   const forceScrollRef = useRef(false);
 
   const open = aiOpen.value;
+  const quote = aiQuote.value;
 
   useEffect(() => {
     sessionRef.current = sessionID;
@@ -542,10 +619,21 @@ export function Assistant() {
     setError('');
     try {
       const sid = await ensureSession();
-      const ctx = contextDismissed ? undefined : (context ?? currentContext());
+      const base = context ?? currentContext();
+      const ctx = quote
+        ? {
+            ...base,
+            path: quote.path ?? base.path,
+            title: quote.title ?? base.title,
+            selection: quote.text,
+          }
+        : contextDismissed
+          ? undefined
+          : base;
       forceScrollRef.current = true;
       setMessages((prev) => [...prev, { id: `user-${Date.now()}`, role: 'user', text: question }]);
       setInput('');
+      aiQuote.value = null;
       await postJson(`/api/ai/session/${encodeURIComponent(sid)}/prompt`, {
         text: question,
         context: ctx ?? {},
@@ -588,6 +676,7 @@ export function Assistant() {
     setPermissions([]);
     setRunning(false);
     setError('');
+    aiQuote.value = null;
     atBottomRef.current = true;
     setAtBottom(true);
     if (old) {
@@ -761,6 +850,23 @@ export function Assistant() {
 
       <footer class="ai-foot">
         <div class="ai-foot-in">
+          {quote ? (
+            <div class="ai-quote">
+              <span class="ai-quote-tag">引用</span>
+              <span class="ai-quote-text" title={quote.text}>
+                {quote.text.replace(/\s+/g, ' ')}
+              </span>
+              <button
+                type="button"
+                class="ai-quote-x"
+                aria-label="移除引用"
+                title="移除引用"
+                onClick={() => (aiQuote.value = null)}
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
           {context && !contextDismissed ? (
             <div class="ai-ctx">
               <span class="ai-ctx-tag">上下文</span>
