@@ -1116,27 +1116,7 @@ export function Assistant() {
               </div>
             ) : null}
             <div class="ai-compose">
-              <textarea
-                ref={inputRef}
-                rows={1}
-                value={input}
-                placeholder={
-                  !liveSession
-                    ? '历史记录仅可查看'
-                    : status?.available
-                      ? '问点什么…（Enter 发送，Shift+Enter 换行）'
-                      : '助手未连接'
-                }
-                disabled={!status?.available || !liveSession}
-                onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-                    e.preventDefault();
-                    void send(input);
-                  }
-                }}
-              />
-              <div class="ai-compose-bar">
+              <div class="ai-compose-left">
                 <div class="ai-controls">
                   <label class="ai-control">
                     <span>模型</span>
@@ -1171,6 +1151,28 @@ export function Assistant() {
                     </select>
                   </label>
                 </div>
+              </div>
+              <textarea
+                ref={inputRef}
+                rows={1}
+                value={input}
+                placeholder={
+                  !liveSession
+                    ? '历史记录仅可查看'
+                    : status?.available
+                      ? '问点什么…（Enter 发送，Shift+Enter 换行）'
+                      : '助手未连接'
+                }
+                disabled={!status?.available || !liveSession}
+                onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                    e.preventDefault();
+                    void send(input);
+                  }
+                }}
+              />
+              <div class="ai-compose-bar">
                 {running ? (
                   <button type="button" class="ai-btn danger ai-send" onClick={() => void stop()}>
                     停止
