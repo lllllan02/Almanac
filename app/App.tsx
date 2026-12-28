@@ -3,6 +3,7 @@ import { installCopyHandler, Layout } from './layout.tsx';
 import { DayPage, DocPage, TaskPage } from './pages/detail.tsx';
 import { DocumentsPage } from './pages/documents.tsx';
 import { IssuesPage, ProblemsPage, TaskListPage } from './pages/lists.tsx';
+import { MailPage } from './pages/mail.tsx';
 import { OverviewPage } from './pages/overview.tsx';
 import { ReviewPage } from './pages/review.tsx';
 import { parseRoute, route } from './router.ts';
@@ -29,6 +30,8 @@ function view() {
       return <DocumentsPage />;
     case 'problems':
       return <ProblemsPage />;
+    case 'mail':
+      return <MailPage />;
     case 'doc':
       return <DocPage path={r.path} />;
     default:

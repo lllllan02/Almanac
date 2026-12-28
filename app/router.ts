@@ -11,6 +11,7 @@ export type Route =
   | { name: 'documents' }
   | { name: 'review' }
   | { name: 'problems' }
+  | { name: 'mail' }
   | { name: 'doc'; path: string }
   | { name: 'missing'; hash: string };
 
@@ -68,6 +69,7 @@ export function parseRoute(hash: string): Route {
   }
   if (head === 'roadmap') return { name: 'documents' };
   if (head === 'problems') return { name: 'problems' };
+  if (head === 'mail') return { name: 'mail' };
   if (head === 'reports') {
     if (rest.length) return docRoute(`reports/${rest.join('/')}`);
     return { name: 'days' };

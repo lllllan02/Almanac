@@ -32,6 +32,7 @@ const NAV: NavItem[] = [
   { key: 'tasks', href: '#/tasks', label: '任务', icon: 'tasks' },
   { key: 'documents', href: '#/documents', label: '文档', icon: 'search' },
   { key: 'review', href: '#/review', label: '回顾', icon: 'days' },
+  { key: 'mail', href: '#/mail', label: '邮件', icon: 'mail' },
 ];
 
 function navKey(): string {

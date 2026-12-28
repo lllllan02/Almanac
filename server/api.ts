@@ -13,6 +13,7 @@ import { setReadMark } from '../core/read.ts';
 import type { AiProvider } from './ai.ts';
 import type { AiHistory } from './ai-history.ts';
 import type { Store } from './index.ts';
+import { getMail, listMail } from './mail.ts';
 import { Repo } from './repo.ts';
 
 export interface EventHub {
@@ -409,6 +410,15 @@ export async function handle(
     return json(res, 200, { results: q.trim() ? store.searchDocs(q) : [] });
   }
   if (p === '/api/problems') return json(res, 200, { problems: await store.problems() });
+  if (p === '/api/mail/list') {
+    return json(res, 200, await listMail(url.searchParams.get('q') ?? ''));
+  }
+  if (p === '/api/mail/item') {
+    const uid = Number(url.searchParams.get('uid') ?? '');
+    const mail = Number.isFinite(uid) ? await getMail(uid) : null;
+    if (!mail) return json(res, 404, { error: '邮件不存在' });
+    return json(res, 200, { mail });
+  }
   if (p === '/api/events') return opts.events.subscribe(res);
   if (p === '/api/annotations' && req.method === 'POST') {
     return saveAnnotation(req, res, store, opts.events);
