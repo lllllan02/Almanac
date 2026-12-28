@@ -3899,25 +3899,10 @@ body.ai-resizing {
   cursor: col-resize;
   user-select: none;
 }
-/* 桌面宽屏：停靠在右侧，推开正文而不是盖住它 */
+/* 桌面宽屏：悬浮在右侧，不挤压正文排版；左边缘可拖动调宽 */
 @media (min-width: 1200px) {
-  #topbar .topbar-in,
-  main {
-    transition: margin-right 0.2s var(--ease);
-  }
-  html.ai-open #topbar .topbar-in,
-  html.ai-open main {
-    margin-right: var(--ai-w, 520px);
-  }
   html.ai-open .ai-panel {
-    top: var(--topbar-h);
-    right: 0;
-    bottom: 0;
     width: var(--ai-w, 520px);
-    border: 0;
-    border-left: 1px solid var(--line);
-    border-radius: 0;
-    box-shadow: -14px 0 34px -30px rgb(45 47 44 / 50%);
   }
   html.ai-open .ai-resize {
     display: block;
@@ -3945,17 +3930,8 @@ body.ai-resizing {
   body.ai-resizing .ai-resize::after {
     background: var(--primary);
   }
-  html.ai-open .ai-panel.expanded {
-    left: 0;
-    width: auto;
-    border: 0;
-    box-shadow: none;
-  }
-  html.ai-open .ai-panel.expanded .ai-resize {
-    display: none;
-  }
   html.ai-open .to-top {
-    right: calc(var(--ai-w, 520px) + 18px);
+    right: calc(var(--ai-w, 520px) + 34px);
   }
 }
 html.ai-expanded .to-top {

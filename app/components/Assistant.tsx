@@ -18,8 +18,6 @@ export const aiOpen = signal(false);
 const DEFAULT_WIDTH = 520;
 const MIN_WIDTH = 400;
 const MAX_WIDTH = 760;
-/** 停靠时正文至少留出的宽度 */
-const MIN_PAGE_WIDTH = 640;
 const WIDTH_STORAGE_KEY = 'almanac.ai.width';
 
 const modelKey = (m: { providerID: string; id: string; value?: string }) =>
@@ -44,7 +42,7 @@ function saveWidth(width: number): void {
 }
 
 function clampWidth(width: number): number {
-  const max = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, window.innerWidth - MIN_PAGE_WIDTH));
+  const max = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, window.innerWidth - 32));
   return Math.max(MIN_WIDTH, Math.min(max, width));
 }
 
@@ -284,7 +282,7 @@ export function Assistant() {
     runningSessionRef.current = sessionID;
   }, [sessionID]);
 
-  // 打开时给 html 加状态类：宽屏停靠并推开正文，放大时独占整页
+  // 打开时给 html 加状态类：悬浮在右侧（不影响正文布局），放大时独占整页
   useEffect(() => {
     const rootEl = document.documentElement;
     rootEl.classList.toggle('ai-open', open && !expanded);
