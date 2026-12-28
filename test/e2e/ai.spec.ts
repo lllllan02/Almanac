@@ -64,6 +64,10 @@ test.describe('Almanac 助手（假后端）', () => {
     const perm = panel.locator('.ai-perm');
     await expect(perm).toBeVisible({ timeout: 10_000 });
     await expect(panel.locator('.ai-tool')).toContainText('edit');
+    // 思考和执行过程默认折叠，标题行显示最新进展
+    const process = panel.locator('.ai-process');
+    await expect(process).not.toHaveAttribute('open', '');
+    await expect(process.locator('.ai-process-brief')).toContainText('edit');
     await perm.locator('button', { hasText: '拒绝' }).click();
     await expect(perm).toHaveCount(0);
     await expect(panel.locator('.ai-msg.assistant .ai-text')).toContainText('不改了');

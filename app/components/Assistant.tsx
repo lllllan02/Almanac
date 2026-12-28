@@ -163,6 +163,59 @@ function ToolCard({ tool }: { tool: AiTool }) {
   );
 }
 
+/** 思考与执行过程：默认折叠，标题行只显示最新进展，点开才看完整内容 */
+function ProcessBlock({
+  reasoning,
+  tools,
+  streaming,
+}: {
+  reasoning?: string;
+  tools?: AiTool[];
+  streaming: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const tos = tools ?? [];
+  const runningTool = tos.find((t) => t.status === 'running');
+  const lastTool = tos[tos.length - 1];
+  const lastReasoningLine = (reasoning ?? '').trim().split(/\r?\n/).filter(Boolean).pop() ?? '';
+  let summary: string;
+  if (runningTool) {
+    const brief = toolSummary(runningTool);
+    summary = `${runningTool.name}${brief ? ` ${brief}` : ''} · 执行中…`;
+  } else if (lastTool && lastTool.status !== 'running') {
+    const brief = toolSummary(lastTool);
+    summary = `${lastTool.name}${brief ? ` ${brief}` : ''} · ${lastTool.status === 'done' ? '完成' : '失败'}`;
+  } else if (lastReasoningLine) {
+    summary = lastReasoningLine;
+  } else {
+    summary = streaming ? '正在思考…' : '完成';
+  }
+  return (
+    <details
+      class={`ai-process${streaming ? ' running' : ''}`}
+      open={open}
+      onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
+    >
+      <summary>
+        <span class="ai-tool-dot" aria-hidden="true" />
+        <span class="ai-process-label">思考与执行</span>
+        <span class="ai-process-brief" title={summary}>
+          {summary}
+        </span>
+        <span class="ai-process-chevron" aria-hidden="true">
+          ▸
+        </span>
+      </summary>
+      <div class="ai-process-body">
+        {reasoning ? <div class="ai-reasoning-text">{reasoning}</div> : null}
+        {tos.map((tool) => (
+          <ToolCard key={tool.id} tool={tool} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
 function MessageView({
   sessionID,
   message,
@@ -195,17 +248,15 @@ function MessageView({
   };
   return (
     <div class="ai-msg assistant">
-      {message.reasoning ? (
-        <details class="ai-reasoning" open={streaming && !message.text}>
-          <summary>思考过程</summary>
-          <div class="ai-reasoning-text">{message.reasoning}</div>
-        </details>
+      {message.reasoning || message.tools?.length ? (
+        <ProcessBlock
+          reasoning={message.reasoning}
+          tools={message.tools}
+          streaming={streaming}
+        />
       ) : null}
-      {message.tools?.map((tool) => (
-        <ToolCard key={tool.id} tool={tool} />
-      ))}
       {message.text ? <AssistantText sessionID={sessionID} text={message.text} /> : null}
-      {streaming && !message.text && !message.tools?.length ? (
+      {streaming && !message.text && !message.tools?.length && !message.reasoning ? (
         <div class="ai-typing" role="status" aria-label="助手正在思考">
           <span />
           <span />
