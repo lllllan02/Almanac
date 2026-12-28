@@ -369,7 +369,8 @@ main {
 }
 .page {
   max-width: var(--max);
-  margin: 20px auto 48px;
+  /* 底部 84px 刚好让开固定在底部 16px 的输入框，关闭助手时不会多出可滚动空白 */
+  margin: 20px auto 84px;
   padding: 32px 36px 40px;
   border-radius: 24px;
   background: linear-gradient(180deg, #fbf9f5, #f7f4ee);
@@ -3980,10 +3981,6 @@ html.ai-expanded .to-top {
   background: color-mix(in srgb, var(--primary-soft) 88%, var(--surface));
   backdrop-filter: blur(10px);
   box-shadow: 0 8px 20px -18px rgb(45 47 44 / 40%);
-}
-/* 正文底部留出常驻输入框的空间，避免最后一段被盖住 */
-main {
-  padding-bottom: 108px;
 }
 html.ai-expanded .ai-compose-dock {
   width: min(780px, calc(100vw - 32px));
