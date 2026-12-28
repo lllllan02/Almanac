@@ -7,11 +7,20 @@ import { canFilter, usePageHead } from '../layout.tsx';
 import { docHref } from '../router.ts';
 import { getDoc, index, revision } from '../store.ts';
 
-function bodyContains(takeaway: string, html: string): boolean {
+/** 若正文某段与自动提取的结论句相同，渲染时去掉正文里的那份，由「记住这一点」卡片承载 */
+function stripDuplicateTakeaway(takeaway: string, html: string): string {
   const el = document.createElement('div');
   el.innerHTML = html;
   const compact = (s: string) => s.replace(/\s+/g, '');
-  return compact(el.textContent ?? '').includes(compact(takeaway));
+  const target = compact(takeaway);
+  let changed = false;
+  for (const node of el.querySelectorAll('p, li, blockquote')) {
+    if (compact(node.textContent ?? '') === target) {
+      node.remove();
+      changed = true;
+    }
+  }
+  return changed ? el.innerHTML : html;
 }
 
 function useDocPayload(path: string | undefined): DocPayload | null {
@@ -91,18 +100,21 @@ export function KnowledgeArticle({ path }: { path: string }) {
     );
   }
 
+  const docHtml = payload?.html ?? '';
+  const bodyHtml = note.takeaway ? stripDuplicateTakeaway(note.takeaway, docHtml) : docHtml;
+
   return (
     <div class="knowledge-article">
       {payload ? (
         <Annotations
           path={note.path}
-          html={payload.html ?? ''}
+          html={bodyHtml}
           writable={!payload.foreign && note.path.startsWith('learning/')}
         />
       ) : (
         <p class="ws-empty">加载中…</p>
       )}
-      {note.takeaway && !(payload?.html && bodyContains(note.takeaway, payload.html)) ? (
+      {note.takeaway ? (
         <aside class="ws-aside">
           <h3>记住这一点</h3>
           <p>{note.takeaway}</p>

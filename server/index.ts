@@ -51,10 +51,12 @@ function splitSections(md: string): { lead: string; sections: { head: string; bo
 
 function plainText(md: string): string {
   const codes: string[] = [];
-  const protectedMd = md.replace(/```[\s\S]*?```/g, ' ').replace(/`([^`]+)`/g, (_m, code: string) => {
-    codes.push(code);
-    return `\u0000${codes.length - 1}\u0000`;
-  });
+  const protectedMd = md
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, (_m, code: string) => {
+      codes.push(code);
+      return `\u0000${codes.length - 1}\u0000`;
+    });
   return protectedMd
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
@@ -317,13 +319,7 @@ export class Store {
   }
 
   backlinksOf(file: string): Backlink[] {
-    const list = this.backlinks.get(file.replace(/\.md$/, '')) ?? [];
-    const seen = new Set<string>();
-    return list.filter((item) => {
-      if (seen.has(item.from)) return false;
-      seen.add(item.from);
-      return true;
-    });
+    return this.backlinks.get(file.replace(/\.md$/, '')) ?? [];
   }
 
   /** 跨仓库文档：仓库名来自 log.config.yaml 的 repos，只读 */
