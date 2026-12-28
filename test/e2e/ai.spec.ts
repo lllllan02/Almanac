@@ -124,20 +124,23 @@ test.describe('Almanac 助手（假后端）', () => {
     await expect(panel.locator('.ai-quote')).toHaveCount(0);
   });
 
-  test('助手：可放大到整页，宽屏下悬浮在右侧不改变正文布局', async ({ page }) => {
+  test('助手：可放大到整页，宽屏下侧栏推开正文而不是盖住', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/#/doc/learning%2Fnotes%2Fcmdb-boundary.md');
     await expect(page.locator('article.md')).toBeVisible();
-    const before = await page.locator('.page').boundingBox();
     await page.locator('.ai-toggle').click();
     const panel = page.locator('.ai-panel');
     await expect(panel).toBeVisible();
 
-    // 侧栏悬浮在右侧，正文排版位置和宽度都不变
+    // 侧栏停靠右侧，正文页右边界让开侧栏
     const panelBox = await panel.boundingBox();
     expect(panelBox!.width).toBeGreaterThanOrEqual(400);
-    const after = await page.locator('.page').boundingBox();
-    expect(after).toEqual(before);
+    await expect
+      .poll(async () => {
+        const pageBox = await page.locator('.page').boundingBox();
+        return pageBox ? pageBox.x + pageBox.width : Infinity;
+      })
+      .toBeLessThanOrEqual(panelBox!.x + 1);
 
     // 放大：铺满顶栏以下的整页，正文列居中限宽
     await panel.locator('button[aria-label="放大助手"]').click();
