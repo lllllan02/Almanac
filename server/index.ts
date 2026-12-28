@@ -55,7 +55,7 @@ function plainText(md: string): string {
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`([^`]+)`/g, (_m, code: string) => {
       codes.push(code);
-      return `\u0000${codes.length - 1}\u0000`;
+      return `\uE000${codes.length - 1}\uE000`;
     });
   return protectedMd
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -64,7 +64,7 @@ function plainText(md: string): string {
     .replace(/<[^>]+>/g, ' ')
     .replace(/^(?:>\s*|#{1,6}\s*|[-*+]\s+(?:\[[ xX-]\]\s*)?|\d+\.\s+)/gm, '')
     .replace(/[*_~]+/g, '')
-    .replace(/\u0000(\d+)\u0000/g, (_m, i: string) => codes[Number(i)] ?? '')
+    .replace(/\uE000(\d+)\uE000/g, (_m, i: string) => codes[Number(i)] ?? '')
     .replace(/\s+/g, ' ')
     .trim();
 }
