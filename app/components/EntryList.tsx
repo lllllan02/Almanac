@@ -55,7 +55,7 @@ export function EntryList({ entries, big = false }: { entries: Entry[]; big?: bo
         return (
           <li class={`entry depth-${Math.min(depth, 3)}`} key={entry.line}>
             <DomainDot domain={entry.domain} />
-            {entry.time ? <span class="time">{entry.time}</span> : <span class="time empty" />}
+            {entry.time ? <span class="time">{entry.time}</span> : <span class="time time-none" />}
             <div class="entry-body">
               <span
                 class="entry-text"

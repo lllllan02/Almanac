@@ -2012,7 +2012,7 @@ a.cal-cell.is-today:hover {
   color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
-.entry .time.empty {
+.entry .time.time-none {
   visibility: hidden;
 }
 .entry-body {
