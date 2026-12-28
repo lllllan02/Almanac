@@ -3894,17 +3894,21 @@ body.ai-resizing {
   }
   html.ai-open #topbar .topbar-in,
   html.ai-open main {
-    margin-right: var(--ai-w, 520px);
+    margin-right: calc(var(--ai-w, 520px) + 32px);
+  }
+  /* 和正文页一样是纸底上的圆角卡片，两侧留同样的边距和间距 */
+  html.ai-open main {
+    padding-left: 16px;
   }
   html.ai-open .ai-panel {
-    top: var(--topbar-h);
-    right: 0;
-    bottom: 0;
+    top: calc(var(--topbar-h) + 20px);
+    right: 16px;
+    bottom: 20px;
     width: var(--ai-w, 520px);
-    border: 0;
-    border-left: 1px solid var(--line);
-    border-radius: 0;
-    box-shadow: -14px 0 34px -30px rgb(45 47 44 / 50%);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: linear-gradient(180deg, #fbf9f5, #f7f4ee);
+    box-shadow: 0 18px 42px -34px rgb(45 47 44 / 40%);
   }
   html.ai-open .ai-resize {
     display: block;
@@ -3933,9 +3937,14 @@ body.ai-resizing {
     background: var(--primary);
   }
   html.ai-open .ai-panel.expanded {
+    top: var(--topbar-h);
     left: 0;
+    right: 0;
+    bottom: 0;
     width: auto;
     border: 0;
+    border-radius: 0;
+    background: var(--surface);
     box-shadow: none;
   }
   html.ai-open .ai-panel.expanded .ai-resize {
