@@ -265,7 +265,7 @@ export function OverviewPage() {
           <section class="home-card home-pinned-card">
             <div class="home-card-head">
               <h2>常用资料</h2>
-              <a href="#/documents">全部文档 →</a>
+              <a href="#/documents?pinned=1">全部资料 →</a>
             </div>
             <div class="home-pinned-list">
               {pinnedNotes.map((note) => (

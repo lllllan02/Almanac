@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { canFilter, usePageHead } from '../layout.tsx';
-import { docHref } from '../router.ts';
+import { docHref, route } from '../router.ts';
 import { index } from '../store.ts';
 
 type DocKind = 'note' | 'daily';
@@ -18,6 +18,7 @@ interface DocEntry {
   tags: string[];
   author: string;
   read: boolean;
+  pinned: boolean;
   href: string;
 }
 
@@ -27,6 +28,7 @@ const category = signal('');
 const area = signal('');
 const project = signal('');
 const readFilter = signal<'' | 'read' | 'unread'>('');
+const pinnedOnly = signal(false);
 
 function unique(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))];
@@ -50,6 +52,7 @@ function entriesOf(): DocEntry[] {
         tags: note.tags,
         author: note.author,
         read: note.read,
+        pinned: note.pinned,
         href: docHref(note.path),
       });
     } else {
@@ -65,6 +68,7 @@ function entriesOf(): DocEntry[] {
         tags: note.tags,
         author: note.author,
         read: note.read,
+        pinned: note.pinned,
         href: docHref(note.path),
       });
     }
@@ -78,6 +82,10 @@ export function DocumentsPage() {
   useEffect(() => {
     canFilter.value = false;
   }, []);
+  useEffect(() => {
+    const qs = location.hash.split('?')[1] ?? '';
+    pinnedOnly.value = new URLSearchParams(qs).get('pinned') === '1';
+  }, [route.value]);
   usePageHead(() => <h1>文档</h1>, []);
   const entries = entriesOf();
   const notes = entries.filter((e) => e.kind === 'note' || e.kind === 'daily');
@@ -95,6 +103,7 @@ export function DocumentsPage() {
     if (category.value && entry.category !== category.value) return false;
     if (readFilter.value === 'read' && !entry.read) return false;
     if (readFilter.value === 'unread' && entry.read) return false;
+    if (pinnedOnly.value && !(entry.kind === 'note' && entry.pinned)) return false;
     if (area.value && (entry.kind !== 'note' || !entry.areas.includes(area.value))) return false;
     if (
       project.value &&
@@ -121,6 +130,7 @@ export function DocumentsPage() {
     area.value = '';
     project.value = '';
     readFilter.value = '';
+    if (pinnedOnly.value) location.hash = '#/documents';
   };
   const readCount = entries.filter((entry) => entry.read).length;
   return (
@@ -187,6 +197,7 @@ export function DocumentsPage() {
         <small class="knowledge-count">
           {filtered.length} 篇文档 · 已读 {readCount} · 未读 {entries.length - readCount}
         </small>
+        {pinnedOnly.value ? <small class="knowledge-count">仅看置顶资料</small> : null}
         {filtered.map((entry) => (
           <a
             class={`knowledge-item${entry.read ? ' is-read' : ''}`}
