@@ -55,6 +55,17 @@ test('api：搜索和问题', async () => {
     const search = await (await fetch(`${viewer.url}/api/search?q=CMDB`)).json();
     assert.ok(search.results.length >= 1);
     assert.ok(search.results.some((r: { path: string }) => r.path.includes('cmdb')));
+    assert.ok(
+      search.results.some(
+        (r: { path: string; snippet: string }) => r.path.includes('cmdb') && /CMDB/.test(r.snippet),
+      ),
+    );
+    assert.ok(
+      search.results.some(
+        (r: { path: string; snippet: string }) =>
+          r.path.startsWith('daily/') && /CMDB/.test(r.snippet),
+      ),
+    );
 
     const problems = await (await fetch(`${viewer.url}/api/problems`)).json();
     assert.ok(problems.problems.some((p: { rule: string }) => p.rule === 'entry-domain'));

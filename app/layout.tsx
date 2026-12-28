@@ -195,7 +195,7 @@ function Palette() {
   return <PaletteBox />;
 }
 
-type PaletteItem = { path: string; title: string };
+type PaletteItem = { path: string; title: string; snippet?: string };
 
 /** 结果按来源分组，顺序和侧栏一致 */
 function groupOf(path: string): string {
@@ -224,6 +224,24 @@ function hintOf(path: string): string {
   return decoded;
 }
 
+function highlightSnippet(text: string, query: string) {
+  const terms = [
+    ...new Set(
+      query
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .sort((a, b) => b.length - a.length),
+    ),
+  ];
+  if (!terms.length) return text;
+  const re = new RegExp(
+    `(${terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`,
+    'gi',
+  );
+  return text.split(re).map((part, i) => (i % 2 ? <mark>{part}</mark> : part));
+}
+
 function PaletteBox() {
   const [results, setResults] = useState<PaletteItem[]>([]);
   const [active, setActive] = useState(0);
@@ -234,7 +252,7 @@ function PaletteBox() {
     inputRef.current?.focus();
   }, []);
 
-  const pages = [
+  const pages: PaletteItem[] = [
     ...NAV.flatMap((n) => ('sep' in n ? [] : [{ path: n.href, title: n.label }])),
     ...(index.value?.days ?? []).map((d) => ({
       path: dayHref(d.date),
@@ -257,7 +275,13 @@ function PaletteBox() {
     timer.current = setTimeout(async () => {
       try {
         const out = await api.search(value.trim());
-        setResults(out.results.map((r) => ({ path: docHref(r.path), title: r.title })));
+        setResults(
+          out.results.map((r) => ({
+            path: docHref(r.path),
+            title: r.title,
+            snippet: r.snippet,
+          })),
+        );
       } catch {
         setResults([]);
       }
@@ -333,7 +357,12 @@ function PaletteBox() {
                   if (e.key === 'Enter' || e.key === ' ') open(item.path);
                 }}
               >
-                <span class="pl-title">{item.title}</span>
+                <span class="pl-main">
+                  <span class="pl-title">{item.title}</span>
+                  {item.snippet ? (
+                    <span class="pl-snippet">{highlightSnippet(item.snippet, query.value)}</span>
+                  ) : null}
+                </span>
                 <span class="pl-hint">{hintOf(item.path)}</span>
               </div>
             </Fragment>

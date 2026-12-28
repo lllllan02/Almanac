@@ -90,6 +90,7 @@ export interface SearchResult {
   path: string;
   title: string;
   score: number;
+  snippet: string;
 }
 
 async function getJson<T>(url: string): Promise<T> {

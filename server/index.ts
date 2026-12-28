@@ -192,6 +192,7 @@ export class Store {
   version = 0;
   builtAt = 0;
   private search: MiniSearch<{ id: string; title: string; text: string }> | null = null;
+  private searchTexts = new Map<string, string>();
   private problemCache: Problem[] | null = null;
 
   constructor(repo: Repo, config: Config) {
@@ -213,6 +214,7 @@ export class Store {
     this.sections.clear();
     this.lead.clear();
     this.backlinks.clear();
+    this.searchTexts.clear();
     for (const file of files) await this.load(file);
     this.search = null;
     this.problemCache = null;
@@ -231,6 +233,10 @@ export class Store {
     for (const link of doc.links) normalizeLocal(link);
     await fillExists(doc.links, this.repo.root, this.config, doc.path);
     this.docs.set(file, doc);
+    this.searchTexts.set(
+      file,
+      doc.kind === 'day' ? doc.flat.map((e) => e.title).join('\n') : doc.body,
+    );
     const body = doc.kind === 'day' ? '' : doc.body;
     this.html.set(
       file,
@@ -274,6 +280,7 @@ export class Store {
   async rebuildFile(file: string): Promise<void> {
     if (!file.endsWith('.md')) return;
     this.docs.delete(file);
+    this.searchTexts.delete(file);
     this.html.delete(file);
     this.summaryHtml.delete(file);
     this.sections.delete(file);
@@ -289,6 +296,7 @@ export class Store {
 
   removeFile(file: string): void {
     this.docs.delete(file);
+    this.searchTexts.delete(file);
     this.html.delete(file);
     this.summaryHtml.delete(file);
     this.sections.delete(file);
@@ -355,7 +363,7 @@ export class Store {
     const rows = [...this.docs.values()].map((doc) => ({
       id: doc.path,
       title: doc.title,
-      text: doc.kind === 'day' ? doc.flat.map((e) => e.title).join('\n') : doc.body,
+      text: this.searchTexts.get(doc.path) ?? '',
     }));
     index.addAll(rows);
     this.search = index;
@@ -366,7 +374,12 @@ export class Store {
     return this.searchIndex()
       .search(query)
       .slice(0, limit)
-      .map((r) => ({ path: String(r.id), title: String(r.title), score: r.score }));
+      .map((r) => ({
+        path: String(r.id),
+        title: String(r.title),
+        score: r.score,
+        snippet: snippetOf(this.searchTexts.get(String(r.id)) ?? '', query),
+      }));
   }
 
   /** 侧栏和列表用的轻量索引 */
@@ -542,6 +555,67 @@ function _noteTopic(file: string): string {
   const base = path.posix.basename(file, '.md');
   const i = base.indexOf('-');
   return i > 0 ? base.slice(0, i) : '其他';
+}
+
+/** 把一行 Markdown 清成适合在搜索结果里显示的纯文本 */
+function plainLine(line: string): string {
+  return line
+    .replace(/^\s{0,3}#{1,6}\s+/, '')
+    .replace(/^\s*[-*+]\s+(?:\[[ xX]\]\s+)?/, '')
+    .replace(/^\s*\d+\.\s+/, '')
+    .replace(/^\s*>\s?/, '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[`*_~]/g, '')
+    .trim();
+}
+
+/** 取命中查询词的那一行，截出关键词前后的上下文 */
+export function snippetOf(text: string, query: string, width = 160): string {
+  const terms = [
+    ...new Set(
+      query
+        .toLowerCase()
+        .split(/[\s,，。;；/]+/)
+        .map((t) => t.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const lines = text
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('```') && !l.trim().startsWith('~~~'))
+    .map(plainLine)
+    .filter(Boolean);
+  if (!lines.length) return '';
+
+  let best = '';
+  let bestScore = 0;
+  let bestAt = 0;
+  for (const line of lines) {
+    const lower = line.toLowerCase();
+    let score = 0;
+    let at = -1;
+    for (const term of terms) {
+      const idx = lower.indexOf(term);
+      if (idx >= 0) {
+        score += 1;
+        if (at < 0 || idx < at) at = idx;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = line;
+      bestAt = Math.max(0, at);
+    }
+  }
+  if (!best) {
+    best = lines[0];
+    bestAt = 0;
+  }
+  if (best.length <= width) return best;
+  const start = Math.max(0, Math.min(bestAt - Math.floor(width / 2), best.length - width));
+  const end = Math.min(best.length, start + width);
+  return `${start > 0 ? '…' : ''}${best.slice(start, end)}${end < best.length ? '…' : ''}`;
 }
 
 export { weekdayOf };
