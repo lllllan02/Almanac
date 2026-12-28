@@ -2304,6 +2304,20 @@ a.cal-cell.is-today:hover {
   font-weight: 650;
   color: var(--primary-strong);
 }
+.knowledge-article .backlinks {
+  margin: 32px 0 0;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 45%);
+}
+.knowledge-article .backlinks .doc-group-head {
+  padding-bottom: 8px;
+}
+.knowledge-article .backlinks .doc-row {
+  margin: 0;
+  padding: 8px 0;
+}
 .knowledge-article > .ws-action {
   display: inline-block;
   margin-top: 20px;
