@@ -2140,6 +2140,24 @@ a.cal-cell.is-today:hover {
 .ws-doc-filters select:hover {
   border-color: var(--line-strong);
 }
+.ws-doc-clear {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.ws-doc-clear:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--ink-2);
+}
+.ws-doc-clear:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .doc-kind {
   display: inline-block;
   margin-right: 8px;
