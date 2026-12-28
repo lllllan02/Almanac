@@ -3017,6 +3017,7 @@ a.doc-row:hover .doc-main {
   cursor: default;
 }
 .md .term-out {
+  position: relative;
   margin: -8px 0 16px;
   border: 0;
   border-radius: 14px;
@@ -3035,6 +3036,7 @@ a.doc-row:hover .doc-main {
   background: transparent;
 }
 .md .term-out .code-block {
+  position: static;
   margin: 0;
 }
 .md .term-out .code-block > pre {
