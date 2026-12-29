@@ -1,12 +1,5 @@
 {
   "skills": {
-    "emil-design-eng": {
-      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
-      "computedHash": "cfc88d582afa9fc5bce16699a4f7c1cee1728e278cd433e6852f8164650e57ba",
-      "skillPath": "skills/emil-design-eng/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github"
-    },
     "frontend-design": {
       "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
       "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
@@ -19,13 +12,6 @@
       "computedHash": "d62a3e1c2444b2a21e23bb47384fe38b615616cecafe6026aea2fb78f0b8ed1a",
       "skillPath": ".agents/skills/impeccable/SKILL.md",
       "source": "pbakaus/impeccable",
-      "sourceType": "github"
-    },
-    "make-interfaces-feel-better": {
-      "commit": "9aa32c09fcc396e1bbcab01ab43eb25a7434f12d",
-      "computedHash": "59fae6e68350a61031048ec68eb503e790a9ebf39fb5ac9508092b75e22c94f6",
-      "skillPath": "skills/make-interfaces-feel-better/SKILL.md",
-      "source": "jakubkrehel/make-interfaces-feel-better",
       "sourceType": "github"
     }
   },
