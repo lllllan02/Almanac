@@ -246,8 +246,7 @@ export function OverviewPage() {
               </button>
             </div>
           </div>
-          <div class="home-sched-grid">
-            <div class="home-cal">
+          <div class="home-cal">
               {['日', '一', '二', '三', '四', '五', '六'].map((w) => (
                 <span class="home-cal-wd" key={w}>
                   {w}
@@ -269,8 +268,8 @@ export function OverviewPage() {
                   </button>
                 );
               })}
-            </div>
-            <div class="home-sched-list">
+          </div>
+          <div class="home-sched-list">
               {selectedEvents.length ? (
                 selectedEvents.map((e) => (
                   <a class="home-sched" href={`#/review/schedule/${e.date}`} key={e.id}>
@@ -294,7 +293,6 @@ export function OverviewPage() {
                   <span>美好的一天，从日程开始~</span>
                 </div>
               )}
-            </div>
           </div>
         </section>
 
