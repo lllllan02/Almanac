@@ -4784,10 +4784,15 @@ html.ai-expanded .ai-compose-dock {
   display: grid;
   grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
   gap: 28px;
-  align-items: start;
+  align-items: stretch;
+  height: calc(100vh - 280px);
+  min-height: 420px;
 }
 .mail-list-pane {
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 .mail-tools {
   display: flex;
@@ -4834,8 +4839,8 @@ html.ai-expanded .ai-compose-dock {
 .mail-list {
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 300px);
-  min-height: 240px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
@@ -4906,9 +4911,12 @@ html.ai-expanded .ai-compose-dock {
 }
 .mail-reader {
   min-width: 0;
-  min-height: 320px;
-  padding-left: 28px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 4px 8px 28px;
   border-left: 1px solid var(--line-soft);
+  scrollbar-width: thin;
 }
 .mail-article-title {
   margin: 0 0 8px;
@@ -4954,6 +4962,11 @@ html.ai-expanded .ai-compose-dock {
 .mail-html table {
   border-collapse: collapse;
   max-width: 100%;
+  display: block;
+  overflow-x: auto;
+}
+.mail-html pre {
+  overflow-x: auto;
 }
 .mail-html td,
 .mail-html th {
@@ -4964,9 +4977,11 @@ html.ai-expanded .ai-compose-dock {
 @media (max-width: 760px) {
   .mail-layout {
     grid-template-columns: 1fr;
+    height: auto;
   }
   .mail-list {
     max-height: 320px;
+    flex: none;
   }
   .mail-reader {
     padding: 16px 0 0;
