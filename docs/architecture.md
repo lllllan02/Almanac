@@ -20,6 +20,7 @@ Almanac 只读内容仓库，自己不保存状态；索引在内存里，文件
   - `index.ts` 内存索引 `Store`：启动时扫一遍，之后按文件增量重建；同时生成摘要、正文小节、整理 HTML、反向链接和搜索结果
   - `ai.ts` `AiProvider` 接口与 `AcpProvider` 实现：用 Agent Client Protocol（stdio 换行 JSON-RPC）启一个 agent 子进程，默认 `opencode acp`，`AI_ACP_CMD` 可换成 Codex / Claude Code 的 ACP 适配器；把 `session/update`、`session/request_permission` 归一化成 `core/ai.ts` 里的 `AiEvent`；`ai-fake.ts` 是测试和 e2e 用的 `FakeAiProvider`
   - `api.ts` HTTP 路由（含批注写入与 `/api/ai/*` 助手接口）；`main.ts` 启动、SSE、静态文件、`ensureBuild`，并按环境变量选助手 provider
+- `server/schedule.ts` 从 `messages.jsonl` 抽取会议日程：按会议详情链接合并邀请 / 变更 / 提醒 / 纪要 / 取消，只输出未取消会议；`/api/schedule` 供回顾页「日程」视图使用
 - `core/ai.ts` 前后端共用的助手类型与事件协议（`AiContext`、`AiEvent`、`AiMessage` 等）
 - `app/` 前端（Preact + Vite + signals）：
   - `main.tsx` 挂载；`App.tsx` 按路由选页面；`router.ts` hash 路由
