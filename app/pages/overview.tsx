@@ -479,15 +479,29 @@ export function OverviewPage() {
             </div>
             <div class="led-sched-list">
               {selectedEvents.length ? (
-                selectedEvents.map((e) => (
-                  <a class="led-event" href={`#/review/schedule/${e.date}`} key={e.id}>
-                    <time>{e.start}</time>
-                    <span>
-                      {e.title}
-                      {e.location ? <small>{e.location.replace(/^萤石总部园区/, '')}</small> : null}
-                    </span>
-                  </a>
-                ))
+                selectedEvents.map((e) => {
+                  const mailUid = e.uids[0];
+                  const location = e.location.replace(/^萤石总部园区/, '');
+                  return (
+                    <a
+                      class={`led-event${mailUid ? ' has-mail' : ''}`}
+                      href={mailUid ? `#/mail?uid=${mailUid}` : `#/review/schedule/${e.date}`}
+                      title={mailUid ? '打开原邮件' : '查看日程'}
+                      key={e.id}
+                    >
+                      <time>{e.start}</time>
+                      <span>
+                        {e.title}
+                        <small>
+                          {location}
+                          {mailUid
+                            ? `${location ? ' · ' : ''}邮件${e.uids.length > 1 ? ` 等 ${e.uids.length} 封` : ''} ↗`
+                            : ''}
+                        </small>
+                      </span>
+                    </a>
+                  );
+                })
               ) : (
                 <p class="led-sched-empty">
                   {selected === today ? '今天没有日程安排。' : `${cnDate(selected)} 没有日程。`}

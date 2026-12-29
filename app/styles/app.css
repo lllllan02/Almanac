@@ -5329,3 +5329,11 @@ a.led-cell:hover i {
     align-items: flex-start;
   }
 }
+.led-event.has-mail > span small {
+  color: var(--primary-strong);
+}
+.led-event.has-mail:hover > span small {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
