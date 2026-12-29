@@ -25,10 +25,7 @@ function weekdayOf(key: string): string {
   return `星期${'日一二三四五六'[date.getDay()]}`;
 }
 
-function shortWeekday(key: string): string {
-  const date = new Date(`${key}T00:00:00`);
-  return '日一二三四五六'[date.getDay()];
-}
+const WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
 
 function daysBetween(from: string, to: string): number {
   const a = new Date(`${from}T00:00:00`).getTime();
@@ -58,10 +55,12 @@ type WorkKind = 'task' | 'mail' | 'issue';
 type WorkItem = {
   key: string;
   kind: WorkKind;
+  code: string;
   title: string;
   hint: string;
   due: string;
   dueLabel: string;
+  hot: boolean;
   href: string;
   extra: string;
   meta: string;
@@ -70,27 +69,52 @@ type WorkItem = {
 
 const KIND_LABEL: Record<WorkKind, string> = { task: '任务', mail: '邮件', issue: '问题' };
 
-function WorkIcon({ kind }: { kind: WorkKind }) {
-  if (kind === 'task') return <Icon name="tasks" size={16} />;
-  if (kind === 'mail') return <Icon name="mail" size={16} />;
-  return <Icon name="issues" size={16} />;
+function KindIcon({ kind }: { kind: WorkKind }) {
+  if (kind === 'task') return <Icon name="tasks" size={15} />;
+  if (kind === 'mail') return <Icon name="mail" size={15} />;
+  return <Icon name="issues" size={15} />;
 }
 
-function HeroArt() {
+/** 14 天记录足迹：每格一个有记录的深浅，今天赤陶描边，点击去当天 */
+function Footprint({ today, dayCounts }: { today: string; dayCounts: Map<string, number> }) {
+  const days: { date: string; count: number | null }[] = [];
+  for (let i = 13; i >= 0; i--) {
+    const date = addDays(today, -i);
+    days.push({ date, count: dayCounts.has(date) ? (dayCounts.get(date) ?? 0) : null });
+  }
+  const max = Math.max(1, ...days.map((d) => d.count ?? 0));
   return (
-    <svg
-      class="hm-art"
-      viewBox="0 0 500 110"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <circle cx="452" cy="24" r="14" fill="#f1d7a6" opacity="0.92" />
-      <path fill="#8fb3a1" d="M230 110 345 87 390 62 412 67 456 41 470 45 500 28V110Z" />
-      <path fill="#568a7b" d="M175 110 310 80 360 85 398 67 436 74 485 51 500 56V110Z" />
-      <path fill="#2c665b" d="M40 110 220 88 350 97 405 79 438 83 500 61V110Z" />
-      <path fill="#15463f" d="M310 110 389 92 430 98 500 77V110Z" />
-    </svg>
+    <div class="led-footprints">
+      <div class="led-footprints-head">
+        <span>近 14 天记录</span>
+        <small>{days.filter((d) => d.count !== null).length} 天有记录</small>
+      </div>
+      <div class="led-foot-grid">
+        {days.map((d, i) => {
+          const count = d.count ?? 0;
+          const level = count === 0 ? 0 : Math.min(4, 1 + Math.floor(((count - 1) / max) * 3.99));
+          const cls = `led-cell l${level}${d.date === today ? ' today' : ''}`;
+          const title = `${cnDate(d.date)} ${weekdayOf(d.date)} · ${d.count === null ? '无记录' : `${d.count} 条`}`;
+          const inner = (
+            <>
+              <i />
+              {i === 13 || d.date === today || i === 0 ? (
+                <small>{Number(d.date.slice(8))}</small>
+              ) : null}
+            </>
+          );
+          return d.count !== null ? (
+            <a class={cls} href={dayHref(d.date)} title={title} key={d.date}>
+              {inner}
+            </a>
+          ) : (
+            <span class={cls} title={title} key={d.date}>
+              {inner}
+            </span>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -129,11 +153,16 @@ export function OverviewPage() {
   const idx = index.value;
   const notes = idx?.learning.notes ?? [];
   const today = todayKey();
+  const yesterday = addDays(today, -1);
   const dayCounts = new Map((idx?.days ?? []).map((d) => [d.date, d.count]));
   const todayCount = dayCounts.get(today) ?? 0;
+  const yesterdayCount = dayCounts.get(yesterday) ?? 0;
   const tasks = idx?.tasks ?? [];
   const activeTasks = tasks.filter((t) => t.status === '进行中');
   const activeIssues = (idx?.issues ?? []).filter((i) => i.status === '进行中');
+  const nearestTask = [...activeTasks]
+    .filter((t) => t.due)
+    .sort((a, b) => a.due.localeCompare(b.due))[0];
   const dailyNotes = notes
     .filter((n) => n.daily)
     .sort(
@@ -142,25 +171,22 @@ export function OverviewPage() {
   const recentNotes = notes
     .filter((n) => !n.daily)
     .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
-    .slice(0, 5);
+    .slice(0, 4);
   const pinnedNotes = notes
     .filter((n) => n.pinned && !n.daily)
     .sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
 
   const [selected, setSelected] = useState(today);
+  const [weekStart, setWeekStart] = useState(() => addDays(today, -6));
   const [filter, setFilter] = useState<'all' | WorkKind>('all');
-  const [showAllWork, setShowAllWork] = useState(false);
-  const [docTabChoice, setDocTab] = useState<'pinned' | 'recent' | 'daily' | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
-  const selectedDate = new Date(`${selected}T00:00:00`);
-  const selectedDow = selectedDate.getDay();
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(selected, i - selectedDow));
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const selectedEvents = events.filter((e) => e.date === selected);
   const weekEventCount = weekDays.reduce(
     (sum, d) => sum + events.filter((e) => e.date === d).length,
     0,
   );
-  const selectedLogCount = dayCounts.get(selected) ?? 0;
 
   const work: WorkItem[] = [
     ...activeTasks.map((task): WorkItem => {
@@ -174,12 +200,14 @@ export function OverviewPage() {
       return {
         key: `task-${task.path}`,
         kind: 'task',
+        code: task.id || '任务',
         title,
         hint: task.next[0]?.text ?? (total ? `已完成 ${done} / ${total} 项` : task.project),
         due: task.due,
         dueLabel: task.due
           ? `${task.due.slice(5).replace('-', '/')} · ${dueHint(task.due, today)}`
           : '无截止日',
+        hot: !!task.due && task.due <= today,
         href: taskHref(task.path),
         extra:
           task.next[0]?.text ??
@@ -194,10 +222,12 @@ export function OverviewPage() {
       return {
         key: `mail-${todo.id}`,
         kind: 'mail',
+        code: `邮件 ${mailDay(todo.mailDate)}`,
         title: todo.title,
-        hint: `${kind} · 邮件 ${mailDay(todo.mailDate)}`,
+        hint: `${kind} · 从邮件识别`,
         due: todo.due,
         dueLabel: todo.due ? dueHint(todo.due, today) : '待回复',
+        hot: !!todo.due && todo.due <= today,
         href: `#/mail?uid=${todo.uid}`,
         extra: '从邮件中识别出的待办，打开邮件查看原文与上下文。',
         meta: `邮件 ${mailDay(todo.mailDate)}${todo.due ? ` · 截止 ${todo.due}` : ''}`,
@@ -207,10 +237,12 @@ export function OverviewPage() {
       (issue): WorkItem => ({
         key: `issue-${issue.path}`,
         kind: 'issue',
+        code: issue.date.slice(5).replace('-', '/'),
         title: issue.title,
         hint: [issue.project, issue.status].filter(Boolean).join(' · '),
         due: issue.date,
         dueLabel: issue.date.slice(5).replace('-', '/'),
+        hot: false,
         href: docHref(issue.path),
         extra: issue.excerpt || '打开问题查看根因与处理记录。',
         meta: [issue.status, issue.project].filter(Boolean).join(' · '),
@@ -221,316 +253,305 @@ export function OverviewPage() {
   const filteredWork = work
     .filter((w) => filter === 'all' || w.kind === filter)
     .sort((a, b) => {
-      // 有截止日的排前面；同为今天/逾期先提醒；其余保持任务 → 邮件 → 问题
       const ad = a.due || '9999-99-99';
       const bd = b.due || '9999-99-99';
       if (ad !== bd) return ad.localeCompare(bd);
       return a.kind.localeCompare(b.kind);
     });
-  const visibleWork = showAllWork ? filteredWork : filteredWork.slice(0, 6);
+  const visibleWork = showAll ? filteredWork : filteredWork.slice(0, 6);
 
-  const pinnedCount = pinnedNotes.length;
-  const docTab = docTabChoice ?? (pinnedCount ? 'pinned' : 'recent');
-  const docRows: {
-    key: string;
-    href: string;
-    title: string;
-    meta: string;
-    icon: string;
-    note?: string;
-  }[] =
-    docTab === 'pinned'
-      ? pinnedNotes.map((n) => ({
-          key: n.path,
-          href: docHref(n.path),
-          title: n.title,
-          meta: [n.category, n.projects[0]].filter(Boolean).join(' · ') || '常用资料',
-          icon: 'learning',
-        }))
-      : docTab === 'recent'
-        ? recentNotes.map((n) => ({
-            key: n.path,
-            href: docHref(n.path),
-            title: n.title,
-            meta: [n.category, n.updated?.slice(5, 10)].filter(Boolean).join(' · '),
-            icon: 'days',
-          }))
-        : dailyNotes.slice(0, 5).map((n) => ({
-            key: n.path,
-            href: docHref(n.path),
-            title: n.title,
-            meta: noteDate(n.path).slice(5).replace('-', '/') || '每日学习',
-            icon: 'learning',
-            note: n.excerpt,
-          }));
+  const heroNote = dailyNotes.find((n) => noteDate(n.path) === yesterday) ?? dailyNotes[0];
+  const heroDate = heroNote ? noteDate(heroNote.path) : '';
+  const heroTitle = heroNote?.title.split('｜').pop()?.trim() ?? '';
 
-  const [m, d] = today.split('-');
-  const selYear = selected.slice(0, 4);
-  const selMonth = Number(selected.slice(5, 7));
+  const todayDate = new Date(`${today}T00:00:00`);
 
   usePageHead(() => null, []);
 
   return (
-    <div class="hm">
-      <section class="hm-hero">
-        <div class="hm-hero-top">
-          <div class="hm-date">
-            <b>{selected.slice(8, 10)}</b>
+    <div class="led">
+      <header class="led-head">
+        <div class="led-headline">
+          <div class="led-date">
+            <b>{todayDate.getDate()}</b>
             <div>
-              <span class="hm-weekday">{weekdayOf(selected)}</span>
-              <small>
-                {selYear} 年 {selMonth} 月{selected === today ? ' · 今天' : ''}
-              </small>
+              <span>
+                {todayDate.getMonth() + 1} 月 · {weekdayOf(today)}
+              </span>
+              <small>已记录 {dayCounts.size} 天</small>
             </div>
           </div>
-          <div class="hm-week-wrap">
-            <div class="hm-week-nav">
+          <p class="led-status">
+            今天已记录 <b>{todayCount}</b> 条，昨日 {yesterdayCount} 条
+            {activeTasks.length ? (
+              <>
+                ；<b>{activeTasks.length}</b> 项任务进行中
+              </>
+            ) : null}
+            {todoUndone ? (
+              <>
+                ，<b>{todoUndone}</b> 件邮件待办
+              </>
+            ) : null}
+            {activeIssues.length ? (
+              <>
+                ，<b>{activeIssues.length}</b> 个问题待跟进
+              </>
+            ) : null}
+            。
+          </p>
+        </div>
+        <Footprint today={today} dayCounts={dayCounts} />
+      </header>
+
+      <nav class="led-summary" aria-label="工作概况">
+        <a href={dayCounts.has(today) ? dayHref(today) : '#/review'}>
+          <span>今日流水</span>
+          <b>{todayCount}</b>
+          <small>昨日 {yesterdayCount} 条</small>
+        </a>
+        <a href="#/tasks">
+          <span>进行中任务</span>
+          <b>{activeTasks.length}</b>
+          <small>{nearestTask?.due ? `${nearestTask.due.slice(5)} 到期` : '暂无到期日'}</small>
+        </a>
+        <a href="#/mail">
+          <span>邮件待办</span>
+          <b>{todoUndone}</b>
+          <small>共 {mailTotal} 封邮件</small>
+        </a>
+        <a href="#/issues">
+          <span>待跟进问题</span>
+          <b>{activeIssues.length}</b>
+          <small>共 {idx?.issues.length ?? 0} 个问题</small>
+        </a>
+      </nav>
+
+      <div class="led-main">
+        <section class="led-work" aria-labelledby="led-work-title">
+          <div class="led-tabs">
+            <h2 id="led-work-title">工作清单</h2>
+            {(
+              [
+                ['all', '全部', work.length],
+                ['task', '任务', countBy('task')],
+                ['mail', '邮件', countBy('mail')],
+                ['issue', '问题', countBy('issue')],
+              ] as const
+            ).map(([key, label, n]) => (
               <button
                 type="button"
-                aria-label="上一周"
-                onClick={() => setSelected(addDays(selected, -7))}
+                key={key}
+                aria-pressed={filter === key}
+                onClick={() => {
+                  setFilter(key);
+                  setShowAll(false);
+                }}
               >
-                ‹
+                {label}
+                <span>{n}</span>
               </button>
-              <span>
-                {Number(weekDays[0].slice(5, 7))}.{Number(weekDays[0].slice(8, 10))} –{' '}
-                {Number(weekDays[6].slice(5, 7))}.{Number(weekDays[6].slice(8, 10))}
-              </span>
-              <button
-                type="button"
-                aria-label="下一周"
-                onClick={() => setSelected(addDays(selected, 7))}
-              >
-                ›
-              </button>
+            ))}
+          </div>
+          {visibleWork.length ? (
+            <div class="led-rows">
+              {visibleWork.map((item) => (
+                <details class={`led-row ${item.kind}`} key={item.key}>
+                  <summary>
+                    <span class="led-code">
+                      <span class={`led-kind-icon ${item.kind}`}>
+                        <KindIcon kind={item.kind} />
+                      </span>
+                      {item.code}
+                    </span>
+                    <span class="led-body">
+                      <span class="led-title">{item.title}</span>
+                      <span class="led-hint">{item.hint}</span>
+                    </span>
+                    <span class={`led-due${item.hot ? ' hot' : ''}`}>{item.dueLabel}</span>
+                  </summary>
+                  <div class="led-extra">
+                    <p>{item.extra}</p>
+                    {typeof item.progress === 'number' ? (
+                      <div
+                        class="led-progress"
+                        role="progressbar"
+                        aria-valuenow={item.progress}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label="完成度"
+                      >
+                        <span class="track">
+                          <i style={{ width: `${item.progress}%` }} />
+                        </span>
+                        <span class="pct">{item.progress}%</span>
+                      </div>
+                    ) : null}
+                    <div class="led-extra-foot">
+                      <small>{item.meta}</small>
+                      <a href={item.href}>
+                        {item.kind === 'task'
+                          ? '打开任务'
+                          : item.kind === 'mail'
+                            ? '打开邮件'
+                            : '打开问题'}{' '}
+                        ↗
+                      </a>
+                    </div>
+                  </div>
+                </details>
+              ))}
+              {filteredWork.length > 6 ? (
+                <button
+                  type="button"
+                  class="led-more"
+                  aria-expanded={showAll}
+                  onClick={() => setShowAll((v) => !v)}
+                >
+                  {showAll ? '收起 ↑' : `展开其余 ${filteredWork.length - 6} 项 ↓`}
+                </button>
+              ) : null}
             </div>
-            <div class="hm-week">
+          ) : (
+            <p class="led-empty">
+              {work.length ? '这个分类下没有待跟进项' : '暂时没有进行中的任务、邮件待办或问题'}
+            </p>
+          )}
+        </section>
+
+        <aside class="led-side">
+          <section class="led-sched" aria-labelledby="led-sched-title">
+            <div class="led-side-head">
+              <h2 id="led-sched-title">日程</h2>
+              <span class="led-week-nav">
+                <button
+                  type="button"
+                  aria-label="上一周"
+                  onClick={() => {
+                    const prev = addDays(weekStart, -7);
+                    setWeekStart(prev);
+                    setSelected(addDays(prev, 6));
+                  }}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  aria-label="下一周"
+                  onClick={() => {
+                    const next = addDays(weekStart, 7);
+                    setWeekStart(next);
+                    setSelected(next);
+                  }}
+                >
+                  ›
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelected(today);
+                    setWeekStart(addDays(today, -6));
+                  }}
+                  disabled={selected === today && weekStart === addDays(today, -6)}
+                >
+                  回到今天
+                </button>
+              </span>
+            </div>
+            <div class="led-week">
               {weekDays.map((day) => {
-                const ev = events.filter((e) => e.date === day).length;
-                const logs = dayCounts.get(day) ?? 0;
-                const on = day === selected;
+                const n = events.filter((e) => e.date === day).length;
                 return (
                   <button
                     type="button"
                     key={day}
-                    class={`hm-day${on ? ' on' : ''}${day === today ? ' today' : ''}`}
-                    aria-pressed={on}
-                    title={`${cnDate(day)}${ev ? ` · ${ev} 个日程` : ''}${logs ? ` · ${logs} 条记录` : ''}`}
+                    class={`led-day${day === selected ? ' on' : ''}${day === today ? ' today' : ''}`}
+                    aria-pressed={day === selected}
+                    title={`${cnDate(day)} ${weekdayOf(day)}${n ? ` · ${n} 个日程` : ''}`}
                     onClick={() => setSelected(day)}
                   >
-                    <small>{shortWeekday(day)}</small>
+                    <small>{WEEK_CN[new Date(`${day}T00:00:00`).getDay()]}</small>
                     <b>{Number(day.slice(8))}</b>
-                    <span class="hm-day-mark" aria-hidden="true">
-                      {ev ? <i class="ev" /> : null}
-                      {logs ? <i class="log" /> : null}
-                    </span>
+                    <i class={n ? 'has' : undefined} aria-hidden="true" />
                   </button>
                 );
               })}
             </div>
-          </div>
-        </div>
-        <div class="hm-lede">
-          <p>
-            {cnDate(today)} · 今日 <b>{todayCount}</b> 条流水
-            <em>·</em>
-            {activeTasks.length} 项任务进行中
-            <em>·</em>
-            {activeIssues.length} 个问题待跟进
-          </p>
-          <a href={dayCounts.has(today) ? dayHref(today) : '#/review'}>
-            今日流水 {todayCount} 条 ↗
-          </a>
-        </div>
-        <HeroArt />
-      </section>
-
-      <section class="hm-agenda" aria-live="polite">
-        <div class="hm-agenda-head">
-          <b>{selected === today ? '今日日程' : `${cnDate(selected)} 日程`}</b>
-        </div>
-        {selectedEvents.length ? (
-          <div class="hm-agenda-list">
-            {selectedEvents.map((e) => (
-              <a class="hm-event" href={`#/review/schedule/${e.date}`} key={e.id}>
-                <time>{e.start}</time>
-                <span>{e.title}</span>
-                {e.location ? <small>{e.location.replace(/^萤石总部园区/, '')}</small> : null}
-              </a>
-            ))}
-          </div>
-        ) : (
-          <span class="hm-agenda-empty">
-            {selectedLogCount ? `当日 ${selectedLogCount} 条记录` : '暂无安排'}
-          </span>
-        )}
-        <div class="hm-agenda-tail">
-          {selected !== today ? (
-            <button type="button" onClick={() => setSelected(today)}>
-              回到今天
-            </button>
-          ) : (
-            <small>本周共 {weekEventCount} 场</small>
-          )}
-        </div>
-      </section>
-
-      <section class="hm-section" aria-labelledby="hm-work-title">
-        <div class="hm-tabs">
-          <h2 id="hm-work-title">工作清单</h2>
-          {(
-            [
-              ['all', '全部', work.length],
-              ['task', '任务', countBy('task')],
-              ['mail', '邮件', countBy('mail')],
-              ['issue', '问题', countBy('issue')],
-            ] as const
-          ).map(([key, label, n]) => (
-            <button
-              type="button"
-              key={key}
-              aria-pressed={filter === key}
-              onClick={() => {
-                setFilter(key);
-                setShowAllWork(false);
-              }}
-            >
-              {label}
-              <span>{n}</span>
-            </button>
-          ))}
-          <small class="hm-tabs-tail">
-            邮件待办 {todoUndone} / 全部 {mailTotal}
-          </small>
-        </div>
-        {visibleWork.length ? (
-          <div class="hm-rows">
-            {visibleWork.map((item) => (
-              <details class={`hm-row hm-${item.kind}`} key={item.key}>
-                <summary>
-                  <span class="hm-kind">
-                    <span class={`hm-kind-tile ${item.kind}`}>
-                      <WorkIcon kind={item.kind} />
+            <div class="led-sched-list">
+              {selectedEvents.length ? (
+                selectedEvents.map((e) => (
+                  <a class="led-event" href={`#/review/schedule/${e.date}`} key={e.id}>
+                    <time>{e.start}</time>
+                    <span>
+                      {e.title}
+                      {e.location ? <small>{e.location.replace(/^萤石总部园区/, '')}</small> : null}
                     </span>
-                    {KIND_LABEL[item.kind]}
-                  </span>
-                  <span class="hm-subject">{item.title}</span>
-                  <span class="hm-hint">{item.hint}</span>
-                  <span
-                    class={`hm-due${
-                      item.due === today || (item.due && item.due < today && item.kind !== 'issue')
-                        ? ' hot'
-                        : ''
-                    }`}
-                  >
-                    {item.dueLabel}
-                  </span>
-                </summary>
-                <div class="hm-extra">
-                  <p>{item.extra}</p>
-                  {typeof item.progress === 'number' ? (
-                    <div
-                      class="hm-progress"
-                      role="progressbar"
-                      aria-valuenow={item.progress}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label="完成度"
-                    >
-                      <span class="track">
-                        <i style={{ width: `${item.progress}%` }} />
-                      </span>
-                      <span class="pct">{item.progress}%</span>
-                    </div>
-                  ) : null}
-                  <div class="hm-extra-foot">
-                    <small>{item.meta}</small>
-                    <a href={item.href}>
-                      {item.kind === 'task'
-                        ? '打开任务'
-                        : item.kind === 'mail'
-                          ? '打开邮件'
-                          : '打开问题'}{' '}
-                      ↗
-                    </a>
-                  </div>
-                </div>
-              </details>
-            ))}
-            {filteredWork.length > 6 ? (
-              <button
-                type="button"
-                class="hm-more"
-                aria-expanded={showAllWork}
-                onClick={() => setShowAllWork((v) => !v)}
-              >
-                {showAllWork ? '收起 ↑' : `展开其余 ${filteredWork.length - 6} 项 ↓`}
-              </button>
+                  </a>
+                ))
+              ) : (
+                <p class="led-sched-empty">
+                  {selected === today ? '今天没有日程安排。' : `${cnDate(selected)} 没有日程。`}
+                </p>
+              )}
+            </div>
+            <p class="led-sched-foot">
+              {selected === today ? '今天' : cnDate(selected)} · {selectedEvents.length} 场 · 本周共{' '}
+              {weekEventCount} 场
+            </p>
+          </section>
+
+          <section class="led-docs" aria-labelledby="led-docs-title">
+            <div class="led-side-head">
+              <h2 id="led-docs-title">资料</h2>
+              <a href="#/documents">全部文档 ↗</a>
+            </div>
+            {pinnedNotes.length ? (
+              <div class="led-doc-group">
+                <span class="led-doc-label">常用资料</span>
+                {pinnedNotes.slice(0, 3).map((note) => (
+                  <a class="led-note" href={docHref(note.path)} key={note.path}>
+                    <span>{note.title}</span>
+                    <small>{note.category}</small>
+                  </a>
+                ))}
+              </div>
             ) : null}
-          </div>
-        ) : (
-          <p class="hm-empty">
-            {work.length ? '这个分类下没有待跟进项' : '暂时没有进行中的任务、邮件待办或问题'}
-          </p>
-        )}
-      </section>
-
-      <section class="hm-section hm-docs" aria-labelledby="hm-docs-title">
-        <div class="hm-tabs">
-          <h2 id="hm-docs-title">资料与笔记</h2>
-          {(
-            [
-              ['pinned', '常用资料', pinnedCount],
-              ['recent', '最近笔记', recentNotes.length],
-              ['daily', '每日学习', dailyNotes.length],
-            ] as const
-          ).map(([key, label, n]) => (
-            <button
-              type="button"
-              key={key}
-              aria-pressed={docTab === key}
-              onClick={() => setDocTab(key)}
-            >
-              {label}
-              <span>{n}</span>
-            </button>
-          ))}
-          <a class="hm-tabs-tail hm-all-docs" href="#/documents">
-            全部文档 ↗
-          </a>
-        </div>
-        {docRows.length ? (
-          <div class="hm-rows">
-            {docRows.map((row) => (
-              <a class="hm-doc" href={row.href} key={row.key}>
-                <span class={`hm-kind-tile doc`}>
-                  <Icon name={row.icon} size={16} />
-                </span>
-                <span class="hm-doc-body">
-                  <span class="hm-subject">{row.title}</span>
-                  {row.note ? <span class="hm-doc-note">{row.note}</span> : null}
-                </span>
-                <small>{row.meta}</small>
-                <span class="hm-doc-arrow" aria-hidden="true">
+            <div class="led-doc-group">
+              <span class="led-doc-label">最近笔记</span>
+              {recentNotes.length ? (
+                recentNotes.slice(0, 3).map((note) => (
+                  <a class="led-note" href={docHref(note.path)} key={note.path}>
+                    <span>{note.title}</span>
+                    <small>{note.updated?.slice(5, 10) ?? note.category}</small>
+                  </a>
+                ))
+              ) : (
+                <p class="led-empty">还没有知识笔记</p>
+              )}
+            </div>
+            {heroNote ? (
+              <a class="led-learn" href={docHref(heroNote.path)}>
+                <small>每日学习{heroDate ? ` · ${heroDate.slice(5).replace('-', '/')}` : ''}</small>
+                <b>{heroTitle || heroNote.title}</b>
+                <span>{heroNote.excerpt}</span>
+                <em>
+                  {heroNote.questionCount
+                    ? `阅读 ${heroNote.questionCount} 个问题`
+                    : '打开学习笔记'}{' '}
                   ↗
-                </span>
+                </em>
               </a>
-            ))}
-          </div>
-        ) : (
-          <p class="hm-empty">
-            {docTab === 'pinned' ? '还没有置顶的常用资料，可在文档页收藏。' : '还没有相关笔记。'}
-          </p>
-        )}
-      </section>
+            ) : null}
+          </section>
+        </aside>
+      </div>
 
-      <footer class="hm-foot">
+      <footer class="led-foot">
         <span>
-          Almanac · {notes.length} 篇学习笔记 · {tasks.length} 个任务 · {idx?.issues.length ?? 0}{' '}
-          个问题
+          Almanac · {notes.length} 篇笔记 · {tasks.length} 个任务 · {idx?.issues.length ?? 0} 个问题
         </span>
         <span>
-          {Number(m)} 月 {Number(d)} 日 {weekdayOf(today)}
+          {todayDate.getFullYear()} 年 {todayDate.getMonth() + 1} 月 {todayDate.getDate()} 日
         </span>
       </footer>
     </div>

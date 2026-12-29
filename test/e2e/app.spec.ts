@@ -10,46 +10,43 @@ function watchErrors(page: import('@playwright/test').Page): string[] {
   return errors;
 }
 
-test('概览：报头周日期、工作清单筛选与资料分栏', async ({ page }) => {
+test('概览：台账报头、近 14 天足迹与工作清单', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
-  await expect(page.locator('.hm-hero')).toBeVisible();
-  await expect(page.locator('.hm-date')).toContainText(/星期[日一二三四五六]/);
-  await expect(page.locator('.hm-day')).toHaveCount(7);
+  await expect(page.locator('.led-head')).toBeVisible();
+  await expect(page.locator('.led-date')).toContainText(/月 · 星期[日一二三四五六]/);
+  await expect(page.locator('.led-cell')).toHaveCount(14);
+  await expect(page.locator('.led-summary a')).toHaveCount(4);
 
-  // 点选周内另一天，报头与日程摘要跟随切换
-  const other = page
-    .locator('.hm-day')
-    .filter({ hasNot: page.locator('.today') })
-    .first();
-  await other.click();
-  await expect(other).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('.hm-agenda-tail button', { hasText: '回到今天' }).click();
-
-  // 工作清单：默认全部，可筛选任务/邮件/问题，可展开
-  const workTabs = page.locator('.hm-section').first().locator('.hm-tabs');
+  // 工作清单：默认全部，可筛选任务，展开看详情
+  const workTabs = page.locator('.led-tabs');
   await expect(workTabs.locator('button[aria-pressed="true"]')).toContainText('全部');
-  await expect(page.locator('.hm-row').first()).toBeVisible();
+  await expect(page.locator('.led-row').first()).toBeVisible();
   await workTabs.locator('button', { hasText: '任务' }).click();
-  await expect(page.locator('.hm-row')).not.toHaveCount(0);
-  await expect(page.locator('.hm-row')).toHaveCount(await page.locator('.hm-row.hm-task').count());
-  await page.locator('.hm-row summary').first().click();
-  await expect(page.locator('.hm-row[open] .hm-extra')).toBeVisible();
+  await expect(page.locator('.led-row')).not.toHaveCount(0);
+  await expect(page.locator('.led-row.task')).toHaveCount(await page.locator('.led-row').count());
+  await page.locator('.led-row summary').first().click();
+  await expect(page.locator('.led-row[open] .led-extra')).toBeVisible();
 
-  // 资料与笔记分栏可切换
-  await page.locator('.hm-docs .hm-tabs button', { hasText: '最近笔记' }).click();
-  await expect(page.locator('.hm-doc').first()).toBeVisible();
-  await page.locator('.hm-docs .hm-tabs button', { hasText: '每日学习' }).click();
-  await expect(page.locator('.hm-doc').first()).toBeVisible();
+  // 日程周条：点选其他日期后可回到今天
+  const other = page.locator('.led-day:not(.today)').first();
+  const otherDay = await other.locator('b').textContent();
+  await other.click();
+  await expect(page.locator('.led-day.on b')).toHaveText(otherDay ?? '');
+  await expect(page.locator('.led-day.on')).not.toHaveClass(/today/);
+  await page.locator('.led-side-head button', { hasText: '回到今天' }).click();
+  await expect(page.locator('.led-day.today')).toHaveAttribute('aria-pressed', 'true');
+
+  await expect(page.locator('.led-learn')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test('概览：工作跟进能进任务详情，学习能进每日学习', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
-  const taskRow = page.locator('.hm-row.hm-task summary', { hasText: '配置审计平台：采集' });
+  const taskRow = page.locator('.led-row.task summary', { hasText: '配置审计平台：采集' });
   await taskRow.click();
-  await page.locator('.hm-row[open] .hm-extra-foot a', { hasText: '打开任务' }).click();
+  await page.locator('.led-row[open] .led-extra-foot a', { hasText: '打开任务' }).click();
   await expect(page).toHaveURL(/#\/tasks\/audit$/);
   await expect(page.locator('#pagehead h1')).toContainText('配置审计平台：采集');
 
