@@ -156,8 +156,11 @@ export function OverviewPage() {
   const pinnedNotes = notes
     .filter((n) => n.pinned && !n.daily)
     .sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
-  const upcoming = events.filter((e) => e.date >= today).slice(0, 6);
   const todayEvents = events.filter((e) => e.date === today);
+  const [selected, setSelected] = useState(today);
+  const selectedDow = new Date(`${selected}T00:00:00`).getDay();
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(selected, i - selectedDow));
+  const selectedEvents = events.filter((e) => e.date === selected);
   const weekNo = Number(isoWeekKey(today).split('-W')[1]);
   const [, m, d] = today.split('-');
 
@@ -221,38 +224,76 @@ export function OverviewPage() {
       <div class="home-dash">
         {/* 日程 */}
         <section class="home-card home-sched-card">
-          <div class="home-card-head">
-            <h2>日程</h2>
-            <a href="#/review">全部日程 →</a>
+          <div class="home-card-head home-sched-head">
+            <h2>日程/会议</h2>
+            <div class="home-sched-nav">
+              <button
+                type="button"
+                aria-label="上一周"
+                onClick={() => setSelected(addDays(selected, -7))}
+              >
+                ‹
+              </button>
+              <span>
+                {Number(selected.slice(0, 4))}年{Number(selected.slice(5, 7))}月
+              </span>
+              <button
+                type="button"
+                aria-label="下一周"
+                onClick={() => setSelected(addDays(selected, 7))}
+              >
+                ›
+              </button>
+            </div>
           </div>
-          {upcoming.length ? (
-            upcoming.map((e) => (
-              <a class="home-sched" href={`#/review/schedule/${e.date}`} key={e.id}>
-                <span class="home-sched-date">{e.date === today ? '今天' : cnDate(e.date)}</span>
-                <span class="home-sched-body">
-                  <span class="home-c-title">
-                    {e.title}
-                    {e.uids.length ? (
-                      <span class="home-sched-src" title="查看原邮件">
-                        ↗
-                      </span>
-                    ) : null}
+          <div class="home-cal">
+            {['日', '一', '二', '三', '四', '五', '六'].map((w) => (
+              <span class="home-cal-wd" key={w}>
+                {w}
+              </span>
+            ))}
+            {weekDays.map((d) => {
+              const n = events.filter((e) => e.date === d).length;
+              const cls = `home-cal-day${d === selected ? ' on' : ''}${d === today ? ' today' : ''}${n ? ' has' : ''}`;
+              return (
+                <button
+                  type="button"
+                  key={d}
+                  class={cls}
+                  title={`${cnDate(d)}${n ? ` · ${n} 个日程` : ''}`}
+                  onClick={() => setSelected(d)}
+                >
+                  {Number(d.slice(8))}
+                  {n ? <i aria-hidden="true" /> : null}
+                </button>
+              );
+            })}
+          </div>
+          <div class="home-sched-list">
+            {selectedEvents.length ? (
+              selectedEvents.map((e) => (
+                <a class="home-sched" href={`#/review/schedule/${e.date}`} key={e.id}>
+                  <span class="home-sched-date">
+                    <b>{e.start}</b>
+                    <small>{e.end}</small>
                   </span>
-                  <span class="home-c-meta">
-                    {e.start}–{e.end}
-                    {e.location ? (
-                      <>
-                        <i>·</i>
-                        {e.location.replace(/^萤石总部园区/, '')}
-                      </>
-                    ) : null}
+                  <span class="home-sched-body">
+                    <span class="home-c-title">{e.title}</span>
+                    <span class="home-c-meta">
+                      {[e.location.replace(/^萤石总部园区/, ''), e.organizer]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
                   </span>
-                </span>
-              </a>
-            ))
-          ) : (
-            <p class="home-empty">今天起没有已识别的会议日程</p>
-          )}
+                </a>
+              ))
+            ) : (
+              <div class="home-sched-empty">
+                <b>暂无日程安排</b>
+                <span>美好的一天，从日程开始~</span>
+              </div>
+            )}
+          </div>
         </section>
 
         {/* 进行中任务 */}
