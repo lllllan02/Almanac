@@ -5019,3 +5019,12 @@ html.ai-expanded .ai-compose-dock {
     padding: 16px 0 0;
   }
 }
+
+/* 邮件页去掉外层 .page 卡片，直接铺在页面上 */
+main:has(.mail-page) .page {
+  max-width: 1240px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
