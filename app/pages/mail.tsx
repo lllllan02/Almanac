@@ -27,15 +27,25 @@ const selectedUid = signal<number | null>(null);
 const detail = signal<MailDetail | null>(null);
 const detailLoading = signal(false);
 const refreshing = signal(false);
+const todoOnly = signal(false);
+const todoTotal = signal(0);
 
 async function fetchList(silent = false): Promise<void> {
   if (!silent) refreshing.value = true;
   try {
-    const res = await fetch(`/api/mail/list?q=${encodeURIComponent(query.value)}`);
-    const data = (await res.json()) as { mails?: MailSummary[]; total?: number; error?: string };
+    const res = await fetch(
+      `/api/mail/list?q=${encodeURIComponent(query.value)}${todoOnly.value ? '&todo=1' : ''}`,
+    );
+    const data = (await res.json()) as {
+      mails?: MailSummary[];
+      total?: number;
+      todoTotal?: number;
+      error?: string;
+    };
     if (!res.ok) throw new Error(data.error || `加载失败（${res.status}）`);
     mails.value = data.mails ?? [];
     total.value = data.total ?? 0;
+    todoTotal.value = data.todoTotal ?? 0;
     error.value = '';
   } catch (err) {
     if (!silent) error.value = err instanceof Error ? err.message : String(err);
@@ -181,10 +191,44 @@ export function MailPage({ uid }: { uid?: number } = {}) {
             <Icon name="refresh" size={15} />
           </button>
         </div>
+        <div class="mail-filters" role="tablist" aria-label="邮件筛选">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!todoOnly.value}
+            class={!todoOnly.value ? 'on' : ''}
+            onClick={() => {
+              if (todoOnly.value) {
+                todoOnly.value = false;
+                void fetchList();
+              }
+            }}
+          >
+            全部
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={todoOnly.value}
+            class={todoOnly.value ? 'on' : ''}
+            onClick={() => {
+              if (!todoOnly.value) {
+                todoOnly.value = true;
+                void fetchList();
+              }
+            }}
+          >
+            待办 <b>{todoTotal.value}</b>
+          </button>
+        </div>
         {!loaded.value && <div class="mail-placeholder">正在读取邮件…</div>}
         {loaded.value && !mails.value.length && (
           <div class="mail-placeholder">
-            {query.value.trim() ? '没有匹配的邮件' : '收件箱还没有邮件'}
+            {query.value.trim()
+              ? '没有匹配的邮件'
+              : todoOnly.value
+                ? '没有待办邮件'
+                : '收件箱还没有邮件'}
           </div>
         )}
         <div class="mail-list">

@@ -413,7 +413,11 @@ export async function handle(
   }
   if (p === '/api/problems') return json(res, 200, { problems: await store.problems() });
   if (p === '/api/mail/list') {
-    return json(res, 200, await listMail(url.searchParams.get('q') ?? ''));
+    const todoOnly = url.searchParams.get('todo') === '1';
+    const { todos } = await listTodos();
+    const onlyUids = todoOnly ? new Set(todos.map((t) => t.uid)) : undefined;
+    const out = await listMail(url.searchParams.get('q') ?? '', onlyUids);
+    return json(res, 200, { ...out, todoTotal: todos.length });
   }
   if (p === '/api/mail/item') {
     const uid = Number(url.searchParams.get('uid') ?? '');

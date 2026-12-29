@@ -71,14 +71,18 @@ function excerptOf(body: string): string {
   return flat.slice(0, 160);
 }
 
-export async function listMail(q = ''): Promise<{ mails: MailSummary[]; total: number }> {
+export async function listMail(
+  q = '',
+  onlyUids?: Set<number>,
+): Promise<{ mails: MailSummary[]; total: number }> {
   const all = await load();
   const needle = q.trim().toLowerCase();
-  const filtered = needle
-    ? all.filter((m) =>
-        [m.from, m.to, m.subject, m.body].some((v) => (v ?? '').toLowerCase().includes(needle)),
-      )
-    : all;
+  const filtered = all.filter(
+    (m) =>
+      (!onlyUids || onlyUids.has(m.uid)) &&
+      (!needle ||
+        [m.from, m.to, m.subject, m.body].some((v) => (v ?? '').toLowerCase().includes(needle))),
+  );
   return {
     total: all.length,
     mails: filtered.map((m) => ({

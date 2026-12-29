@@ -5404,3 +5404,38 @@ html.ai-expanded .ai-compose-dock {
     display: none;
   }
 }
+
+/* 邮件：待办筛选 */
+.mail-filters {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.mail-filters button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: transparent;
+  font: 12px / 1.4 var(--font-sans);
+  color: var(--muted);
+  cursor: pointer;
+}
+.mail-filters button b {
+  font: 500 10.5px var(--font-mono);
+  color: var(--faint);
+}
+.mail-filters button:hover {
+  color: var(--ink-2);
+  border-color: var(--line-strong);
+}
+.mail-filters button.on {
+  color: #fff;
+  background: var(--primary-strong);
+  border-color: var(--primary-strong);
+}
+.mail-filters button.on b {
+  color: rgb(255 255 255 / 70%);
+}
