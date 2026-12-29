@@ -4869,9 +4869,15 @@ html.ai-expanded .ai-compose-dock {
   color: var(--faint);
 }
 .mail-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "avatar from time"
+    "avatar subject subject"
+    "avatar excerpt excerpt";
+  column-gap: 9px;
+  row-gap: 1px;
+  align-items: start;
   width: 100%;
   padding: 8px;
   border: 0;
@@ -4882,14 +4888,12 @@ html.ai-expanded .ai-compose-dock {
   font: inherit;
   cursor: pointer;
 }
-.mail-row:hover {
-  background: var(--surface-2);
-}
+.mail-row:hover,
 .mail-row.active {
   background: var(--surface-2);
 }
 .mail-avatar {
-  flex: none;
+  grid-area: avatar;
   display: grid;
   place-items: center;
   width: 28px;
@@ -4908,21 +4912,8 @@ html.ai-expanded .ai-compose-dock {
 .mail-avatar.tone-3 { background: color-mix(in srgb, #efe3c8 78%, var(--surface)); }
 .mail-avatar.tone-4 { background: color-mix(in srgb, #e8dce6 78%, var(--surface)); }
 .mail-avatar.tone-5 { background: color-mix(in srgb, #d6e6e8 78%, var(--surface)); }
-.mail-row-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.mail-row-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
 .mail-from {
-  flex: 1;
+  grid-area: from;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4932,23 +4923,26 @@ html.ai-expanded .ai-compose-dock {
   color: var(--ink);
 }
 .mail-time {
-  flex: none;
+  grid-area: time;
   font: 400 11px / 1.4 var(--font-mono);
   color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
 .mail-subject,
 .mail-excerpt {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .mail-subject {
+  grid-area: subject;
   font-size: 13px;
   line-height: 1.45;
   color: var(--ink-2);
 }
 .mail-excerpt {
+  grid-area: excerpt;
   font-size: 12px;
   color: var(--faint);
 }
@@ -4986,13 +4980,11 @@ html.ai-expanded .ai-compose-dock {
   color: var(--ink);
 }
 .mail-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+  margin: 0 0 18px;
   padding-bottom: 14px;
-  margin-bottom: 18px;
   border-bottom: 1px solid var(--line-soft);
   font-size: 12.5px;
+  line-height: 1.6;
   color: var(--muted);
 }
 .mail-meta strong {

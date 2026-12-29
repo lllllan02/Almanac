@@ -212,14 +212,10 @@ export function MailPage() {
                 <span class={`mail-avatar tone-${avatarTone(m.from)}`} aria-hidden="true">
                   {senderName(m.from).slice(0, 1).toUpperCase()}
                 </span>
-                <span class="mail-row-main">
-                  <span class="mail-row-top">
-                    <span class="mail-from">{senderName(m.from)}</span>
-                    <span class="mail-time">{shortTime(m.date)}</span>
-                  </span>
-                  <span class="mail-subject">{m.subject || '(无主题)'}</span>
-                  <span class="mail-excerpt">{m.excerpt || '　'}</span>
-                </span>
+                <span class="mail-from">{senderName(m.from)}</span>
+                <span class="mail-time">{shortTime(m.date)}</span>
+                <span class="mail-subject">{m.subject || '(无主题)'}</span>
+                <span class="mail-excerpt">{m.excerpt || '　'}</span>
               </button>
             )),
           ])}
@@ -238,17 +234,14 @@ export function MailPage() {
         {current && !detailLoading.value && (
           <article class="mail-article">
             <h2>{current.subject || '(无主题)'}</h2>
-            <div class="mail-meta">
-              <div>
-                <strong>{senderName(current.from)}</strong>
-                <span class="mail-addr">{senderAddress(current.from)}</span>
-              </div>
-              <div>
-                发给 {current.to || '我'}
-                <span class="mail-dot">·</span>
-                {fullDate(current.date)}
-              </div>
-            </div>
+            <p class="mail-meta">
+              <strong>{senderName(current.from)}</strong>
+              <span class="mail-addr">{senderAddress(current.from)}</span>
+              <br />
+              发给 {current.to || '我'}
+              <span class="mail-dot">·</span>
+              {fullDate(current.date)}
+            </p>
             <pre class="mail-body">{current.body || '(这封邮件没有文本内容)'}</pre>
           </article>
         )}
