@@ -5340,7 +5340,7 @@ a.led-cell:hover i {
 
 /* =====================================================================
    蓝图工作台 · 2026-12 视觉重设计
-   浅色顶栏 + 冷雾蓝底 + 白色工作面板 + 钴蓝主色 + 信号橙提醒
+   深墨蓝顶栏 + 冷雾蓝底 + 白色工作面板 + 钴蓝主色 + 信号橙提醒
    原则：结构靠边框与留白；主色只给操作/当前/进度；橙色只给今天/到期
    ===================================================================== */
 
@@ -5355,33 +5355,33 @@ body {
   background: rgb(37 88 216 / 18%);
 }
 
-/* ---------- 顶栏：浅色控制条 ---------- */
+/* ---------- 顶栏：深墨蓝控制条 ---------- */
 #topbar {
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(14px) saturate(1.05);
-  box-shadow: 0 8px 24px -22px rgb(8 22 48 / 40%);
+  background: #0c1a2e;
+  border-bottom: 0;
+  backdrop-filter: none;
+  box-shadow: 0 10px 30px -24px rgb(8 20 40 / 80%);
 }
 .topbar-in {
   height: var(--topbar-h);
   gap: 30px;
 }
 .brand {
-  color: var(--ink);
+  color: #f4f8ff;
   font-weight: 700;
   font-size: 16.5px;
   letter-spacing: -0.01em;
   gap: 9px;
 }
 .brand:hover {
-  color: var(--ink);
+  color: #fff;
 }
 .brand svg {
   width: 26px;
   height: 26px;
   padding: 4px;
   border-radius: 7px;
-  background: var(--primary);
+  background: #2558d8;
   color: #fff;
   box-sizing: border-box;
 }
@@ -5393,9 +5393,9 @@ body {
 .brand-tag {
   font: 500 10.5px / 1 var(--font-sans);
   letter-spacing: 0.08em;
-  color: var(--faint);
+  color: #8fa6c6;
   padding-left: 8px;
-  border-left: 1px solid var(--line);
+  border-left: 1px solid rgb(255 255 255 / 18%);
 }
 #nav {
   gap: 4px;
@@ -5408,56 +5408,56 @@ body {
   margin: 0;
   border: 0;
   border-radius: 8px;
-  color: var(--muted);
+  color: #a9bad2;
   font-size: 13px;
   font-weight: 500;
 }
 .nav-item:hover {
-  color: var(--ink);
-  background: var(--surface-2);
+  color: #fff;
+  background: rgb(255 255 255 / 8%);
 }
 .nav-item.active {
-  color: var(--primary-strong);
-  background: var(--primary-soft);
+  color: #fff;
+  background: #2558d8;
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--primary-line);
+  box-shadow: 0 6px 16px -8px rgb(37 88 216 / 90%);
 }
 .search-btn {
   min-width: 200px;
   padding: 7px 11px;
-  border: 1px solid var(--line);
+  border: 1px solid rgb(255 255 255 / 14%);
   border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--muted);
+  background: rgb(255 255 255 / 6%);
+  color: #9fb2cc;
   font-size: 12px;
 }
 .search-btn:hover {
-  border-color: var(--line-strong);
-  background: var(--surface);
-  color: var(--ink-2);
+  border-color: rgb(255 255 255 / 30%);
+  background: rgb(255 255 255 / 10%);
+  color: #dfe9f8;
 }
 .search-btn .svg-icon,
 .search-btn kbd {
-  color: var(--faint);
+  color: #8fa6c6;
 }
 .search-btn kbd {
   font-size: 10.5px;
 }
 .ai-toggle {
   padding: 7px 13px 7px 10px;
-  border: 1px solid var(--primary-line);
+  border: 1px solid rgb(255 255 255 / 16%);
   border-radius: 8px;
-  background: var(--primary-soft);
-  color: var(--primary-strong);
+  background: rgb(255 255 255 / 8%);
+  color: #e6eefb;
   font-weight: 500;
 }
 .ai-toggle:hover {
-  border-color: var(--primary);
-  background: #dfe9fc;
+  border-color: #6c93f2;
+  background: rgb(37 88 216 / 30%);
 }
 .ai-toggle.active {
-  background: var(--primary);
-  border-color: var(--primary);
+  background: #2558d8;
+  border-color: #2558d8;
   color: #fff;
 }
 .ai-toggle-mark,
@@ -5664,6 +5664,7 @@ select,
   border-color: var(--primary);
 }
 
+/* ---------- 首页：蓝图工作台 ---------- */
 .led {
   max-width: 1064px;
 }
@@ -5671,39 +5672,39 @@ select,
   align-items: center;
   gap: 32px;
   padding: 24px 28px;
-  border: 1px solid var(--primary-line);
   border-radius: 16px;
-  background: linear-gradient(135deg, #eef3fe, #f8faff 65%, #ffffff);
-  color: var(--ink);
+  background: linear-gradient(135deg, rgb(255 255 255 / 6%), transparent 55%), #0f2138;
+  color: #eaf2ff;
+  box-shadow: 0 20px 40px -30px rgb(8 22 48 / 70%);
 }
 .led-date > b {
   font: 700 58px / 0.92 var(--font-sans);
-  color: var(--primary-strong);
+  color: #fff;
   letter-spacing: -0.045em;
 }
 .led-date span {
-  color: var(--ink);
+  color: #dfeafb;
   font-size: 15px;
 }
 .led-date small {
-  color: var(--muted);
+  color: #8fa6c6;
 }
 .led-status {
-  color: var(--ink-2);
+  color: #b9c9e0;
   font-size: 13px;
 }
 .led-status b {
-  color: var(--primary-strong);
+  color: #8fb3ff;
   font-weight: 650;
 }
 .led-footprints {
   flex-basis: 350px;
 }
 .led-footprints-head {
-  color: var(--muted);
+  color: #9fb2cc;
 }
 .led-footprints-head small {
-  color: var(--faint);
+  color: #7f96b5;
 }
 .led-foot-grid {
   gap: 4px;
@@ -5711,34 +5712,33 @@ select,
 .led-cell i {
   height: 8px;
   border-radius: 3px;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
+  background: rgb(255 255 255 / 10%);
 }
 .led-cell.l1 i {
-  background: #dbe8fd;
+  background: #2a4a7a;
 }
 .led-cell.l2 i {
-  background: #b3cdfa;
+  background: #3d68b3;
 }
 .led-cell.l3 i {
-  background: #7ea6f1;
+  background: #5c8be6;
 }
 .led-cell.l4 i {
-  background: #2f62d8;
+  background: #a9c6ff;
 }
 .led-cell.today i {
-  outline: 2px solid var(--accent);
+  outline: 2px solid #ff8a3d;
   outline-offset: 2px;
 }
 .led-cell small {
   margin-top: 2px;
-  color: var(--faint);
+  color: #7f96b5;
 }
 .led-cell.today small {
-  color: var(--accent-strong);
+  color: #ffb37f;
 }
 a.led-cell:hover i {
-  filter: brightness(0.95);
+  filter: brightness(1.2);
 }
 
 .led-summary {
@@ -6313,10 +6313,10 @@ a.cal-cell:hover {
 }
 .md pre,
 .code-block {
-  border: 1px solid var(--line);
+  border: 1px solid #1e3352;
   border-radius: 10px;
-  background: var(--surface-2);
-  color: var(--ink);
+  background: #0f1e33;
+  color: #dbe7f8;
 }
 .md pre code {
   background: transparent;
@@ -6342,7 +6342,7 @@ mark.annot-mark {
   border-radius: 10px;
 }
 .code-block .copy-code {
-  color: var(--muted);
+  color: #a9bad2;
 }
 #toc h2,
 .side-card h3 {
@@ -6555,11 +6555,10 @@ kbd {
   background: linear-gradient(90deg, transparent, #6c93f2, transparent);
 }
 .toast {
-  border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 16px 36px -18px rgb(8 20 40 / 35%);
+  background: #0f2138;
+  color: #eaf2ff;
+  box-shadow: 0 16px 36px -18px rgb(8 20 40 / 60%);
 }
 .toast.error {
   background: var(--danger);
