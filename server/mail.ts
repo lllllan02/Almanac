@@ -11,6 +11,7 @@ export interface MailRecord {
   message_id: string;
   body: string;
   bodyHtml?: string;
+  toList?: string[];
 }
 
 export interface MailSummary {
@@ -175,5 +176,13 @@ export async function getMail(uid: number): Promise<MailRecord | null> {
   const item = all.find((m) => m.uid === uid);
   if (!item) return null;
   const looksHtml = /<(div|p|br|table|a|html|body)[\s>]/i.test(item.body ?? '');
-  return looksHtml ? { ...item, bodyHtml: sanitizeHtml(item.body) } : item;
+  // 「发给」可能是一大串抄送：拆成收件人列表，前端默认收起
+  const toList = (item.to ?? '')
+    .split(/[,，;；]/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+  const extra = { toList };
+  return looksHtml
+    ? { ...item, ...extra, bodyHtml: sanitizeHtml(item.body) }
+    : { ...item, ...extra };
 }

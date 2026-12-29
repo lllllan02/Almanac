@@ -16,6 +16,7 @@ interface MailDetail extends MailSummary {
   body: string;
   bodyHtml?: string;
   message_id: string;
+  toList?: string[];
 }
 
 const query = signal('');
@@ -27,6 +28,7 @@ const selectedUid = signal<number | null>(null);
 const detail = signal<MailDetail | null>(null);
 const detailLoading = signal(false);
 const refreshing = signal(false);
+const showAllRecipients = signal(false);
 const todoOnly = signal(false);
 const todoTotal = signal(0);
 
@@ -122,7 +124,13 @@ function senderAddress(from: string): string {
 function select(uid: number): void {
   selectedUid.value = uid;
   detail.value = null;
+  showAllRecipients.value = false;
   void fetchDetail(uid);
+}
+
+function recipientLabel(raw: string): string {
+  const name = raw.replace(/<[^>]+>/g, '').trim();
+  return name || raw;
 }
 
 function groupMails(list: MailSummary[]): { key: string; mails: MailSummary[] }[] {
@@ -267,7 +275,41 @@ export function MailPage({ uid }: { uid?: number } = {}) {
               {senderName(current.from)}{' '}
               <span class="mail-addr">&lt;{senderAddress(current.from)}&gt;</span>
               <br />
-              发给 {current.to || '我'} · {fullDate(current.date)}
+              {(current.toList?.length ?? 0) > 3 ? (
+                <span class="mail-recipients">
+                  发给{' '}
+                  {showAllRecipients.value
+                    ? current.toList?.join('，')
+                    : current.toList?.slice(0, 2).join('，')}{' '}
+                  {showAllRecipients.value ? (
+                    <button
+                      type="button"
+                      class="mail-cc-toggle"
+                      onClick={() => {
+                        showAllRecipients.value = false;
+                      }}
+                    >
+                      收起
+                    </button>
+                  ) : (
+                    <>
+                      <span class="mail-cc-more">等 {current.toList?.length} 人</span>
+                      <button
+                        type="button"
+                        class="mail-cc-toggle"
+                        onClick={() => {
+                          showAllRecipients.value = true;
+                        }}
+                      >
+                        展开全部
+                      </button>
+                    </>
+                  )}
+                </span>
+              ) : (
+                <>发给 {current.to || '我'}</>
+              )}{' '}
+              · {fullDate(current.date)}
             </p>
             {current.bodyHtml ? (
               <div

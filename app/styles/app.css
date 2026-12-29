@@ -5439,3 +5439,24 @@ html.ai-expanded .ai-compose-dock {
 .mail-filters button.on b {
   color: rgb(255 255 255 / 70%);
 }
+
+/* 邮件：抄送人多时默认收起 */
+.mail-cc-toggle {
+  margin-left: 6px;
+  padding: 0 8px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  font: 11px var(--font-sans);
+  color: var(--primary-strong);
+  cursor: pointer;
+  vertical-align: baseline;
+}
+.mail-cc-toggle:hover {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+}
+.mail-cc-more {
+  color: var(--faint);
+}
