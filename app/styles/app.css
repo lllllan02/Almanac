@@ -4837,6 +4837,7 @@ html.ai-expanded .ai-compose-dock {
   max-height: calc(100vh - 300px);
   min-height: 240px;
   overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: thin;
 }
 .mail-day {
@@ -4848,8 +4849,8 @@ html.ai-expanded .ai-compose-dock {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: calc(100% + 24px);
-  margin: 0 -12px;
+  width: 100%;
+  margin: 0;
   padding: 10px 12px;
   border: 0;
   border-radius: 12px;
