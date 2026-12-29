@@ -6233,40 +6233,108 @@ a.cal-cell:hover {
   padding-left: 22px;
 }
 
-/* ---------- 邮件 ---------- */
+/* ---------- 邮件：页面内平铺双栏，不再套第二层面板 ---------- */
 .mail-layout {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--surface);
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+  gap: 24px;
 }
 .mail-list-pane {
+  background: transparent;
+  border-right: 0;
+}
+.mail-tools {
+  margin-bottom: 10px;
+}
+.mail-search {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: none;
+}
+.mail-refresh {
+  border-radius: 8px;
+}
+.mail-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: flex-start;
+  padding: 3px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
   background: var(--surface-2);
-  border-right-color: var(--line);
+}
+.mail-filters button {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  cursor: pointer;
+  transition:
+    background 0.14s var(--ease),
+    color 0.14s var(--ease);
+}
+.mail-filters button:hover {
+  color: var(--ink);
+}
+.mail-filters button.on {
+  border: 0;
+  background: var(--surface);
+  color: var(--primary-strong);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgb(8 22 48 / 12%);
+}
+.mail-filters button b {
+  font: 400 10.5px / 1 var(--font-mono);
+  color: var(--faint);
+}
+.mail-filters button.on b {
+  color: var(--primary-strong);
+}
+.mail-day {
+  padding: 12px 2px 4px;
+  color: var(--muted);
+  font-weight: 600;
 }
 .mail-row {
   border-radius: 8px;
+  padding: 10px 10px;
 }
-.mail-row:hover,
-.mail-row.active {
-  background: var(--surface);
+.mail-row:hover {
+  background: var(--surface-2);
 }
 .mail-row.active {
+  background: var(--primary-soft);
   box-shadow: inset 3px 0 0 var(--primary);
 }
-.mail-day {
-  color: var(--muted);
-  font-weight: 600;
+.mail-row.active .mail-subject {
+  color: var(--primary-strong);
+}
+.mail-row-wrap {
+  position: relative;
+  border-bottom: 1px solid var(--line-soft);
+}
+.mail-row-wrap .mail-row {
+  border-radius: 0;
+}
+.mail-row-wrap .mail-row.active {
+  border-radius: 0 8px 8px 0;
 }
 .mail-article-title {
   color: var(--ink);
 }
 .mail-reader {
-  background: var(--surface);
-}
-.mail-filters button.on {
-  color: var(--primary-strong);
-  border-color: var(--primary);
+  background: transparent;
+  padding: 0 0 8px 24px;
+  border-left: 1px solid var(--line-soft);
 }
 
 /* ---------- Markdown 正文 ---------- */
