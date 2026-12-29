@@ -1,3 +1,6 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { allMailRecords, type MailRecord } from './mail.ts';
 
 export interface TodoItem {
@@ -8,6 +11,42 @@ export interface TodoItem {
   uid: number;
   date: string;
   mailDate: string;
+  done: boolean;
+  doneAt?: string;
+}
+
+function stateFile(): string {
+  return (
+    process.env.HIKMAIL_TODO_STATE || path.join(os.homedir(), '.local/state/hikmail/todo-done.json')
+  );
+}
+
+async function loadDone(): Promise<Record<string, string>> {
+  try {
+    const parsed = JSON.parse(await readFile(stateFile(), 'utf8')) as Record<string, string>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+async function saveDone(map: Record<string, string>): Promise<void> {
+  const file = stateFile();
+  await writeFile(file, `${JSON.stringify(map, null, 2)}\n`, 'utf8');
+}
+
+/** 勾选 / 取消勾选一条待办的完成状态，存本地 JSON */
+export async function setTodoDone(
+  id: string,
+  done: boolean,
+): Promise<{ ok: boolean; done: boolean }> {
+  const { todos } = await listTodos();
+  if (!todos.some((t) => t.id === id)) return { ok: false, done: false };
+  const map = await loadDone();
+  if (done) map[id] = new Date().toISOString();
+  else delete map[id];
+  await saveDone(map);
+  return { ok: true, done };
 }
 
 function flatten(body: string): string {
@@ -120,8 +159,9 @@ function localToday(): string {
  */
 export async function listTodos(
   today = localToday(),
-): Promise<{ todos: TodoItem[]; total: number; mailTotal: number }> {
+): Promise<{ todos: TodoItem[]; total: number; undone: number; mailTotal: number }> {
   const allMails = await allMailRecords();
+  const doneMap = await loadDone();
   const mails = allMails.slice().sort((a, b) => a.date.localeCompare(b.date));
   const byKey = new Map<string, { item: TodoItem; closed: boolean }>();
   const emptyItem = (key: string, subject: string, mail: MailRecord): TodoItem => ({
@@ -132,6 +172,7 @@ export async function listTodos(
     uid: mail.uid,
     date: mail.date,
     mailDate: mail.date,
+    done: false,
   });
   for (const mail of mails) {
     const subject = mail.subject ?? '';
@@ -158,6 +199,7 @@ export async function listTodos(
       uid: mail.uid,
       date: mail.date,
       mailDate: mail.date,
+      done: false,
     };
     if (existing) {
       existing.item = { ...item, date: existing.item.date };
@@ -167,12 +209,17 @@ export async function listTodos(
   }
   const todos = [...byKey.values()]
     .filter((v) => !v.closed && !(v.item.due && v.item.due < today))
-    .map((v) => v.item)
+    .map((v) => ({
+      ...v.item,
+      done: Boolean(doneMap[v.item.id]),
+      doneAt: doneMap[v.item.id],
+    }))
     .sort((a, b) => {
       if (a.due && b.due) return a.due.localeCompare(b.due);
       if (a.due) return -1;
       if (b.due) return 1;
       return b.date.localeCompare(a.date);
     });
-  return { todos, total: todos.length, mailTotal: allMails.length };
+  const undone = todos.filter((t) => !t.done).length;
+  return { todos, total: todos.length, undone, mailTotal: allMails.length };
 }

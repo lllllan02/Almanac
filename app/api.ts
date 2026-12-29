@@ -111,6 +111,8 @@ export interface TodoItem {
   uid: number;
   date: string;
   mailDate: string;
+  done: boolean;
+  doneAt?: string;
 }
 
 export interface SearchResult {
@@ -137,7 +139,8 @@ export const api = {
     getJson<{ results: SearchResult[] }>(`/api/search?q=${encodeURIComponent(q)}`),
   problems: () => getJson<{ problems: Problem[] }>('/api/problems'),
   schedule: () => getJson<{ events: ScheduleEvent[]; total: number }>('/api/schedule'),
-  todos: () => getJson<{ todos: TodoItem[]; total: number; mailTotal: number }>('/api/todos'),
+  todos: () =>
+    getJson<{ todos: TodoItem[]; total: number; undone: number; mailTotal: number }>('/api/todos'),
 };
 
 export interface AnnotationSave {

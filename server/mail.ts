@@ -20,6 +20,7 @@ export interface MailSummary {
   from: string;
   subject: string;
   excerpt: string;
+  todo?: { id: string; done: boolean; kind: string; due: string };
 }
 
 function mailFile(): string {
@@ -75,6 +76,7 @@ function excerptOf(body: string): string {
 export async function listMail(
   q = '',
   onlyUids?: Set<number>,
+  todoByUid?: Map<number, { id: string; done: boolean; kind: string; due: string }>,
 ): Promise<{ mails: MailSummary[]; total: number }> {
   const all = await load();
   const needle = q.trim().toLowerCase();
@@ -92,6 +94,7 @@ export async function listMail(
       from: m.from,
       subject: m.subject,
       excerpt: excerptOf(m.body ?? ''),
+      ...(todoByUid?.has(m.uid) ? { todo: todoByUid.get(m.uid) } : {}),
     })),
   };
 }

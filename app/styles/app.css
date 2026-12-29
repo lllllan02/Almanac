@@ -5202,13 +5202,14 @@ html.ai-expanded .ai-compose-dock {
   color: var(--faint);
 }
 
-/* 首页：日程与进行中任务并排（日程占 2/6，任务占 4/6） */
+/* 首页：待办与日程并排（待办占 4/6，日程占 2/6） */
 .home-sched-card {
   grid-column: span 2;
   padding-bottom: 10px;
 }
+/* 进行中任务独占下一整行 */
 .home-task-card {
-  grid-column: span 4;
+  grid-column: span 6;
 }
 .home-sched-card .home-cal {
   margin: 2px 0 12px;
@@ -5260,7 +5261,7 @@ html.ai-expanded .ai-compose-dock {
 
 /* 首页：邮件待办 */
 .home-todo-card {
-  grid-column: span 6;
+  grid-column: span 4;
   padding-bottom: 14px;
 }
 .home-todo-tabs {
@@ -5459,4 +5460,68 @@ html.ai-expanded .ai-compose-dock {
 }
 .mail-cc-more {
   color: var(--faint);
+}
+
+/* 邮件：待办完成按钮 */
+.mail-row-wrap {
+  position: relative;
+}
+.mail-row.has-todo {
+  padding-right: 70px;
+}
+.mail-done {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 0 9px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fffdf9;
+  font: 11px var(--font-sans);
+  color: var(--muted);
+  cursor: pointer;
+}
+.mail-done:hover {
+  color: var(--primary-strong);
+  border-color: var(--primary-line);
+}
+.mail-done.on {
+  color: #fff;
+  background: var(--primary-strong);
+  border-color: var(--primary-strong);
+}
+.mail-row-wrap.done .mail-subject {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-color: rgb(120 115 105 / 45%);
+}
+.mail-row-wrap.done .mail-excerpt {
+  opacity: 0.55;
+}
+.mail-article-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.mail-todo-btn {
+  flex: none;
+  margin-top: 4px;
+  padding: 0 14px;
+  height: 30px;
+  border: 1px solid var(--primary-line, var(--line));
+  border-radius: 999px;
+  background: #fffdf9;
+  font: 12.5px var(--font-sans);
+  color: var(--primary-strong);
+  cursor: pointer;
+}
+.mail-todo-btn:hover {
+  background: var(--primary-soft);
+}
+.mail-todo-btn.on {
+  color: #fff;
+  background: var(--primary-strong);
+  border-color: var(--primary-strong);
 }

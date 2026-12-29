@@ -9,6 +9,7 @@ interface MailSummary {
   from: string;
   subject: string;
   excerpt: string;
+  todo?: { id: string; done: boolean; kind: string; due: string };
 }
 
 interface MailDetail extends MailSummary {
@@ -31,6 +32,7 @@ const refreshing = signal(false);
 const showAllRecipients = signal(false);
 const todoOnly = signal(false);
 const todoTotal = signal(0);
+const todoUndone = signal(0);
 
 async function fetchList(silent = false): Promise<void> {
   if (!silent) refreshing.value = true;
@@ -42,18 +44,35 @@ async function fetchList(silent = false): Promise<void> {
       mails?: MailSummary[];
       total?: number;
       todoTotal?: number;
+      todoUndone?: number;
       error?: string;
     };
     if (!res.ok) throw new Error(data.error || `加载失败（${res.status}）`);
     mails.value = data.mails ?? [];
     total.value = data.total ?? 0;
     todoTotal.value = data.todoTotal ?? 0;
+    todoUndone.value = data.todoUndone ?? 0;
     error.value = '';
   } catch (err) {
     if (!silent) error.value = err instanceof Error ? err.message : String(err);
   } finally {
     loaded.value = true;
     refreshing.value = false;
+  }
+}
+
+async function toggleTodo(id: string, done: boolean): Promise<void> {
+  try {
+    const res = await fetch('/api/todos/done', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id, done }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) throw new Error(data.error || `操作失败（${res.status}）`);
+    await fetchList(true);
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
   }
 }
 
@@ -171,6 +190,9 @@ export function MailPage({ uid }: { uid?: number } = {}) {
 
   const groups = useMemo(() => groupMails(mails.value), [mails.value]);
   const current = detail.value;
+  const currentTodo = current
+    ? (mails.value.find((m) => m.uid === current.uid)?.todo ?? null)
+    : null;
 
   return (
     <div class="mail-layout">
@@ -226,7 +248,10 @@ export function MailPage({ uid }: { uid?: number } = {}) {
               }
             }}
           >
-            待办 <b>{todoTotal.value}</b>
+            待办{' '}
+            <b>
+              {todoUndone.value}/{todoTotal.value}
+            </b>
           </button>
         </div>
         {!loaded.value && <div class="mail-placeholder">正在读取邮件…</div>}
@@ -245,18 +270,31 @@ export function MailPage({ uid }: { uid?: number } = {}) {
               {g.key === 'unknown' ? '未知时间' : dayLabel(g.key)}
             </div>,
             ...g.mails.map((m) => (
-              <button
-                type="button"
-                key={m.uid}
-                class={`mail-row${selectedUid.value === m.uid ? ' active' : ''}`}
-                onClick={() => select(m.uid)}
-              >
-                <span class="mail-subject">{m.subject || '(无主题)'}</span>
-                <span class="mail-excerpt">{m.excerpt || '　'}</span>
-                <span class="mail-meta-line">
-                  {senderName(m.from)} · {shortTime(m.date)}
-                </span>
-              </button>
+              <div class={`mail-row-wrap${m.todo?.done ? ' done' : ''}`} key={m.uid}>
+                <button
+                  type="button"
+                  class={`mail-row${selectedUid.value === m.uid ? ' active' : ''}${m.todo ? ' has-todo' : ''}`}
+                  onClick={() => select(m.uid)}
+                >
+                  <span class="mail-subject">{m.subject || '(无主题)'}</span>
+                  <span class="mail-excerpt">{m.excerpt || '　'}</span>
+                  <span class="mail-meta-line">
+                    {senderName(m.from)} · {shortTime(m.date)}
+                    {m.todo?.done ? ' · 已完成' : ''}
+                  </span>
+                </button>
+                {m.todo ? (
+                  <button
+                    type="button"
+                    class={`mail-done${m.todo.done ? ' on' : ''}`}
+                    title={m.todo.done ? '点击恢复为未完成' : '标记为已完成'}
+                    aria-pressed={m.todo.done}
+                    onClick={() => void toggleTodo(m.todo!.id, !m.todo!.done)}
+                  >
+                    {m.todo.done ? '已完成' : '完成'}
+                  </button>
+                ) : null}
+              </div>
             )),
           ])}
         </div>
@@ -270,7 +308,19 @@ export function MailPage({ uid }: { uid?: number } = {}) {
         )}
         {current && !detailLoading.value && (
           <article class="mail-article">
-            <h2 class="mail-article-title">{current.subject || '(无主题)'}</h2>
+            <div class="mail-article-head">
+              <h2 class="mail-article-title">{current.subject || '(无主题)'}</h2>
+              {currentTodo ? (
+                <button
+                  type="button"
+                  class={`mail-todo-btn${currentTodo.done ? ' on' : ''}`}
+                  aria-pressed={currentTodo.done}
+                  onClick={() => void toggleTodo(currentTodo.id, !currentTodo.done)}
+                >
+                  {currentTodo.done ? '✓ 已完成' : '完成'}
+                </button>
+              ) : null}
+            </div>
             <p class="mail-article-meta">
               {senderName(current.from)}{' '}
               <span class="mail-addr">&lt;{senderAddress(current.from)}&gt;</span>

@@ -124,6 +124,7 @@ export function OverviewPage() {
   const [events, setEvents] = useState<ScheduleEvent[]>([]);
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [mailTotal, setMailTotal] = useState(0);
+  const [todoUndone, setTodoUndone] = useState(0);
   useEffect(() => {
     let alive = true;
     void api
@@ -136,7 +137,8 @@ export function OverviewPage() {
       .todos()
       .then((r) => {
         if (alive) {
-          setTodos(r.todos);
+          setTodos(r.todos.filter((t) => !t.done));
+          setTodoUndone(r.undone);
           setMailTotal(r.mailTotal);
         }
       })
@@ -244,7 +246,7 @@ export function OverviewPage() {
           <div class="home-card-head home-todo-head">
             <div class="home-todo-tabs">
               <h2 class="on">
-                待办 <b>{todos.length}</b>
+                待办 <b>{todoUndone}</b>
               </h2>
               <a href="#/mail">
                 邮件 <b>{mailTotal}</b>

@@ -16,7 +16,7 @@ import type { Store } from './index.ts';
 import { getMail, listMail } from './mail.ts';
 import { Repo } from './repo.ts';
 import { listSchedule } from './schedule.ts';
-import { listTodos } from './todos.ts';
+import { listTodos, setTodoDone } from './todos.ts';
 
 export interface EventHub {
   subscribe(res: ServerResponse): void;
@@ -414,10 +414,27 @@ export async function handle(
   if (p === '/api/problems') return json(res, 200, { problems: await store.problems() });
   if (p === '/api/mail/list') {
     const todoOnly = url.searchParams.get('todo') === '1';
-    const { todos } = await listTodos();
+    const { todos, undone } = await listTodos();
     const onlyUids = todoOnly ? new Set(todos.map((t) => t.uid)) : undefined;
-    const out = await listMail(url.searchParams.get('q') ?? '', onlyUids);
-    return json(res, 200, { ...out, todoTotal: todos.length });
+    const todoByUid = new Map(
+      todos.map((t) => [t.uid, { id: t.id, done: t.done, kind: t.kind, due: t.due }]),
+    );
+    const out = await listMail(url.searchParams.get('q') ?? '', onlyUids, todoByUid);
+    return json(res, 200, { ...out, todoTotal: todos.length, todoUndone: undone });
+  }
+  if (p === '/api/todos/done' && req.method === 'POST') {
+    try {
+      const body = await readJson(req);
+      const id = typeof body.id === 'string' ? body.id : '';
+      if (!id) return json(res, 400, { error: '缺少待办 id' });
+      const out = await setTodoDone(id, body.done === true);
+      if (!out.ok) return json(res, 404, { error: '待办不存在' });
+      opts.events.broadcast({ todos: true });
+      return json(res, 200, out);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return json(res, 400, { error: message });
+    }
   }
   if (p === '/api/mail/item') {
     const uid = Number(url.searchParams.get('uid') ?? '');

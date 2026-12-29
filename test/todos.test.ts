@@ -3,7 +3,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { listTodos } from '../server/todos.ts';
+import { listTodos, setTodoDone } from '../server/todos.ts';
 
 function mail(
   uid: number,
@@ -61,6 +61,7 @@ test('待办：从邮件抽取截止日、过滤过期与噪声、合并关闭�
   ];
   await writeFile(file, `${lines.join('\n')}\n`);
   process.env.HIKMAIL_OUT = file;
+  process.env.HIKMAIL_TODO_STATE = path.join(dir, 'todo-done.json');
   const { todos, total, mailTotal } = await listTodos('2026-12-29');
   assert.equal(mailTotal, 7);
   assert.equal(total, 2);
@@ -73,6 +74,19 @@ test('待办：从邮件抽取截止日、过滤过期与噪声、合并关闭�
     todos.some((t) => t.uid === 5),
     false,
   );
+  // 手动标记完成后不再计入未完成数，可取消恢复
+  const before = await listTodos('2026-12-29');
+  assert.equal(before.undone, 2);
+  const marked = await setTodoDone(exam!.id, true);
+  assert.equal(marked.ok, true);
+  const after = await listTodos('2026-12-29');
+  assert.equal(after.undone, 1);
+  assert.equal(after.todos.find((t) => t.id === exam!.id)?.done, true);
+  await setTodoDone(exam!.id, false);
+  const restored = await listTodos('2026-12-29');
+  assert.equal(restored.undone, 2);
+  assert.equal(restored.todos.find((t) => t.id === exam!.id)?.done, false);
+  assert.equal((await setTodoDone('not-exist', true)).ok, false);
   // 过期的知识提交、商保登记与内购福利都不进入待办
   assert.equal(
     todos.some((t) => t.uid === 2 || t.uid === 3 || t.uid === 7),
