@@ -57,6 +57,10 @@ async function load(): Promise<MailRecord[]> {
   }
 }
 
+export async function allMailRecords(): Promise<MailRecord[]> {
+  return load();
+}
+
 function excerptOf(body: string): string {
   const flat = body
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')

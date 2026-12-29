@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { api, type ScheduleEvent } from '../api.ts';
 import { intensityRangeLabel, intensityScale } from '../intensity.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { dayHref, docHref } from '../router.ts';
@@ -56,13 +57,52 @@ function calendarRows(month: string, counts: Map<string, number>): Cell[][] {
   return rows;
 }
 
-export function ReviewPage() {
+export function ReviewPage({ date }: { date?: string } = {}) {
   useEffect(() => {
     canFilter.value = false;
   }, []);
+  const [mode, setMode] = useState<'days' | 'schedule'>(date ? 'schedule' : 'days');
+  useEffect(() => {
+    if (date) setMode('schedule');
+  }, [date]);
+  const [events, setEvents] = useState<ScheduleEvent[]>([]);
+  const [scheduleError, setScheduleError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    void api
+      .schedule()
+      .then((r) => {
+        if (alive) {
+          setEvents(r.events);
+          setScheduleError('');
+        }
+      })
+      .catch((err) => {
+        if (alive) setScheduleError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const firstMonth = days.value[0]?.date.slice(0, 7) ?? todayKey().slice(0, 7);
-  const [month, setMonth] = useState(firstMonth);
-  const counts = new Map(days.value.map((d) => [d.date, d.flat.length]));
+  const [month, setMonth] = useState(
+    date ? date.slice(0, 7) : mode === 'schedule' ? todayKey().slice(0, 7) : firstMonth,
+  );
+  const switchMode = (next: 'days' | 'schedule') => {
+    setMode(next);
+    if (next === 'schedule') setMonth(todayKey().slice(0, 7));
+  };
+  const eventsByDate = new Map<string, ScheduleEvent[]>();
+  for (const e of events) {
+    const list = eventsByDate.get(e.date) ?? [];
+    list.push(e);
+    eventsByDate.set(e.date, list);
+  }
+  const counts = new Map(
+    mode === 'schedule'
+      ? [...eventsByDate].map(([date, list]) => [date, list.length])
+      : days.value.map((d) => [d.date, d.flat.length]),
+  );
   const rows = calendarRows(month, counts);
   // 等级按这个月实际出现的条数分布切档，不写死阈值
   const scale = intensityScale(
@@ -72,6 +112,9 @@ export function ReviewPage() {
       .map((c) => c.count),
   );
   const monthDays = days.value.filter((d) => d.date.startsWith(month));
+  const monthEvents = events.filter((e) => e.date.startsWith(month));
+  const visibleEvents = date ? events.filter((e) => e.date === date) : monthEvents;
+  const visibleDates = [...new Set(visibleEvents.map((e) => e.date))];
   const reports = index.value?.reports ?? [];
   const monthReport = reports.find((r) => r.level === 'monthly' && r.period === month);
 
@@ -80,12 +123,18 @@ export function ReviewPage() {
       <>
         <h1>回顾</h1>
         <p class="sub">
-          {monthLabel(month)} · {monthDays.length} 天 ·{' '}
-          {monthDays.reduce((n, d) => n + d.flat.length, 0)} 条
+          {monthLabel(month)} ·{' '}
+          {mode === 'schedule' ? (
+            <>{monthEvents.length} 个日程</>
+          ) : (
+            <>
+              {monthDays.length} 天 · {monthDays.reduce((n, d) => n + d.flat.length, 0)} 条
+            </>
+          )}
         </p>
       </>
     ),
-    [month, monthDays.length],
+    [month, monthDays.length, mode, monthEvents.length],
   );
 
   const byDomain = new Map((index.value?.days ?? []).map((d) => [d.date, d.domains]));
@@ -96,6 +145,22 @@ export function ReviewPage() {
 
   return (
     <div>
+      <div class="tabs review-tabs">
+        <button
+          type="button"
+          class={mode === 'days' ? 'on' : ''}
+          onClick={() => switchMode('days')}
+        >
+          日志
+        </button>
+        <button
+          type="button"
+          class={mode === 'schedule' ? 'on' : ''}
+          onClick={() => switchMode('schedule')}
+        >
+          日程 <b>{events.length}</b>
+        </button>
+      </div>
       <div class="days-bar">
         <div class="month-nav">
           <button type="button" aria-label="上个月" onClick={() => setMonth(shiftMonth(month, -1))}>
@@ -106,27 +171,37 @@ export function ReviewPage() {
             ›
           </button>
         </div>
-        <div class="cal-legend" title="颜色按本月条数分布自动分级">
-          <span>少</span>
-          <i class="cal-sw lv-0" title="没有记录" />
-          {scale.steps.map((step) => (
-            <i
-              key={step.level}
-              class={`cal-sw lv-${step.tone}`}
-              title={intensityRangeLabel(step)}
-            />
-          ))}
-          <span>多</span>
-        </div>
+        {mode === 'days' ? (
+          <div class="cal-legend" title="颜色按本月条数分布自动分级">
+            <span>少</span>
+            <i class="cal-sw lv-0" title="没有记录" />
+            {scale.steps.map((step) => (
+              <i
+                key={step.level}
+                class={`cal-sw lv-${step.tone}`}
+                title={intensityRangeLabel(step)}
+              />
+            ))}
+            <span>多</span>
+          </div>
+        ) : (
+          <div class="cal-legend">
+            <span class="cal-sw sched" /> 有日程
+          </div>
+        )}
         <span class="days-note">
-          点一天进当天看整理和流水，底色深浅表示条数（按本月分布分级），浅色格是邻月日期
+          {mode === 'days'
+            ? '点一天进当天看整理和流水，底色深浅表示条数（按本月分布分级），浅色格是邻月日期'
+            : '从邮件里识别并合并的有效会议日程（已改期按最新时间、已取消的不显示），点格子看当天日程'}
         </span>
       </div>
 
       <section class="cal-month">
         <div class="cal-head">
           <span>
-            {monthDays.length} 天 · {monthDays.reduce((n, d) => n + d.flat.length, 0)} 条
+            {mode === 'schedule'
+              ? `${monthEvents.length} 个日程`
+              : `${monthDays.length} 天 · ${monthDays.reduce((n, d) => n + d.flat.length, 0)} 条`}
           </span>
           {monthReport ? (
             <a class="cal-sum" href={docHref(monthReport.path)} title={monthReport.title}>
@@ -156,6 +231,36 @@ export function ReviewPage() {
                 {row.map((cell) => {
                   const day = Number(cell.date.slice(8));
                   const future = cell.date > todayKey();
+                  const dayEvents = eventsByDate.get(cell.date) ?? [];
+                  if (mode === 'schedule') {
+                    const cls = `cal-cell sched${dayEvents.length ? ' has' : ''}${cell.other ? ' other' : ''}${cell.date === todayKey() ? ' is-today' : ''}${future ? ' future' : ''}`;
+                    const title = dayEvents.length
+                      ? `${cell.date} · ${dayEvents.map((e) => `${e.start} ${e.title}`).join('；')}`
+                      : `${cell.date} · 没有日程`;
+                    return dayEvents.length ? (
+                      <a
+                        key={cell.date}
+                        class={cls}
+                        href={`#/review/schedule/${cell.date}`}
+                        title={title}
+                      >
+                        <span class="cal-d">{day}</span>
+                        <span class="cal-evt">{dayEvents[0].title}</span>
+                        {dayEvents.length > 1 ? (
+                          <span class="cal-c">{dayEvents.length}</span>
+                        ) : null}
+                      </a>
+                    ) : (
+                      <span
+                        key={cell.date}
+                        class={cls}
+                        title={title}
+                        aria-hidden={future || cell.other || undefined}
+                      >
+                        <span class="cal-d">{day}</span>
+                      </span>
+                    );
+                  }
                   if (cell.other) {
                     // 邻月日期只做视觉补齐，样式放浅，也不标今天
                     const cls = `cal-cell other${cell.count ? ' has' : ''}${future ? ' future' : ''}`;
@@ -223,6 +328,52 @@ export function ReviewPage() {
           );
         })}
       </section>
+
+      {mode === 'schedule' ? (
+        <section class="sched-list">
+          {date ? (
+            <div class="sched-back">
+              <a href="#/review">← 返回本月日程</a>
+            </div>
+          ) : null}
+          {scheduleError ? (
+            <div class="empty">读取日程失败：{scheduleError}</div>
+          ) : visibleEvents.length === 0 ? (
+            <div class="empty">{monthLabel(month)} 没有从邮件识别到的日程</div>
+          ) : (
+            visibleDates.map((d) => (
+              <div class="sched-day" key={d}>
+                <h3>
+                  {d} · 周
+                  {
+                    '一二三四五六日'[
+                      new Date(`${d}T00:00:00`).getDay() === 0
+                        ? 6
+                        : new Date(`${d}T00:00:00`).getDay() - 1
+                    ]
+                  }
+                </h3>
+                {(eventsByDate.get(d) ?? []).map((e) => (
+                  <article class="sched-item" key={e.id}>
+                    <div class="sched-time">
+                      {e.start}–{e.end}
+                    </div>
+                    <div class="sched-main">
+                      <b>{e.title}</b>
+                      <span class="sched-meta">
+                        {[e.location, e.organizer ? `主持 ${e.organizer}` : '']
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                      {e.minutes ? <p class="sched-minutes">纪要：{e.minutes}</p> : null}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ))
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -87,6 +87,22 @@ export interface DocPayload {
   error?: string;
 }
 
+export interface ScheduleEvent {
+  id: string;
+  date: string;
+  start: string;
+  end: string;
+  title: string;
+  location: string;
+  organizer: string;
+  attendees: string[];
+  status: 'scheduled' | 'cancelled';
+  hasMinutes: boolean;
+  minutes?: string;
+  updatedAt: string;
+  uids: number[];
+}
+
 export interface SearchResult {
   path: string;
   title: string;
@@ -110,6 +126,7 @@ export const api = {
   search: (q: string) =>
     getJson<{ results: SearchResult[] }>(`/api/search?q=${encodeURIComponent(q)}`),
   problems: () => getJson<{ problems: Problem[] }>('/api/problems'),
+  schedule: () => getJson<{ events: ScheduleEvent[]; total: number }>('/api/schedule'),
 };
 
 export interface AnnotationSave {

@@ -16,6 +16,8 @@ function view() {
       return <OverviewPage />;
     case 'review':
       return <ReviewPage />;
+    case 'reviewSchedule':
+      return <ReviewPage date={r.date} />;
     case 'days':
       return <ReviewPage />;
     case 'day':

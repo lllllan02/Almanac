@@ -15,6 +15,7 @@ import type { AiHistory } from './ai-history.ts';
 import type { Store } from './index.ts';
 import { getMail, listMail } from './mail.ts';
 import { Repo } from './repo.ts';
+import { listSchedule } from './schedule.ts';
 
 export interface EventHub {
   subscribe(res: ServerResponse): void;
@@ -419,6 +420,7 @@ export async function handle(
     if (!mail) return json(res, 404, { error: '邮件不存在' });
     return json(res, 200, { mail });
   }
+  if (p === '/api/schedule') return json(res, 200, await listSchedule());
   if (p === '/api/events') return opts.events.subscribe(res);
   if (p === '/api/annotations' && req.method === 'POST') {
     return saveAnnotation(req, res, store, opts.events);

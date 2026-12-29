@@ -10,6 +10,7 @@ export type Route =
   | { name: 'issues' }
   | { name: 'documents' }
   | { name: 'review' }
+  | { name: 'reviewSchedule'; date: string }
   | { name: 'problems' }
   | { name: 'mail' }
   | { name: 'doc'; path: string }
@@ -44,7 +45,10 @@ export function parseRoute(hash: string): Route {
   if (!parts.length) return { name: 'overview' };
   const [head, ...rest] = parts;
   if (head === 'work') return { name: 'tasks' };
-  if (head === 'review') return { name: 'review' };
+  if (head === 'review') {
+    if (rest[0] === 'schedule' && rest[1]) return { name: 'reviewSchedule', date: rest[1] };
+    return { name: 'review' };
+  }
   if (head === 'documents') return { name: 'documents' };
   if (head === 'knowledge') {
     if (!rest.length) return { name: 'documents' };
