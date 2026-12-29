@@ -4406,6 +4406,65 @@ html.ai-expanded .ai-compose-dock {
   overflow-x: hidden;
   scrollbar-width: thin;
 }
+.mail-row-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.mail-row-wrap.done .mail-done {
+  color: var(--faint);
+}
+.mail-done,
+.mail-todo-btn,
+.mail-cc-toggle {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 999px;
+  transition: color 0.15s, background 0.15s;
+}
+.mail-done {
+  margin: 0 0 4px 12px;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+.mail-done:hover {
+  color: var(--primary-strong);
+  background: var(--primary-soft);
+}
+.mail-done.on {
+  color: var(--muted);
+}
+.mail-todo-btn {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--primary-strong);
+  background: var(--primary-soft);
+  padding: 3px 12px;
+}
+.mail-todo-btn:hover {
+  background: rgb(63 107 91 / 16%);
+}
+.mail-todo-btn.on {
+  color: var(--muted);
+  background: rgb(45 47 44 / 6%);
+}
+.mail-cc-toggle {
+  padding: 0 2px;
+  font-size: inherit;
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+.mail-cc-toggle:hover {
+  color: var(--primary-strong);
+}
+.mail-cc-more {
+  color: var(--faint);
+}
 .mail-day {
   padding: 12px 0 4px;
   font-size: 11.5px;
