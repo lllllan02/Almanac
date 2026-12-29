@@ -5226,11 +5226,27 @@ html.ai-expanded .ai-compose-dock {
 .home-sched-card .home-sched-list {
   border-top: 1px solid var(--line-soft);
   padding-top: 4px;
+  /* 固定高度、内部滚动：当天日程再多也不撑高整行、不挤动下方卡片 */
+  height: 176px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.home-sched-card .home-sched-list::-webkit-scrollbar {
+  width: 4px;
+}
+.home-sched-card .home-sched-list::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--line-soft);
 }
 .home-sched-card .home-sched-empty {
   align-items: flex-start;
   padding: 20px 0 12px;
   text-align: left;
+}
+.home-sched-card .home-sched-empty b,
+.home-sched-card .home-sched-empty span {
+  display: block;
 }
 .home-sched-card .home-sched {
   padding: 10px 2px;
