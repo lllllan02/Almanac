@@ -317,6 +317,21 @@ code {
 .nav-label {
   display: block;
 }
+.nav-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
 .top-right {
   margin-left: auto;
   display: flex;
@@ -4902,6 +4917,28 @@ a.led-cell:hover i {
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
+}
+.led-summary .led-unread.has-unread {
+  margin: -6px 0 -6px -2px;
+  padding: 6px 22px 6px 20px;
+  border-left: 0;
+  border-radius: 12px;
+  background: var(--primary-soft);
+}
+.led-summary .led-unread.has-unread span {
+  color: var(--primary-strong);
+  font-weight: 600;
+}
+.led-summary .led-unread.has-unread b {
+  font-size: 34px;
+  color: var(--primary-strong);
+}
+.led-summary .led-unread.has-unread small {
+  color: var(--primary-strong);
+  font-weight: 500;
+}
+.led-summary .led-unread.has-unread + a {
+  border-left-color: transparent;
 }
 .led-summary small {
   font-size: 11px;

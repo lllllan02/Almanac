@@ -23,6 +23,7 @@ export const docAction = signal<{ count: number; open: () => void } | null>(null
 export const canFilter = signal(false);
 const paletteOpen = signal(false);
 const helpOpen = signal(false);
+const unreadMails = signal(0);
 
 type NavItem = { key: string; href: string; label: string; icon: string };
 
@@ -47,6 +48,23 @@ function navKey(): string {
 }
 
 function Topbar() {
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      void fetch('/api/todos', { headers: { accept: 'application/json' } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { mailUnread?: number } | null) => {
+          if (alive && typeof d?.mailUnread === 'number') unreadMails.value = d.mailUnread;
+        })
+        .catch(() => {});
+    };
+    load();
+    const timer = setInterval(load, 30000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
   return (
     <header id="topbar">
       <div class="topbar-in">
@@ -76,6 +94,11 @@ function Topbar() {
               aria-current={navKey() === item.key ? 'page' : undefined}
             >
               <span class="nav-label">{item.label}</span>
+              {item.key === 'mail' && unreadMails.value > 0 ? (
+                <span class="nav-badge" aria-label={`${unreadMails.value} 封未读邮件`}>
+                  {unreadMails.value}
+                </span>
+              ) : null}
             </a>
           ))}
         </nav>

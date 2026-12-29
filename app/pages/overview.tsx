@@ -327,10 +327,10 @@ export function OverviewPage() {
           <b>{todoUndone}</b>
           <small>共 {mailTotal} 封邮件</small>
         </a>
-        <a href="#/mail">
+        <a href="#/mail" class={`led-unread${mailUnread ? ' has-unread' : ''}`}>
           <span>未读邮件</span>
           <b>{mailUnread}</b>
-          <small>共 {mailTotal} 封邮件</small>
+          <small>{mailUnread ? '待查看' : '全部已读'}</small>
         </a>
         <a href="#/issues">
           <span>待跟进问题</span>
