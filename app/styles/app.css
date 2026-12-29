@@ -5087,3 +5087,21 @@ html.ai-expanded .ai-compose-dock {
   gap: 3px;
   min-width: 0;
 }
+
+.sched-src {
+  margin-left: 8px;
+  font-size: 11.5px;
+  color: var(--primary-strong);
+  text-decoration: none;
+}
+.sched-src:hover {
+  text-decoration: underline;
+}
+.home-sched-src {
+  margin-left: 6px;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+.home-sched:hover .home-sched-src {
+  color: var(--primary-strong);
+}

@@ -126,7 +126,7 @@ function groupMails(list: MailSummary[]): { key: string; mails: MailSummary[] }[
   return out;
 }
 
-export function MailPage() {
+export function MailPage({ uid }: { uid?: number } = {}) {
   const [draft, setDraft] = useState('');
 
   usePageHead(
@@ -146,6 +146,10 @@ export function MailPage() {
     const timer = setInterval(() => void fetchList(true), 15000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (uid && selectedUid.value !== uid) select(uid);
+  }, [uid]);
 
   const groups = useMemo(() => groupMails(mails.value), [mails.value]);
   const current = detail.value;

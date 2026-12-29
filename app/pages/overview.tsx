@@ -230,7 +230,14 @@ export function OverviewPage() {
               <a class="home-sched" href={`#/review/schedule/${e.date}`} key={e.id}>
                 <span class="home-sched-date">{e.date === today ? '今天' : cnDate(e.date)}</span>
                 <span class="home-sched-body">
-                  <span class="home-c-title">{e.title}</span>
+                  <span class="home-c-title">
+                    {e.title}
+                    {e.uids.length ? (
+                      <span class="home-sched-src" title="查看原邮件">
+                        ↗
+                      </span>
+                    ) : null}
+                  </span>
                   <span class="home-c-meta">
                     {e.start}–{e.end}
                     {e.location ? (

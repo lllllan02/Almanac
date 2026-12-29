@@ -33,7 +33,7 @@ function view() {
     case 'problems':
       return <ProblemsPage />;
     case 'mail':
-      return <MailPage />;
+      return <MailPage uid={r.uid} />;
     case 'doc':
       return <DocPage path={r.path} />;
     default:

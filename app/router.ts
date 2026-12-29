@@ -12,7 +12,7 @@ export type Route =
   | { name: 'review' }
   | { name: 'reviewSchedule'; date: string }
   | { name: 'problems' }
-  | { name: 'mail' }
+  | { name: 'mail'; uid?: number }
   | { name: 'doc'; path: string }
   | { name: 'missing'; hash: string };
 
@@ -73,7 +73,10 @@ export function parseRoute(hash: string): Route {
   }
   if (head === 'roadmap') return { name: 'documents' };
   if (head === 'problems') return { name: 'problems' };
-  if (head === 'mail') return { name: 'mail' };
+  if (head === 'mail') {
+    const uid = Number(query.get('uid') ?? '');
+    return { name: 'mail', uid: Number.isFinite(uid) && uid > 0 ? uid : undefined };
+  }
   if (head === 'reports') {
     if (rest.length) return docRoute(`reports/${rest.join('/')}`);
     return { name: 'days' };

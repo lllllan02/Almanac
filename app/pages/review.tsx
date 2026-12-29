@@ -360,6 +360,11 @@ export function ReviewPage({ date }: { date?: string } = {}) {
                     </div>
                     <div class="sched-main">
                       <b>{e.title}</b>
+                      {e.uids.length ? (
+                        <a class="sched-src" href={`#/mail?uid=${e.uids[0]}`} title="查看原邮件">
+                          原邮件
+                        </a>
+                      ) : null}
                       <span class="sched-meta">
                         {[e.location, e.organizer ? `主持 ${e.organizer}` : '']
                           .filter(Boolean)
