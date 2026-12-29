@@ -4319,6 +4319,48 @@ html.ai-expanded .ai-compose-dock {
   gap: 8px;
   margin-bottom: 12px;
 }
+.mail-filters {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 0 2px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.mail-filters button {
+  position: relative;
+  padding: 4px 10px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.mail-filters button:hover {
+  color: var(--ink);
+}
+.mail-filters button.on {
+  color: var(--primary-strong);
+  font-weight: 600;
+}
+.mail-filters button.on::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+.mail-filters button b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+.mail-filters button.on b {
+  color: var(--primary-strong);
+}
 .mail-search {
   flex: 1;
   min-width: 0;
