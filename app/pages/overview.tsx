@@ -246,53 +246,55 @@ export function OverviewPage() {
               </button>
             </div>
           </div>
-          <div class="home-cal">
-            {['日', '一', '二', '三', '四', '五', '六'].map((w) => (
-              <span class="home-cal-wd" key={w}>
-                {w}
-              </span>
-            ))}
-            {weekDays.map((d) => {
-              const n = events.filter((e) => e.date === d).length;
-              const cls = `home-cal-day${d === selected ? ' on' : ''}${d === today ? ' today' : ''}${n ? ' has' : ''}`;
-              return (
-                <button
-                  type="button"
-                  key={d}
-                  class={cls}
-                  title={`${cnDate(d)}${n ? ` · ${n} 个日程` : ''}`}
-                  onClick={() => setSelected(d)}
-                >
-                  {Number(d.slice(8))}
-                  {n ? <i aria-hidden="true" /> : null}
-                </button>
-              );
-            })}
-          </div>
-          <div class="home-sched-list">
-            {selectedEvents.length ? (
-              selectedEvents.map((e) => (
-                <a class="home-sched" href={`#/review/schedule/${e.date}`} key={e.id}>
-                  <span class="home-sched-date">
-                    <b>{e.start}</b>
-                    <small>{e.end}</small>
-                  </span>
-                  <span class="home-sched-body">
-                    <span class="home-c-title">{e.title}</span>
-                    <span class="home-c-meta">
-                      {[e.location.replace(/^萤石总部园区/, ''), e.organizer]
-                        .filter(Boolean)
-                        .join(' · ')}
+          <div class="home-sched-grid">
+            <div class="home-cal">
+              {['日', '一', '二', '三', '四', '五', '六'].map((w) => (
+                <span class="home-cal-wd" key={w}>
+                  {w}
+                </span>
+              ))}
+              {weekDays.map((d) => {
+                const n = events.filter((e) => e.date === d).length;
+                const cls = `home-cal-day${d === selected ? ' on' : ''}${d === today ? ' today' : ''}${n ? ' has' : ''}`;
+                return (
+                  <button
+                    type="button"
+                    key={d}
+                    class={cls}
+                    title={`${cnDate(d)}${n ? ` · ${n} 个日程` : ''}`}
+                    onClick={() => setSelected(d)}
+                  >
+                    {Number(d.slice(8))}
+                    {n ? <i aria-hidden="true" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+            <div class="home-sched-list">
+              {selectedEvents.length ? (
+                selectedEvents.map((e) => (
+                  <a class="home-sched" href={`#/review/schedule/${e.date}`} key={e.id}>
+                    <span class="home-sched-date">
+                      <b>{e.start}</b>
+                      <small>{e.end}</small>
                     </span>
-                  </span>
-                </a>
-              ))
-            ) : (
-              <div class="home-sched-empty">
-                <b>暂无日程安排</b>
-                <span>美好的一天，从日程开始~</span>
-              </div>
-            )}
+                    <span class="home-sched-body">
+                      <span class="home-c-title">{e.title}</span>
+                      <span class="home-c-meta">
+                        {[e.location.replace(/^萤石总部园区/, ''), e.organizer]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </span>
+                  </a>
+                ))
+              ) : (
+                <div class="home-sched-empty">
+                  <b>暂无日程安排</b>
+                  <span>美好的一天，从日程开始~</span>
+                </div>
+              )}
+            </div>
           </div>
         </section>
 
