@@ -4805,7 +4805,10 @@ a.led-cell:hover i {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.led-rows::-webkit-scrollbar {
+  display: none;
 }
 .led-row {
   flex: none;
@@ -5099,7 +5102,10 @@ a.led-cell:hover i {
   padding-top: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.led-sched-list::-webkit-scrollbar {
+  display: none;
 }
 .led-event {
   display: flex;
