@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
-import { api, type ScheduleEvent, type Summary, type TodoItem } from '../api.ts';
+import { api, type ScheduleEvent, type TodoItem } from '../api.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { dayHref, docHref, taskHref } from '../router.ts';
 import { index } from '../store.ts';
-import { isoWeekKey, pct, todayKey } from '../utils.tsx';
-
-type NoteSummary = Summary['learning']['notes'][number];
+import { Icon, pct, todayKey } from '../utils.tsx';
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -27,7 +25,10 @@ function weekdayOf(key: string): string {
   return `星期${'日一二三四五六'[date.getDay()]}`;
 }
 
-const MONTHS_CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+function shortWeekday(key: string): string {
+  const date = new Date(`${key}T00:00:00`);
+  return '日一二三四五六'[date.getDay()];
+}
 
 function daysBetween(from: string, to: string): number {
   const a = new Date(`${from}T00:00:00`).getTime();
@@ -49,71 +50,47 @@ function dueHint(due: string, today: string): string {
   return `逾期 ${-n} 天`;
 }
 
-function notesOf(): NoteSummary[] {
-  return index.value?.learning.notes ?? [];
-}
-
 function noteDate(path: string): string {
   return path.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? '';
 }
 
-/** 报头右侧：近 7 / 14 天记录条数，圆角短柱，只标最高几天和今天 */
-function WeekChart({ today }: { today: string }) {
-  const [span, setSpan] = useState(7);
-  const counts = new Map((index.value?.days ?? []).map((d) => [d.date, d.count]));
-  const values: { date: string; count: number | null; day: number }[] = [];
-  for (let i = span - 1; i >= 0; i--) {
-    const date = addDays(today, -i);
-    values.push({
-      date,
-      count: counts.has(date) ? (counts.get(date) ?? 0) : null,
-      day: Number(date.slice(8)),
-    });
-  }
-  const max = Math.max(1, ...values.map((v) => v.count ?? 0));
-  const total = values.reduce((sum, v) => sum + (v.count ?? 0), 0);
-  const recorded = values.filter((v) => v.count !== null).length;
-  const cols = { gridTemplateColumns: `repeat(${span}, minmax(0, 1fr))` };
+type WorkKind = 'task' | 'mail' | 'issue';
+type WorkItem = {
+  key: string;
+  kind: WorkKind;
+  title: string;
+  hint: string;
+  due: string;
+  dueLabel: string;
+  href: string;
+  extra: string;
+  meta: string;
+  progress?: number;
+};
+
+const KIND_LABEL: Record<WorkKind, string> = { task: '任务', mail: '邮件', issue: '问题' };
+
+function WorkIcon({ kind }: { kind: WorkKind }) {
+  if (kind === 'task') return <Icon name="tasks" size={16} />;
+  if (kind === 'mail') return <Icon name="mail" size={16} />;
+  return <Icon name="issues" size={16} />;
+}
+
+function HeroArt() {
   return (
-    <div class="home-week-wrap">
-      <div class="home-week-head">
-        <span class="home-week-meta">
-          近 {span} 天 · {total} 条 · {recorded} 天有记录
-        </span>
-        <span class="home-week-tabs">
-          <button type="button" aria-pressed={span === 7} onClick={() => setSpan(7)}>
-            7 天
-          </button>
-          <button type="button" aria-pressed={span === 14} onClick={() => setSpan(14)}>
-            14 天
-          </button>
-        </span>
-      </div>
-      <div class="home-week" style={cols} role="img" aria-label={`近 ${span} 天记录条数`}>
-        {values.map((v) => {
-          const count = v.count ?? 0;
-          const h = count ? Math.max(3, Math.round((count / max) * 58)) : 0;
-          const cls = `w${count === max && max > 0 ? ' peak' : ''}${v.date === today ? ' today' : ''}`;
-          return (
-            <div
-              class={cls}
-              key={v.date}
-              title={`${cnDate(v.date)} · ${v.count === null ? '无日志' : `${v.count} 条`}`}
-            >
-              <span class="n">{v.count ?? '–'}</span>
-              <i style={{ height: `${h}px` }} />
-            </div>
-          );
-        })}
-      </div>
-      <div class="home-week-days" style={cols}>
-        {values.map((v) => (
-          <span key={v.date} class={v.date === today ? 'today' : undefined}>
-            {v.day}
-          </span>
-        ))}
-      </div>
-    </div>
+    <svg
+      class="hm-art"
+      viewBox="0 0 500 110"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="452" cy="24" r="14" fill="#f1d7a6" opacity="0.92" />
+      <path fill="#8fb3a1" d="M230 110 345 87 390 62 412 67 456 41 470 45 500 28V110Z" />
+      <path fill="#568a7b" d="M175 110 310 80 360 85 398 67 436 74 485 51 500 56V110Z" />
+      <path fill="#2c665b" d="M40 110 220 88 350 97 405 79 438 83 500 61V110Z" />
+      <path fill="#15463f" d="M310 110 389 92 430 98 500 77V110Z" />
+    </svg>
   );
 }
 
@@ -121,6 +98,7 @@ export function OverviewPage() {
   useEffect(() => {
     canFilter.value = false;
   }, []);
+
   const [events, setEvents] = useState<ScheduleEvent[]>([]);
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [mailTotal, setMailTotal] = useState(0);
@@ -147,153 +125,166 @@ export function OverviewPage() {
       alive = false;
     };
   }, []);
+
   const idx = index.value;
-  const notes = notesOf();
+  const notes = idx?.learning.notes ?? [];
   const today = todayKey();
-  const yesterday = addDays(today, -1);
   const dayCounts = new Map((idx?.days ?? []).map((d) => [d.date, d.count]));
   const todayCount = dayCounts.get(today) ?? 0;
-  const yesterdayCount = dayCounts.get(yesterday) ?? 0;
   const tasks = idx?.tasks ?? [];
   const activeTasks = tasks.filter((t) => t.status === '进行中');
   const activeIssues = (idx?.issues ?? []).filter((i) => i.status === '进行中');
-  const nearestTask = [...activeTasks]
-    .filter((t) => t.due)
-    .sort((a, b) => a.due.localeCompare(b.due))[0];
   const dailyNotes = notes
     .filter((n) => n.daily)
     .sort(
       (a, b) => noteDate(b.path).localeCompare(noteDate(a.path)) || b.path.localeCompare(a.path),
     );
-  const heroNote = dailyNotes.find((n) => noteDate(n.path) === yesterday) ?? dailyNotes[0];
-  const heroDate = heroNote ? noteDate(heroNote.path) : yesterday;
-  const heroTitle = heroNote?.title.split('｜').pop()?.trim() ?? '';
   const recentNotes = notes
     .filter((n) => !n.daily)
     .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
-    .slice(0, 3);
+    .slice(0, 5);
   const pinnedNotes = notes
     .filter((n) => n.pinned && !n.daily)
     .sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
-  const todayEvents = events.filter((e) => e.date === today);
+
   const [selected, setSelected] = useState(today);
-  const selectedDow = new Date(`${selected}T00:00:00`).getDay();
+  const [filter, setFilter] = useState<'all' | WorkKind>('all');
+  const [showAllWork, setShowAllWork] = useState(false);
+  const [docTabChoice, setDocTab] = useState<'pinned' | 'recent' | 'daily' | null>(null);
+
+  const selectedDate = new Date(`${selected}T00:00:00`);
+  const selectedDow = selectedDate.getDay();
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(selected, i - selectedDow));
   const selectedEvents = events.filter((e) => e.date === selected);
-  const weekNo = Number(isoWeekKey(today).split('-W')[1]);
-  const [, m, d] = today.split('-');
+  const weekEventCount = weekDays.reduce(
+    (sum, d) => sum + events.filter((e) => e.date === d).length,
+    0,
+  );
+  const selectedLogCount = dayCounts.get(selected) ?? 0;
+
+  const work: WorkItem[] = [
+    ...activeTasks.map((task): WorkItem => {
+      const total = task.progress.total;
+      const done = task.progress.done;
+      const p = total ? pct(done, total) : undefined;
+      const title =
+        task.project && !task.title.startsWith(task.project)
+          ? `${task.project} · ${task.title}`
+          : task.title;
+      return {
+        key: `task-${task.path}`,
+        kind: 'task',
+        title,
+        hint: task.next[0]?.text ?? (total ? `已完成 ${done} / ${total} 项` : task.project),
+        due: task.due,
+        dueLabel: task.due
+          ? `${task.due.slice(5).replace('-', '/')} · ${dueHint(task.due, today)}`
+          : '无截止日',
+        href: taskHref(task.path),
+        extra:
+          task.next[0]?.text ??
+          task.leaves.find((l) => !l.complete)?.text ??
+          '打开任务查看子任务与节点',
+        meta: `${task.id}${total ? ` · 已完成 ${done}/${total} 项 · ${p}%` : ''}`,
+        progress: p,
+      };
+    }),
+    ...todos.map((todo): WorkItem => {
+      const kind = todo.kind === 'deadline' ? '截止' : todo.kind === 'remind' ? '提醒' : '待办';
+      return {
+        key: `mail-${todo.id}`,
+        kind: 'mail',
+        title: todo.title,
+        hint: `${kind} · 邮件 ${mailDay(todo.mailDate)}`,
+        due: todo.due,
+        dueLabel: todo.due ? dueHint(todo.due, today) : '待回复',
+        href: `#/mail?uid=${todo.uid}`,
+        extra: '从邮件中识别出的待办，打开邮件查看原文与上下文。',
+        meta: `邮件 ${mailDay(todo.mailDate)}${todo.due ? ` · 截止 ${todo.due}` : ''}`,
+      };
+    }),
+    ...activeIssues.map(
+      (issue): WorkItem => ({
+        key: `issue-${issue.path}`,
+        kind: 'issue',
+        title: issue.title,
+        hint: [issue.project, issue.status].filter(Boolean).join(' · '),
+        due: issue.date,
+        dueLabel: issue.date.slice(5).replace('-', '/'),
+        href: docHref(issue.path),
+        extra: issue.excerpt || '打开问题查看根因与处理记录。',
+        meta: [issue.status, issue.project].filter(Boolean).join(' · '),
+      }),
+    ),
+  ];
+  const countBy = (kind: WorkKind) => work.filter((w) => w.kind === kind).length;
+  const filteredWork = work
+    .filter((w) => filter === 'all' || w.kind === filter)
+    .sort((a, b) => {
+      // 有截止日的排前面；同为今天/逾期先提醒；其余保持任务 → 邮件 → 问题
+      const ad = a.due || '9999-99-99';
+      const bd = b.due || '9999-99-99';
+      if (ad !== bd) return ad.localeCompare(bd);
+      return a.kind.localeCompare(b.kind);
+    });
+  const visibleWork = showAllWork ? filteredWork : filteredWork.slice(0, 6);
+
+  const pinnedCount = pinnedNotes.length;
+  const docTab = docTabChoice ?? (pinnedCount ? 'pinned' : 'recent');
+  const docRows: {
+    key: string;
+    href: string;
+    title: string;
+    meta: string;
+    icon: string;
+    note?: string;
+  }[] =
+    docTab === 'pinned'
+      ? pinnedNotes.map((n) => ({
+          key: n.path,
+          href: docHref(n.path),
+          title: n.title,
+          meta: [n.category, n.projects[0]].filter(Boolean).join(' · ') || '常用资料',
+          icon: 'learning',
+        }))
+      : docTab === 'recent'
+        ? recentNotes.map((n) => ({
+            key: n.path,
+            href: docHref(n.path),
+            title: n.title,
+            meta: [n.category, n.updated?.slice(5, 10)].filter(Boolean).join(' · '),
+            icon: 'days',
+          }))
+        : dailyNotes.slice(0, 5).map((n) => ({
+            key: n.path,
+            href: docHref(n.path),
+            title: n.title,
+            meta: noteDate(n.path).slice(5).replace('-', '/') || '每日学习',
+            icon: 'learning',
+            note: n.excerpt,
+          }));
+
+  const [m, d] = today.split('-');
+  const selYear = selected.slice(0, 4);
+  const selMonth = Number(selected.slice(5, 7));
 
   usePageHead(() => null, []);
 
   return (
-    <div class="home">
-      <section class="home-mast">
-        <div class="home-mast-l">
-          <p class="home-kicker">
-            {MONTHS_CN[Number(m) - 1]}月 · {weekdayOf(today)} · 第 {weekNo} 周
-          </p>
-          <h1 class="home-date" aria-label={`${cnDate(today)} ${weekdayOf(today)}`}>
-            {Number(m)}
-            <span class="home-dot">.</span>
-            {pad(Number(d))}
-          </h1>
-          <p class="home-lede">
-            今日 {todayCount} 条流水<i>·</i>
-            {todayEvents.length ? `今日 ${todayEvents.length} 个日程` : '今日无日程'}
-            <i>·</i>
-            {activeTasks.length} 项任务进行中
-          </p>
-        </div>
-        <WeekChart today={today} />
-      </section>
-
-      <section class="home-figures">
-        <a class="home-fig" href={dayCounts.has(today) ? dayHref(today) : '#/review'}>
-          <span class="l">今日流水</span>
-          <span class="v">
-            <b>{todayCount}</b>
-            <span class="h">昨日 {yesterdayCount} 条</span>
-          </span>
-        </a>
-        <a class="home-fig" href="#/tasks">
-          <span class="l">进行中任务</span>
-          <span class="v">
-            <b>{activeTasks.length}</b>
-            <span class="h">
-              {nearestTask?.due ? `${cnDate(nearestTask.due)}到期` : '暂无到期日'}
-            </span>
-          </span>
-        </a>
-        <a class="home-fig" href="#/issues">
-          <span class="l">待跟进问题</span>
-          <span class="v">
-            <b class="red">{activeIssues.length}</b>
-            <span class="h">共 {idx?.issues.length ?? 0} 个问题</span>
-          </span>
-        </a>
-        <a class="home-fig" href="#/documents">
-          <span class="l">学习笔记</span>
-          <span class="v">
-            <b>{notes.length}</b>
-            <span class="h">每日学习 {dailyNotes.length} 篇</span>
-          </span>
-        </a>
-      </section>
-
-      <div class="home-dash">
-        {/* 邮件待办 */}
-        <section class="home-card home-todo-card">
-          <div class="home-card-head home-todo-head">
-            <div class="home-todo-tabs">
-              <h2 class="on">
-                待办 <b>{todoUndone}</b>
-              </h2>
-              <a href="#/mail">
-                邮件 <b>{mailTotal}</b>
-              </a>
+    <div class="hm">
+      <section class="hm-hero">
+        <div class="hm-hero-top">
+          <div class="hm-date">
+            <b>{selected.slice(8, 10)}</b>
+            <div>
+              <span class="hm-weekday">{weekdayOf(selected)}</span>
+              <small>
+                {selYear} 年 {selMonth} 月{selected === today ? ' · 今天' : ''}
+              </small>
             </div>
-            <span class="home-todo-sub">从邮件自动识别 · 按截止时间排序</span>
           </div>
-          {todos.length ? (
-            <div class="home-todo-list">
-              {todos.map((todo) => (
-                <a class="home-todo" href={`#/mail?uid=${todo.uid}`} key={todo.id}>
-                  <span class={`home-todo-kind ${todo.kind}`}>
-                    {todo.kind === 'deadline' ? '截止' : todo.kind === 'remind' ? '提醒' : '待办'}
-                  </span>
-                  <span class="home-todo-body">
-                    <span class="home-c-title">{todo.title}</span>
-                    <span class="home-c-meta">
-                      邮件 {mailDay(todo.mailDate)}
-                      {todo.due ? (
-                        <>
-                          <i>·</i>截止 {todo.due}
-                        </>
-                      ) : null}
-                    </span>
-                  </span>
-                  {todo.due ? (
-                    <span class={`home-todo-due${todo.due === today ? ' urgent' : ''}`}>
-                      {dueHint(todo.due, today)}
-                    </span>
-                  ) : (
-                    <span class="home-todo-arrow" aria-hidden="true">
-                      →
-                    </span>
-                  )}
-                </a>
-              ))}
-            </div>
-          ) : (
-            <p class="home-empty">邮件里暂时没有待办</p>
-          )}
-        </section>
-
-        {/* 日程 */}
-        <section class="home-card home-sched-card">
-          <div class="home-card-head home-sched-head">
-            <h2>日程/会议</h2>
-            <div class="home-sched-nav">
+          <div class="hm-week-wrap">
+            <div class="hm-week-nav">
               <button
                 type="button"
                 aria-label="上一周"
@@ -302,7 +293,8 @@ export function OverviewPage() {
                 ‹
               </button>
               <span>
-                {Number(selected.slice(0, 4))}年{Number(selected.slice(5, 7))}月
+                {Number(weekDays[0].slice(5, 7))}.{Number(weekDays[0].slice(8, 10))} –{' '}
+                {Number(weekDays[6].slice(5, 7))}.{Number(weekDays[6].slice(8, 10))}
               </span>
               <button
                 type="button"
@@ -312,211 +304,235 @@ export function OverviewPage() {
                 ›
               </button>
             </div>
-          </div>
-          <div class="home-cal">
-            {['日', '一', '二', '三', '四', '五', '六'].map((w) => (
-              <span class="home-cal-wd" key={w}>
-                {w}
-              </span>
-            ))}
-            {weekDays.map((d) => {
-              const n = events.filter((e) => e.date === d).length;
-              const cls = `home-cal-day${d === selected ? ' on' : ''}${d === today ? ' today' : ''}${n ? ' has' : ''}`;
-              return (
-                <button
-                  type="button"
-                  key={d}
-                  class={cls}
-                  title={`${cnDate(d)}${n ? ` · ${n} 个日程` : ''}`}
-                  onClick={() => setSelected(d)}
-                >
-                  {Number(d.slice(8))}
-                  {n ? <i aria-hidden="true" /> : null}
-                </button>
-              );
-            })}
-          </div>
-          <div class="home-sched-list">
-            {selectedEvents.length ? (
-              selectedEvents.map((e) => (
-                <a class="home-sched" href={`#/review/schedule/${e.date}`} key={e.id}>
-                  <span class="home-sched-date">
-                    <b>{e.start}</b>
-                    <small>{e.end}</small>
-                  </span>
-                  <span class="home-sched-body">
-                    <span class="home-c-title">{e.title}</span>
-                    <span class="home-c-meta">
-                      {[e.location.replace(/^萤石总部园区/, ''), e.organizer]
-                        .filter(Boolean)
-                        .join(' · ')}
+            <div class="hm-week">
+              {weekDays.map((day) => {
+                const ev = events.filter((e) => e.date === day).length;
+                const logs = dayCounts.get(day) ?? 0;
+                const on = day === selected;
+                return (
+                  <button
+                    type="button"
+                    key={day}
+                    class={`hm-day${on ? ' on' : ''}${day === today ? ' today' : ''}`}
+                    aria-pressed={on}
+                    title={`${cnDate(day)}${ev ? ` · ${ev} 个日程` : ''}${logs ? ` · ${logs} 条记录` : ''}`}
+                    onClick={() => setSelected(day)}
+                  >
+                    <small>{shortWeekday(day)}</small>
+                    <b>{Number(day.slice(8))}</b>
+                    <span class="hm-day-mark" aria-hidden="true">
+                      {ev ? <i class="ev" /> : null}
+                      {logs ? <i class="log" /> : null}
                     </span>
-                  </span>
-                </a>
-              ))
-            ) : (
-              <div class="home-sched-empty">
-                <b>暂无日程安排</b>
-                <span>美好的一天，从日程开始~</span>
-              </div>
-            )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </section>
+        </div>
+        <div class="hm-lede">
+          <p>
+            {cnDate(today)} · 今日 <b>{todayCount}</b> 条流水
+            <em>·</em>
+            {activeTasks.length} 项任务进行中
+            <em>·</em>
+            {activeIssues.length} 个问题待跟进
+          </p>
+          <a href={dayCounts.has(today) ? dayHref(today) : '#/review'}>
+            今日流水 {todayCount} 条 ↗
+          </a>
+        </div>
+        <HeroArt />
+      </section>
 
-        {/* 进行中任务 */}
-        <section class="home-card home-task-card">
-          <div class="home-card-head">
-            <h2>进行中任务</h2>
-            <a href="#/tasks">全部任务 →</a>
+      <section class="hm-agenda" aria-live="polite">
+        <div class="hm-agenda-head">
+          <b>{selected === today ? '今日日程' : `${cnDate(selected)} 日程`}</b>
+        </div>
+        {selectedEvents.length ? (
+          <div class="hm-agenda-list">
+            {selectedEvents.map((e) => (
+              <a class="hm-event" href={`#/review/schedule/${e.date}`} key={e.id}>
+                <time>{e.start}</time>
+                <span>{e.title}</span>
+                {e.location ? <small>{e.location.replace(/^萤石总部园区/, '')}</small> : null}
+              </a>
+            ))}
           </div>
-          {activeTasks.length ? (
-            activeTasks.slice(0, 3).map((task) => {
-              const total = task.progress.total;
-              const done = task.progress.done;
-              const p = pct(done, total);
-              return (
-                <div class="home-task" key={task.path}>
-                  <span class="home-dot-badge accent" aria-hidden="true" />
-                  <div class="home-task-body">
-                    <div class="home-task-top">
-                      <a class="home-c-title" href={taskHref(task.path)}>
-                        {task.project && !task.title.startsWith(task.project)
-                          ? `${task.project} · ${task.title}`
-                          : task.title}
-                      </a>
-                      {task.due ? (
-                        <span class="home-t-due">
-                          {task.due.slice(5)} · {dueHint(task.due, today)}
-                        </span>
-                      ) : null}
+        ) : (
+          <span class="hm-agenda-empty">
+            {selectedLogCount ? `当日 ${selectedLogCount} 条记录` : '暂无安排'}
+          </span>
+        )}
+        <div class="hm-agenda-tail">
+          {selected !== today ? (
+            <button type="button" onClick={() => setSelected(today)}>
+              回到今天
+            </button>
+          ) : (
+            <small>本周共 {weekEventCount} 场</small>
+          )}
+        </div>
+      </section>
+
+      <section class="hm-section" aria-labelledby="hm-work-title">
+        <div class="hm-tabs">
+          <h2 id="hm-work-title">工作清单</h2>
+          {(
+            [
+              ['all', '全部', work.length],
+              ['task', '任务', countBy('task')],
+              ['mail', '邮件', countBy('mail')],
+              ['issue', '问题', countBy('issue')],
+            ] as const
+          ).map(([key, label, n]) => (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={filter === key}
+              onClick={() => {
+                setFilter(key);
+                setShowAllWork(false);
+              }}
+            >
+              {label}
+              <span>{n}</span>
+            </button>
+          ))}
+          <small class="hm-tabs-tail">
+            邮件待办 {todoUndone} / 全部 {mailTotal}
+          </small>
+        </div>
+        {visibleWork.length ? (
+          <div class="hm-rows">
+            {visibleWork.map((item) => (
+              <details class={`hm-row hm-${item.kind}`} key={item.key}>
+                <summary>
+                  <span class="hm-kind">
+                    <span class={`hm-kind-tile ${item.kind}`}>
+                      <WorkIcon kind={item.kind} />
+                    </span>
+                    {KIND_LABEL[item.kind]}
+                  </span>
+                  <span class="hm-subject">{item.title}</span>
+                  <span class="hm-hint">{item.hint}</span>
+                  <span
+                    class={`hm-due${
+                      item.due === today || (item.due && item.due < today && item.kind !== 'issue')
+                        ? ' hot'
+                        : ''
+                    }`}
+                  >
+                    {item.dueLabel}
+                  </span>
+                </summary>
+                <div class="hm-extra">
+                  <p>{item.extra}</p>
+                  {typeof item.progress === 'number' ? (
+                    <div
+                      class="hm-progress"
+                      role="progressbar"
+                      aria-valuenow={item.progress}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label="完成度"
+                    >
+                      <span class="track">
+                        <i style={{ width: `${item.progress}%` }} />
+                      </span>
+                      <span class="pct">{item.progress}%</span>
                     </div>
-                    <p class="home-c-meta">
-                      <span class="home-t-id">{task.id}</span>
-                      {task.next[0] ? (
-                        <>
-                          <i>·</i>下一项 {task.next[0].text}
-                        </>
-                      ) : total ? (
-                        <>
-                          <i>·</i>
-                          {done}/{total} 项
-                        </>
-                      ) : null}
-                    </p>
-                    {total ? (
-                      <div class="home-prog">
-                        <span class="track">
-                          <i style={{ width: `${p}%` }} />
-                        </span>
-                        <span class="pct">{p}%</span>
-                      </div>
-                    ) : null}
+                  ) : null}
+                  <div class="hm-extra-foot">
+                    <small>{item.meta}</small>
+                    <a href={item.href}>
+                      {item.kind === 'task'
+                        ? '打开任务'
+                        : item.kind === 'mail'
+                          ? '打开邮件'
+                          : '打开问题'}{' '}
+                      ↗
+                    </a>
                   </div>
                 </div>
-              );
-            })
-          ) : (
-            <p class="home-empty">没有进行中的任务</p>
-          )}
-        </section>
-
-        {/* 常用资料 */}
-        {pinnedNotes.length ? (
-          <section class="home-card home-pinned-card">
-            <div class="home-card-head">
-              <h2>常用资料</h2>
-              <a href="#/documents?area=%E8%B5%84%E6%96%99">全部资料 →</a>
-            </div>
-            <div class="home-pinned-list">
-              {pinnedNotes.map((note) => (
-                <a class="home-k-note home-pinned-note" href={docHref(note.path)} key={note.path}>
-                  <span class="t">{note.title}</span>
-                  <small>
-                    {note.category}
-                    {note.projects[0] ? ` · ${note.projects[0]}` : ''}
-                  </small>
-                </a>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {/* 待跟进问题 */}
-        <section class="home-card home-issue-card">
-          <div class="home-card-head">
-            <h2>待跟进问题</h2>
-            <a href="#/issues">全部问题 →</a>
+              </details>
+            ))}
+            {filteredWork.length > 6 ? (
+              <button
+                type="button"
+                class="hm-more"
+                aria-expanded={showAllWork}
+                onClick={() => setShowAllWork((v) => !v)}
+              >
+                {showAllWork ? '收起 ↑' : `展开其余 ${filteredWork.length - 6} 项 ↓`}
+              </button>
+            ) : null}
           </div>
-          {activeIssues.length ? (
-            activeIssues.slice(0, 4).map((issue) => (
-              <a class="home-issue" href={docHref(issue.path)} key={issue.path}>
-                <span class="home-dot-badge" aria-hidden="true" />
-                <span class="home-issue-body">
-                  <span class="home-c-title">{issue.title}</span>
-                  <span class="home-c-meta">
-                    {issue.status}
-                    {issue.project ? (
-                      <>
-                        <i>·</i>
-                        {issue.project}
-                      </>
-                    ) : null}
-                  </span>
+        ) : (
+          <p class="hm-empty">
+            {work.length ? '这个分类下没有待跟进项' : '暂时没有进行中的任务、邮件待办或问题'}
+          </p>
+        )}
+      </section>
+
+      <section class="hm-section hm-docs" aria-labelledby="hm-docs-title">
+        <div class="hm-tabs">
+          <h2 id="hm-docs-title">资料与笔记</h2>
+          {(
+            [
+              ['pinned', '常用资料', pinnedCount],
+              ['recent', '最近笔记', recentNotes.length],
+              ['daily', '每日学习', dailyNotes.length],
+            ] as const
+          ).map(([key, label, n]) => (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={docTab === key}
+              onClick={() => setDocTab(key)}
+            >
+              {label}
+              <span>{n}</span>
+            </button>
+          ))}
+          <a class="hm-tabs-tail hm-all-docs" href="#/documents">
+            全部文档 ↗
+          </a>
+        </div>
+        {docRows.length ? (
+          <div class="hm-rows">
+            {docRows.map((row) => (
+              <a class="hm-doc" href={row.href} key={row.key}>
+                <span class={`hm-kind-tile doc`}>
+                  <Icon name={row.icon} size={16} />
                 </span>
-                <span class="home-issue-date">{issue.date.slice(5)}</span>
+                <span class="hm-doc-body">
+                  <span class="hm-subject">{row.title}</span>
+                  {row.note ? <span class="hm-doc-note">{row.note}</span> : null}
+                </span>
+                <small>{row.meta}</small>
+                <span class="hm-doc-arrow" aria-hidden="true">
+                  ↗
+                </span>
               </a>
-            ))
-          ) : (
-            <p class="home-empty">没有待跟进的问题</p>
-          )}
-        </section>
-
-        <section class="home-card home-note">
-          {heroNote ? (
-            <>
-              <span class="k">
-                昨日开发学习 · {Number(heroDate.slice(5, 7))}.{heroDate.slice(8, 10)}
-              </span>
-              <h3>{heroTitle || heroNote.title}</h3>
-              <p>{heroNote.excerpt}</p>
-              <a class="home-more" href={heroNote ? docHref(heroNote.path) : '#/documents'}>
-                {heroNote.questionCount ? `阅读 ${heroNote.questionCount} 个问题` : '打开每日学习'}{' '}
-                →
-              </a>
-            </>
-          ) : (
-            <>
-              <span class="k">开发学习</span>
-              <h3>昨天还没有学习笔记</h3>
-              <p>从当天遇到的问题开始，记下关键判断和下次怎么验证。</p>
-              <a class="home-more" href="#/documents">
-                打开每日学习 →
-              </a>
-            </>
-          )}
-        </section>
-
-        {/* 最近笔记 */}
-        <section class="home-card home-k-card">
-          <div class="home-card-head">
-            <h2>最近笔记</h2>
-            <a href="#/documents">全部文档 →</a>
+            ))}
           </div>
-          {recentNotes.length ? (
-            recentNotes.map((note) => (
-              <a class="home-k-note" href={docHref(note.path)} key={note.path}>
-                <span class="t">{note.title}</span>
-                <small>
-                  {note.category} · {note.projects[0] ?? '未关联'} ·{' '}
-                  {note.updated?.slice(5, 10) ?? ''}
-                </small>
-              </a>
-            ))
-          ) : (
-            <p class="home-empty">还没有知识笔记</p>
-          )}
-        </section>
-      </div>
+        ) : (
+          <p class="hm-empty">
+            {docTab === 'pinned' ? '还没有置顶的常用资料，可在文档页收藏。' : '还没有相关笔记。'}
+          </p>
+        )}
+      </section>
+
+      <footer class="hm-foot">
+        <span>
+          Almanac · {notes.length} 篇学习笔记 · {tasks.length} 个任务 · {idx?.issues.length ?? 0}{' '}
+          个问题
+        </span>
+        <span>
+          {Number(m)} 月 {Number(d)} 日 {weekdayOf(today)}
+        </span>
+      </footer>
     </div>
   );
 }

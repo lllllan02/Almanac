@@ -10,48 +10,46 @@ function watchErrors(page: import('@playwright/test').Page): string[] {
   return errors;
 }
 
-test('概览：案头导航、四项总览和趋势', async ({ page }) => {
+test('概览：报头周日期、工作清单筛选与资料分栏', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
-  await expect(page.locator('#nav .nav-item')).toHaveCount(4);
-  await expect(page.locator('#nav .nav-item')).toHaveText(['首页', '任务', '文档', '回顾']);
-  await expect(page.locator('.home-fig')).toHaveCount(4);
-  await expect(page.locator('.home-fig').nth(0)).toContainText('今日流水');
-  await expect(page.locator('.home-fig').nth(1)).toContainText('进行中任务');
-  await expect(page.locator('.home-fig').nth(2)).toContainText('待跟进问题');
-  await expect(page.locator('.home-fig').nth(3)).toContainText('学习笔记');
-  await expect(page.locator('#pagehead h1')).toHaveCount(0);
-  await expect(page.locator('.home-date')).toHaveAttribute(
-    'aria-label',
-    /\d+ 月 \d+ 日 星期[日一二三四五六]/,
-  );
+  await expect(page.locator('.hm-hero')).toBeVisible();
+  await expect(page.locator('.hm-date')).toContainText(/星期[日一二三四五六]/);
+  await expect(page.locator('.hm-day')).toHaveCount(7);
 
-  // 趋势默认近 7 天，可切到 14 天
-  await expect(page.locator('.home-week .w')).toHaveCount(7);
-  await page.locator('.home-week-tabs button', { hasText: '14 天' }).click();
-  await expect(page.locator('.home-week .w')).toHaveCount(14);
-  await page.locator('.home-week-tabs button', { hasText: '7 天' }).click();
-  await expect(page.locator('.home-week .w')).toHaveCount(7);
-  await expect(page.locator('.home-week-meta')).toContainText('天有记录');
+  // 点选周内另一天，报头与日程摘要跟随切换
+  const other = page
+    .locator('.hm-day')
+    .filter({ hasNot: page.locator('.today') })
+    .first();
+  await other.click();
+  await expect(other).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.hm-agenda-tail button', { hasText: '回到今天' }).click();
 
-  // 控制台：进行中任务居上排，待跟进、昨日学习、最近笔记居下排；不展示流水条目和快捷入口
-  await expect(page.locator('.home-card')).toHaveCount(4);
-  await expect(page.locator('.home-card h2')).toHaveText(['进行中任务', '待跟进问题', '最近笔记']);
-  await expect(page.locator('.home-task .home-c-title').first()).toBeVisible();
-  await expect(page.locator('.home-card', { hasText: '待跟进问题' })).toBeVisible();
-  await expect(page.locator('.home-note')).toBeVisible();
-  await expect(page.locator('.home-k-note').first()).toBeVisible();
-  await expect(page.locator('.home-chap, .home-item, .log-title')).toHaveCount(0);
+  // 工作清单：默认全部，可筛选任务/邮件/问题，可展开
+  const workTabs = page.locator('.hm-section').first().locator('.hm-tabs');
+  await expect(workTabs.locator('button[aria-pressed="true"]')).toContainText('全部');
+  await expect(page.locator('.hm-row').first()).toBeVisible();
+  await workTabs.locator('button', { hasText: '任务' }).click();
+  await expect(page.locator('.hm-row')).not.toHaveCount(0);
+  await expect(page.locator('.hm-row')).toHaveCount(await page.locator('.hm-row.hm-task').count());
+  await page.locator('.hm-row summary').first().click();
+  await expect(page.locator('.hm-row[open] .hm-extra')).toBeVisible();
+
+  // 资料与笔记分栏可切换
+  await page.locator('.hm-docs .hm-tabs button', { hasText: '最近笔记' }).click();
+  await expect(page.locator('.hm-doc').first()).toBeVisible();
+  await page.locator('.hm-docs .hm-tabs button', { hasText: '每日学习' }).click();
+  await expect(page.locator('.hm-doc').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test('概览：工作跟进能进任务详情，学习能进每日学习', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');
-  const taskRow = page.locator('.home-task').locator('a.home-c-title', {
-    hasText: '配置审计平台：采集',
-  });
+  const taskRow = page.locator('.hm-row.hm-task summary', { hasText: '配置审计平台：采集' });
   await taskRow.click();
+  await page.locator('.hm-row[open] .hm-extra-foot a', { hasText: '打开任务' }).click();
   await expect(page).toHaveURL(/#\/tasks\/audit$/);
   await expect(page.locator('#pagehead h1')).toContainText('配置审计平台：采集');
 
