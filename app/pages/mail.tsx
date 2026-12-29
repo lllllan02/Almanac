@@ -9,6 +9,7 @@ interface MailSummary {
   from: string;
   subject: string;
   excerpt: string;
+  read: boolean;
   todo?: { id: string; done: boolean; kind: string; due: string };
 }
 
@@ -23,6 +24,7 @@ interface MailDetail extends MailSummary {
 const query = signal('');
 const mails = signal<MailSummary[]>([]);
 const total = signal(0);
+const unreadTotal = signal(0);
 const loaded = signal(false);
 const error = signal('');
 const selectedUid = signal<number | null>(null);
@@ -43,6 +45,7 @@ async function fetchList(silent = false): Promise<void> {
     const data = (await res.json()) as {
       mails?: MailSummary[];
       total?: number;
+      unreadTotal?: number;
       todoTotal?: number;
       todoUndone?: number;
       error?: string;
@@ -50,6 +53,7 @@ async function fetchList(silent = false): Promise<void> {
     if (!res.ok) throw new Error(data.error || `加载失败（${res.status}）`);
     mails.value = data.mails ?? [];
     total.value = data.total ?? 0;
+    unreadTotal.value = data.unreadTotal ?? 0;
     todoTotal.value = data.todoTotal ?? 0;
     todoUndone.value = data.todoUndone ?? 0;
     error.value = '';
@@ -170,11 +174,15 @@ export function MailPage({ uid }: { uid?: number } = {}) {
     () => (
       <>
         <h1>
-          邮件 <span class="sub">收件箱 · 共 {total.value} 封</span>
+          邮件{' '}
+          <span class="sub">
+            收件箱 · 共 {total.value} 封
+            {unreadTotal.value ? ` · 未读 ${unreadTotal.value} 封` : ''}
+          </span>
         </h1>
       </>
     ),
-    [total.value],
+    [total.value, unreadTotal.value],
   );
 
   useEffect(() => {
@@ -273,13 +281,22 @@ export function MailPage({ uid }: { uid?: number } = {}) {
               <div class={`mail-row-wrap${m.todo?.done ? ' done' : ''}`} key={m.uid}>
                 <button
                   type="button"
-                  class={`mail-row${selectedUid.value === m.uid ? ' active' : ''}${m.todo ? ' has-todo' : ''}`}
+                  class={`mail-row${m.read ? ' is-read' : ' is-unread'}${selectedUid.value === m.uid ? ' active' : ''}${m.todo ? ' has-todo' : ''}`}
                   onClick={() => select(m.uid)}
                 >
-                  <span class="mail-subject">{m.subject || '(无主题)'}</span>
+                  <span class="mail-subject">
+                    <span
+                      class={`mail-read-dot${m.read ? ' is-read' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span class="mail-subject-text">{m.subject || '(无主题)'}</span>
+                  </span>
                   <span class="mail-excerpt">{m.excerpt || '　'}</span>
                   <span class="mail-meta-line">
-                    {senderName(m.from)} · {shortTime(m.date)}
+                    <span class={`mail-read-tag${m.read ? ' is-read' : ''}`}>
+                      {m.read ? '已读' : '未读'}
+                    </span>
+                    · {senderName(m.from)} · {shortTime(m.date)}
                     {m.todo?.done ? ' · 已完成' : ''}
                   </span>
                 </button>
@@ -322,7 +339,10 @@ export function MailPage({ uid }: { uid?: number } = {}) {
               ) : null}
             </div>
             <p class="mail-article-meta">
-              {senderName(current.from)}{' '}
+              <span class={`mail-read-tag${current.read ? ' is-read' : ''}`}>
+                {current.read ? '已读' : '未读'}
+              </span>{' '}
+              · {senderName(current.from)}{' '}
               <span class="mail-addr">&lt;{senderAddress(current.from)}&gt;</span>
               <br />
               {(current.toList?.length ?? 0) > 3 ? (

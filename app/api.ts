@@ -140,7 +140,13 @@ export const api = {
   problems: () => getJson<{ problems: Problem[] }>('/api/problems'),
   schedule: () => getJson<{ events: ScheduleEvent[]; total: number }>('/api/schedule'),
   todos: () =>
-    getJson<{ todos: TodoItem[]; total: number; undone: number; mailTotal: number }>('/api/todos'),
+    getJson<{
+      todos: TodoItem[];
+      total: number;
+      undone: number;
+      mailTotal: number;
+      mailUnread: number;
+    }>('/api/todos'),
 };
 
 export interface AnnotationSave {

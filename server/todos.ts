@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { allMailRecords, type MailRecord } from './mail.ts';
+import { allMailRecords, unreadMailCount, type MailRecord } from './mail.ts';
 
 export interface TodoItem {
   id: string;
@@ -159,7 +159,13 @@ function localToday(): string {
  */
 export async function listTodos(
   today = localToday(),
-): Promise<{ todos: TodoItem[]; total: number; undone: number; mailTotal: number }> {
+): Promise<{
+  todos: TodoItem[];
+  total: number;
+  undone: number;
+  mailTotal: number;
+  mailUnread: number;
+}> {
   const allMails = await allMailRecords();
   const doneMap = await loadDone();
   const mails = allMails.slice().sort((a, b) => a.date.localeCompare(b.date));
@@ -221,5 +227,11 @@ export async function listTodos(
       return b.date.localeCompare(a.date);
     });
   const undone = todos.filter((t) => !t.done).length;
-  return { todos, total: todos.length, undone, mailTotal: allMails.length };
+  return {
+    todos,
+    total: todos.length,
+    undone,
+    mailTotal: allMails.length,
+    mailUnread: await unreadMailCount(),
+  };
 }

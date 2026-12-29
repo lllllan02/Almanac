@@ -62,8 +62,12 @@ test('待办：从邮件抽取截止日、过滤过期与噪声、合并关闭�
   await writeFile(file, `${lines.join('\n')}\n`);
   process.env.HIKMAIL_OUT = file;
   process.env.HIKMAIL_TODO_STATE = path.join(dir, 'todo-done.json');
-  const { todos, total, mailTotal } = await listTodos('2026-12-29');
+  const flagsFile = path.join(dir, 'flags.json');
+  process.env.HIKMAIL_FLAGS = flagsFile;
+  await writeFile(flagsFile, JSON.stringify({ 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: false }));
+  const { todos, total, mailTotal, mailUnread } = await listTodos('2026-12-29');
   assert.equal(mailTotal, 7);
+  assert.equal(mailUnread, 1);
   assert.equal(total, 2);
   const exam = todos.find((t) => t.uid === 1);
   assert.equal(exam?.due, '2027-01-31');

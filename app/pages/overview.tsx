@@ -126,6 +126,7 @@ export function OverviewPage() {
   const [events, setEvents] = useState<ScheduleEvent[]>([]);
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [mailTotal, setMailTotal] = useState(0);
+  const [mailUnread, setMailUnread] = useState(0);
   const [todoUndone, setTodoUndone] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -142,6 +143,7 @@ export function OverviewPage() {
           setTodos(r.todos.filter((t) => !t.done));
           setTodoUndone(r.undone);
           setMailTotal(r.mailTotal);
+          setMailUnread(r.mailUnread);
         }
       })
       .catch(() => {});
@@ -293,6 +295,11 @@ export function OverviewPage() {
                 ，<b>{todoUndone}</b> 件邮件待办
               </>
             ) : null}
+            {mailUnread ? (
+              <>
+                ，<b>{mailUnread}</b> 封未读邮件
+              </>
+            ) : null}
             {activeIssues.length ? (
               <>
                 ，<b>{activeIssues.length}</b> 个问题待跟进
@@ -318,6 +325,11 @@ export function OverviewPage() {
         <a href="#/mail">
           <span>邮件待办</span>
           <b>{todoUndone}</b>
+          <small>共 {mailTotal} 封邮件</small>
+        </a>
+        <a href="#/mail">
+          <span>未读邮件</span>
+          <b>{mailUnread}</b>
           <small>共 {mailTotal} 封邮件</small>
         </a>
         <a href="#/issues">

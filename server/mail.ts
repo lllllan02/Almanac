@@ -20,6 +20,7 @@ export interface MailSummary {
   from: string;
   subject: string;
   excerpt: string;
+  read: boolean;
   todo?: { id: string; done: boolean; kind: string; due: string };
 }
 
@@ -63,6 +64,47 @@ export async function allMailRecords(): Promise<MailRecord[]> {
   return load();
 }
 
+export async function unreadMailCount(): Promise<number> {
+  const [all, flags] = await Promise.all([load(), loadFlags()]);
+  return all.filter((m) => flags[String(m.uid)] !== true).length;
+}
+
+function flagsFile(): string {
+  return process.env.HIKMAIL_FLAGS || path.join(os.homedir(), '.local/state/hikmail/flags.json');
+}
+
+let flagsCache: {
+  file: string;
+  mtimeMs: number;
+  size: number;
+  flags: Record<string, boolean>;
+} | null = null;
+
+/** 读取 hikmail 同步下来的 IMAP \Seen 标记；没有记录按未读处理 */
+async function loadFlags(): Promise<Record<string, boolean>> {
+  const file = flagsFile();
+  try {
+    const info = await stat(file);
+    if (
+      flagsCache &&
+      flagsCache.file === file &&
+      flagsCache.mtimeMs === info.mtimeMs &&
+      flagsCache.size === info.size
+    ) {
+      return flagsCache.flags;
+    }
+    const parsed = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>;
+    const flags: Record<string, boolean> = {};
+    for (const [uid, seen] of Object.entries(parsed ?? {})) {
+      if (seen === true) flags[uid] = true;
+    }
+    flagsCache = { file, mtimeMs: info.mtimeMs, size: info.size, flags };
+    return flags;
+  } catch {
+    return {};
+  }
+}
+
 function excerptOf(body: string): string {
   const flat = body
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -77,8 +119,10 @@ export async function listMail(
   q = '',
   onlyUids?: Set<number>,
   todoByUid?: Map<number, { id: string; done: boolean; kind: string; due: string }>,
-): Promise<{ mails: MailSummary[]; total: number }> {
+): Promise<{ mails: MailSummary[]; total: number; unreadTotal: number }> {
   const all = await load();
+  const flags = await loadFlags();
+  const unreadTotal = all.filter((m) => flags[String(m.uid)] !== true).length;
   const needle = q.trim().toLowerCase();
   const filtered = all.filter(
     (m) =>
@@ -88,12 +132,14 @@ export async function listMail(
   );
   return {
     total: all.length,
+    unreadTotal,
     mails: filtered.map((m) => ({
       uid: m.uid,
       date: m.date,
       from: m.from,
       subject: m.subject,
       excerpt: excerptOf(m.body ?? ''),
+      read: flags[String(m.uid)] === true,
       ...(todoByUid?.has(m.uid) ? { todo: todoByUid.get(m.uid) } : {}),
     })),
   };
@@ -178,13 +224,15 @@ export async function getMail(uid: number): Promise<MailRecord | null> {
   const all = await load();
   const item = all.find((m) => m.uid === uid);
   if (!item) return null;
+  const flags = await loadFlags();
+  const read = flags[String(item.uid)] === true;
   const looksHtml = /<(div|p|br|table|a|html|body)[\s>]/i.test(item.body ?? '');
   // 「发给」可能是一大串抄送：拆成收件人列表，前端默认收起
   const toList = (item.to ?? '')
     .split(/[,，;；]/)
     .map((v) => v.trim())
     .filter(Boolean);
-  const extra = { toList };
+  const extra = { toList, read };
   return looksHtml
     ? { ...item, ...extra, bodyHtml: sanitizeHtml(item.body) }
     : { ...item, ...extra };
