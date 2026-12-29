@@ -109,14 +109,6 @@ function senderAddress(from: string): string {
   return (m ? m[1] : from).trim();
 }
 
-/** 同一发件人给一个稳定的柔和色，用于头像 */
-function avatarTone(from: string): number {
-  const s = senderAddress(from).toLowerCase();
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 6;
-  return h;
-}
-
 function select(uid: number): void {
   selectedUid.value = uid;
   detail.value = null;
@@ -159,23 +151,21 @@ export function MailPage() {
   const current = detail.value;
 
   return (
-    <div class="page mail-page">
-      <aside class="mail-side">
+    <div class="mail-layout">
+      <aside class="mail-list-pane">
         <div class="mail-tools">
-          <label class="mail-search">
-            <Icon name="search" size={14} />
-            <input
-              type="search"
-              placeholder="搜索邮件"
-              value={draft}
-              onInput={(e) => {
-                const v = (e.target as HTMLInputElement).value;
-                setDraft(v);
-                query.value = v;
-                void fetchList();
-              }}
-            />
-          </label>
+          <input
+            type="search"
+            class="mail-search"
+            placeholder="搜索发件人、主题或正文"
+            value={draft}
+            onInput={(e) => {
+              const v = (e.target as HTMLInputElement).value;
+              setDraft(v);
+              query.value = v;
+              void fetchList();
+            }}
+          />
           <button
             type="button"
             class="mail-refresh"
@@ -187,18 +177,13 @@ export function MailPage() {
             <Icon name="refresh" size={15} />
           </button>
         </div>
-        {query.value.trim() && (
-          <div class="mail-hint">
-            找到 {mails.value.length} 封匹配「{query.value.trim()}」的邮件
+        {!loaded.value && <div class="mail-placeholder">正在读取邮件…</div>}
+        {loaded.value && !mails.value.length && (
+          <div class="mail-placeholder">
+            {query.value.trim() ? '没有匹配的邮件' : '收件箱还没有邮件'}
           </div>
         )}
         <div class="mail-list">
-          {!loaded.value && <div class="mail-placeholder">正在读取邮件…</div>}
-          {loaded.value && !mails.value.length && (
-            <div class="mail-placeholder">
-              {query.value.trim() ? '没有匹配的邮件' : '收件箱还没有邮件'}
-            </div>
-          )}
           {groups.flatMap((g) => [
             <div class="mail-day" key={`d-${g.key}`}>
               {g.key === 'unknown' ? '未知时间' : dayLabel(g.key)}
@@ -210,13 +195,11 @@ export function MailPage() {
                 class={`mail-row${selectedUid.value === m.uid ? ' active' : ''}`}
                 onClick={() => select(m.uid)}
               >
-                <span class={`mail-avatar tone-${avatarTone(m.from)}`} aria-hidden="true">
-                  {senderName(m.from).slice(0, 1).toUpperCase()}
-                </span>
-                <span class="mail-from">{senderName(m.from)}</span>
-                <span class="mail-time">{shortTime(m.date)}</span>
                 <span class="mail-subject">{m.subject || '(无主题)'}</span>
                 <span class="mail-excerpt">{m.excerpt || '　'}</span>
+                <span class="mail-meta-line">
+                  {senderName(m.from)} · {shortTime(m.date)}
+                </span>
               </button>
             )),
           ])}
@@ -227,21 +210,16 @@ export function MailPage() {
         {error.value && <div class="mail-placeholder error">读取失败：{error.value}</div>}
         {!error.value && detailLoading.value && <div class="mail-placeholder">正在打开邮件…</div>}
         {!error.value && !detailLoading.value && !current && (
-          <div class="mail-empty">
-            <Icon name="mail" size={24} />
-            <span>从左侧选择一封邮件</span>
-          </div>
+          <div class="mail-placeholder">从左侧选择一封邮件</div>
         )}
         {current && !detailLoading.value && (
           <article class="mail-article">
-            <h2>{current.subject || '(无主题)'}</h2>
-            <p class="mail-meta">
-              <strong>{senderName(current.from)}</strong>
-              <span class="mail-addr">{senderAddress(current.from)}</span>
+            <h2 class="mail-article-title">{current.subject || '(无主题)'}</h2>
+            <p class="mail-article-meta">
+              {senderName(current.from)}{' '}
+              <span class="mail-addr">&lt;{senderAddress(current.from)}&gt;</span>
               <br />
-              发给 {current.to || '我'}
-              <span class="mail-dot">·</span>
-              {fullDate(current.date)}
+              发给 {current.to || '我'} · {fullDate(current.date)}
             </p>
             {current.bodyHtml ? (
               <div
