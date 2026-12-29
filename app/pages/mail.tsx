@@ -285,18 +285,16 @@ export function MailPage({ uid }: { uid?: number } = {}) {
                   onClick={() => select(m.uid)}
                 >
                   <span class="mail-subject">
-                    <span
-                      class={`mail-read-dot${m.read ? ' is-read' : ''}`}
-                      aria-hidden="true"
-                    />
+                    {!m.read && (
+                      <span class="mail-read-dot" aria-label="未读" title="未读" />
+                    )}
                     <span class="mail-subject-text">{m.subject || '(无主题)'}</span>
                   </span>
                   <span class="mail-excerpt">{m.excerpt || '　'}</span>
                   <span class="mail-meta-line">
-                    <span class={`mail-read-tag${m.read ? ' is-read' : ''}`}>
-                      {m.read ? '已读' : '未读'}
-                    </span>
-                    · {senderName(m.from)} · {shortTime(m.date)}
+                    {!m.read && <span class="mail-read-tag">未读</span>}
+                    {!m.read && ' · '}
+                    {senderName(m.from)} · {shortTime(m.date)}
                     {m.todo?.done ? ' · 已完成' : ''}
                   </span>
                 </button>
@@ -341,8 +339,9 @@ export function MailPage({ uid }: { uid?: number } = {}) {
             <p class="mail-article-meta">
               <span class={`mail-read-tag${current.read ? ' is-read' : ''}`}>
                 {current.read ? '已读' : '未读'}
-              </span>{' '}
-              · {senderName(current.from)}{' '}
+              </span>
+              {' · '}
+              {senderName(current.from)}{' '}
               <span class="mail-addr">&lt;{senderAddress(current.from)}&gt;</span>
               <br />
               {(current.toList?.length ?? 0) > 3 ? (

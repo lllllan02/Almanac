@@ -4565,28 +4565,21 @@ html.ai-expanded .ai-compose-dock {
 }
 .mail-read-dot {
   flex: none;
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--primary);
   align-self: center;
-}
-.mail-read-dot.is-read {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  box-shadow: 0 0 0 3px rgb(63 107 91 / 10%);
 }
 .mail-read-tag {
-  display: inline-block;
-  padding: 0 5px;
-  border-radius: 4px;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.6;
-  color: var(--primary-strong);
-  background: var(--primary-soft);
+  color: var(--primary);
+  letter-spacing: 0.02em;
 }
 .mail-read-tag.is-read {
-  color: var(--muted);
-  background: rgb(45 47 44 / 6%);
+  color: var(--faint);
 }
 .mail-meta-line {
   font-size: 11.5px;
