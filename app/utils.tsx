@@ -52,6 +52,12 @@ const PATHS: Record<string, JSX.Element> = {
   up: <path d="m18 15-6-6-6 6" />,
   back: <path d="m15 18-6-6 6-6" />,
   check: <path d="m20 6-11 11-5-5" />,
+  mail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 6 9-6" />
+    </>
+  ),
   search: (
     <>
       <circle cx="11" cy="11" r="8" />
