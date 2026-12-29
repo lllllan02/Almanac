@@ -499,52 +499,52 @@ export function OverviewPage() {
               {weekEventCount} 场
             </p>
           </section>
-
-          <section class="led-docs" aria-labelledby="led-docs-title">
-            <div class="led-side-head">
-              <h2 id="led-docs-title">资料</h2>
-              <a href="#/documents">全部文档 ↗</a>
-            </div>
-            {pinnedNotes.length ? (
-              <div class="led-doc-group">
-                <span class="led-doc-label">常用资料</span>
-                {pinnedNotes.slice(0, 3).map((note) => (
-                  <a class="led-note" href={docHref(note.path)} key={note.path}>
-                    <span>{note.title}</span>
-                    <small>{note.category}</small>
-                  </a>
-                ))}
-              </div>
-            ) : null}
-            <div class="led-doc-group">
-              <span class="led-doc-label">最近笔记</span>
-              {recentNotes.length ? (
-                recentNotes.slice(0, 3).map((note) => (
-                  <a class="led-note" href={docHref(note.path)} key={note.path}>
-                    <span>{note.title}</span>
-                    <small>{note.updated?.slice(5, 10) ?? note.category}</small>
-                  </a>
-                ))
-              ) : (
-                <p class="led-empty">还没有知识笔记</p>
-              )}
-            </div>
-            {heroNote ? (
-              <a class="led-learn" href={docHref(heroNote.path)}>
-                <small>每日学习{heroDate ? ` · ${heroDate.slice(5).replace('-', '/')}` : ''}</small>
-                <b>{heroTitle || heroNote.title}</b>
-                <span>{heroNote.excerpt}</span>
-                <em>
-                  {heroNote.questionCount
-                    ? `阅读 ${heroNote.questionCount} 个问题`
-                    : '打开学习笔记'}{' '}
-                  ↗
-                </em>
-              </a>
-            ) : null}
-          </section>
         </aside>
       </div>
+
+      <section class="led-docs" aria-labelledby="led-docs-title">
+        <div class="led-side-head">
+          <h2 id="led-docs-title">资料</h2>
+          <a href="#/documents">全部文档 ↗</a>
+        </div>
+        <div class="led-docs-grid">
+          {pinnedNotes.length ? (
+            <div class="led-doc-group">
+              <span class="led-doc-label">常用资料</span>
+              {pinnedNotes.slice(0, 3).map((note) => (
+                <a class="led-note" href={docHref(note.path)} key={note.path}>
+                  <span>{note.title}</span>
+                  <small>{note.category}</small>
+                </a>
+              ))}
+            </div>
+          ) : null}
+          <div class="led-doc-group">
+            <span class="led-doc-label">最近笔记</span>
+            {recentNotes.length ? (
+              recentNotes.slice(0, 3).map((note) => (
+                <a class="led-note" href={docHref(note.path)} key={note.path}>
+                  <span>{note.title}</span>
+                  <small>{note.updated?.slice(5, 10) ?? note.category}</small>
+                </a>
+              ))
+            ) : (
+              <p class="led-empty">还没有知识笔记</p>
+            )}
+          </div>
+          {heroNote ? (
+            <a class="led-learn" href={docHref(heroNote.path)}>
+              <small>每日学习{heroDate ? ` · ${heroDate.slice(5).replace('-', '/')}` : ''}</small>
+              <b>{heroTitle || heroNote.title}</b>
+              <span>{heroNote.excerpt}</span>
+              <em>
+                {heroNote.questionCount ? `阅读 ${heroNote.questionCount} 个问题` : '打开学习笔记'}{' '}
+                ↗
+              </em>
+            </a>
+          ) : null}
+        </div>
+      </section>
 
       <footer class="led-foot">
         <span>

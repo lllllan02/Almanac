@@ -4742,17 +4742,25 @@ a.led-cell:hover i {
   color: var(--primary-strong);
 }
 
+/* 主体：左右两栏同高（固定 448px），内容再多也在各自区域内滚动，不带动页面其他区块 */
 .led-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 316px;
   gap: 46px;
-  align-items: start;
+  align-items: stretch;
   margin-top: 20px;
+}
+.led-work {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 448px;
 }
 .led-tabs {
   display: flex;
   align-items: center;
   gap: 16px;
+  flex: none;
   min-height: 40px;
   border-bottom: 1px solid var(--line);
 }
@@ -4792,9 +4800,15 @@ a.led-cell:hover i {
 
 .led-rows {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .led-row {
+  flex: none;
   border-bottom: 1px solid var(--line-soft);
 }
 .led-row summary {
@@ -4936,6 +4950,7 @@ a.led-cell:hover i {
   border-bottom-color: var(--primary);
 }
 .led-more {
+  flex: none;
   align-self: flex-start;
   margin-top: 10px;
   padding: 7px 12px;
@@ -4955,11 +4970,20 @@ a.led-cell:hover i {
   color: var(--muted);
 }
 
+/* 右栏只有日程，固定高度与左栏对齐 */
 .led-side {
   display: flex;
   flex-direction: column;
-  gap: 26px;
   min-width: 0;
+  height: 448px;
+}
+.led-sched {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-left: 24px;
+  border-left: 1px solid var(--line-soft);
 }
 .led-side-head {
   display: flex;
@@ -4989,10 +5013,30 @@ a.led-cell:hover i {
 .led-side-head button:not(:disabled):hover {
   color: var(--primary);
 }
+.led-week-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.led-week-nav button[aria-label] {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--muted);
+  line-height: 1;
+}
+.led-week-nav button[aria-label]:hover {
+  color: var(--ink);
+  background: var(--surface-3);
+}
 .led-week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
+  flex: none;
   margin-top: 10px;
   padding: 6px 0;
   border-top: 1px solid var(--line-soft);
@@ -5048,9 +5092,14 @@ a.led-cell:hover i {
 }
 .led-sched-list {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-height: 0;
   gap: 1px;
   padding-top: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .led-event {
   display: flex;
@@ -5085,6 +5134,7 @@ a.led-cell:hover i {
   color: var(--muted);
 }
 .led-sched-foot {
+  flex: none;
   margin-top: 8px;
   padding-top: 9px;
   border-top: 1px solid var(--line-soft);
@@ -5092,12 +5142,25 @@ a.led-cell:hover i {
   color: var(--faint);
 }
 
+/* 资料移到主体下方，整宽三栏 */
 .led-docs {
+  margin-top: 30px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
+.led-docs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 30px;
+  align-items: start;
+  margin-top: 12px;
+}
 .led-doc-group {
   margin-top: 10px;
+  min-width: 0;
+}
+.led-docs-grid > .led-doc-group {
+  margin-top: 0;
 }
 .led-doc-label {
   display: block;
@@ -5111,14 +5174,14 @@ a.led-cell:hover i {
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  padding: 7px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line-soft);
   color: inherit;
 }
 .led-note span {
   min-width: 0;
   font-size: 12.5px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5133,10 +5196,11 @@ a.led-cell:hover i {
   color: var(--primary-strong);
 }
 .led-learn {
+  grid-column: 3;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 16px;
+  min-width: 0;
   padding: 12px 14px 13px;
   border-radius: 10px;
   background: var(--primary-soft);
@@ -5158,7 +5222,7 @@ a.led-cell:hover i {
   line-height: 1.65;
   color: var(--ink-2);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -5174,7 +5238,7 @@ a.led-cell:hover i {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 34px;
+  margin-top: 30px;
   padding-top: 13px;
   border-top: 1px solid var(--line-soft);
   font-size: 11.5px;
@@ -5192,17 +5256,21 @@ a.led-cell:hover i {
   }
   .led-main {
     grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
+    gap: 24px;
   }
   .led-side {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 28px;
-    align-items: start;
+    height: 320px;
   }
-  .led-docs {
-    border-top: 0;
-    padding-top: 0;
+  .led-sched {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .led-docs-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .led-learn {
+    grid-column: auto;
   }
 }
 @media (max-width: 640px) {
@@ -5227,12 +5295,8 @@ a.led-cell:hover i {
   .led-summary a:nth-child(even) {
     border-left: 1px solid var(--line-soft);
   }
-  .led-side {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .led-docs {
-    border-top: 1px solid var(--line);
-    padding-top: 16px;
+  .led-work {
+    height: 380px;
   }
   .led-row summary {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -5258,23 +5322,4 @@ a.led-cell:hover i {
     flex-direction: column;
     align-items: flex-start;
   }
-}
-.led-week-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.led-week-nav button[aria-label] {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  background: var(--surface-2);
-  color: var(--muted);
-  line-height: 1;
-}
-.led-week-nav button[aria-label]:hover {
-  color: var(--ink);
-  background: var(--surface-3);
 }
