@@ -14,6 +14,7 @@ interface MailSummary {
 interface MailDetail extends MailSummary {
   to: string;
   body: string;
+  bodyHtml?: string;
   message_id: string;
 }
 
@@ -242,7 +243,14 @@ export function MailPage() {
               <span class="mail-dot">·</span>
               {fullDate(current.date)}
             </p>
-            <pre class="mail-body">{current.body || '(这封邮件没有文本内容)'}</pre>
+            {current.bodyHtml ? (
+              <div
+                class="mail-body mail-html"
+                dangerouslySetInnerHTML={{ __html: current.bodyHtml }}
+              />
+            ) : (
+              <pre class="mail-body">{current.body || '(这封邮件没有文本内容)'}</pre>
+            )}
           </article>
         )}
       </section>

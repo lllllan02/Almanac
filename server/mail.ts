@@ -10,6 +10,7 @@ export interface MailRecord {
   subject: string;
   message_id: string;
   body: string;
+  bodyHtml?: string;
 }
 
 export interface MailSummary {
@@ -86,7 +87,85 @@ export async function listMail(q = ''): Promise<{ mails: MailSummary[]; total: n
   };
 }
 
+/** 宽松清洗邮件 HTML：去脚本、样式和事件属性，只留下常见排版标签与安全链接 */
+function sanitizeHtml(html: string): string {
+  let out = html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style|head|title|noscript)[\s\S]*?<\/\1>/gi, '');
+  out = out.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  out = out.replace(/href\s*=\s*("|')\s*javascript:[^"']*\1/gi, 'href="#"');
+  out = out.replace(/<\/?([a-z][a-z0-9]*)(\s[^>]*)?>/gi, (whole, tag: string) => {
+    const name = tag.toLowerCase();
+    const allowed = new Set([
+      'a',
+      'p',
+      'div',
+      'br',
+      'span',
+      'strong',
+      'b',
+      'em',
+      'i',
+      'u',
+      's',
+      'small',
+      'sup',
+      'sub',
+      'ul',
+      'ol',
+      'li',
+      'table',
+      'thead',
+      'tbody',
+      'tfoot',
+      'tr',
+      'td',
+      'th',
+      'blockquote',
+      'pre',
+      'code',
+      'h1',
+      'h2',
+      'h3',
+      'h4',
+      'hr',
+      'img',
+    ]);
+    if (!allowed.has(name)) return '';
+    const closing = whole.startsWith('</');
+    if (closing) return `</${name}>`;
+    const attrs: string[] = [];
+    const raw = whole.slice(1 + tag.length, -1);
+    const href = /\bhref\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i.exec(raw);
+    if (name === 'a' && href) {
+      const v = href[1].replace(/^['"]|['"]$/g, '');
+      if (/^(https?:|mailto:|#)/i.test(v))
+        attrs.push(
+          `href="${v.replace(/"/g, '&quot;')}"`,
+          'target="_blank"',
+          'rel="noopener noreferrer"',
+        );
+    }
+    const src = /\bsrc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i.exec(raw);
+    if (name === 'img' && src) {
+      const v = src[1].replace(/^['"]|['"]$/g, '');
+      if (/^https?:/i.test(v)) attrs.push(`src="${v.replace(/"/g, '&quot;')}"`, 'alt=""');
+    }
+    if (name === 'td' || name === 'th') {
+      for (const key of ['colspan', 'rowspan']) {
+        const m = new RegExp(`\\b${key}\\s*=\\s*("[0-9]{1,2}"|'[0-9]{1,2}')`, 'i').exec(raw);
+        if (m) attrs.push(`${key}=${m[1].replace(/'/g, '"')}`);
+      }
+    }
+    return `<${name}${attrs.length ? ` ${attrs.join(' ')}` : ''}>`;
+  });
+  return out;
+}
+
 export async function getMail(uid: number): Promise<MailRecord | null> {
   const all = await load();
-  return all.find((m) => m.uid === uid) ?? null;
+  const item = all.find((m) => m.uid === uid);
+  if (!item) return null;
+  const looksHtml = /<(div|p|br|table|a|html|body)[\s>]/i.test(item.body ?? '');
+  return looksHtml ? { ...item, bodyHtml: sanitizeHtml(item.body) } : item;
 }
