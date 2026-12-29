@@ -16,6 +16,7 @@ import type { Store } from './index.ts';
 import { getMail, listMail } from './mail.ts';
 import { Repo } from './repo.ts';
 import { listSchedule } from './schedule.ts';
+import { listTodos } from './todos.ts';
 
 export interface EventHub {
   subscribe(res: ServerResponse): void;
@@ -421,6 +422,7 @@ export async function handle(
     return json(res, 200, { mail });
   }
   if (p === '/api/schedule') return json(res, 200, await listSchedule());
+  if (p === '/api/todos') return json(res, 200, await listTodos());
   if (p === '/api/events') return opts.events.subscribe(res);
   if (p === '/api/annotations' && req.method === 'POST') {
     return saveAnnotation(req, res, store, opts.events);

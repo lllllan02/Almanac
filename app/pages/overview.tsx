@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { api, type ScheduleEvent, type Summary } from '../api.ts';
+import { api, type ScheduleEvent, type Summary, type TodoItem } from '../api.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { dayHref, docHref, taskHref } from '../router.ts';
 import { index } from '../store.ts';
@@ -33,6 +33,12 @@ function daysBetween(from: string, to: string): number {
   const a = new Date(`${from}T00:00:00`).getTime();
   const b = new Date(`${to}T00:00:00`).getTime();
   return Math.round((b - a) / 86400000);
+}
+
+function mailDay(raw: string): string {
+  const d = new Date(raw);
+  if (!Number.isNaN(d.getTime())) return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return raw.slice(0, 10);
 }
 
 function dueHint(due: string, today: string): string {
@@ -116,12 +122,23 @@ export function OverviewPage() {
     canFilter.value = false;
   }, []);
   const [events, setEvents] = useState<ScheduleEvent[]>([]);
+  const [todos, setTodos] = useState<TodoItem[]>([]);
+  const [mailTotal, setMailTotal] = useState(0);
   useEffect(() => {
     let alive = true;
     void api
       .schedule()
       .then((r) => {
         if (alive) setEvents(r.events);
+      })
+      .catch(() => {});
+    void api
+      .todos()
+      .then((r) => {
+        if (alive) {
+          setTodos(r.todos);
+          setMailTotal(r.mailTotal);
+        }
       })
       .catch(() => {});
     return () => {
@@ -222,6 +239,54 @@ export function OverviewPage() {
       </section>
 
       <div class="home-dash">
+        {/* 邮件待办 */}
+        <section class="home-card home-todo-card">
+          <div class="home-card-head home-todo-head">
+            <div class="home-todo-tabs">
+              <h2 class="on">
+                待办 <b>{todos.length}</b>
+              </h2>
+              <a href="#/mail">
+                邮件 <b>{mailTotal}</b>
+              </a>
+            </div>
+            <span class="home-todo-sub">从邮件自动识别 · 按截止时间排序</span>
+          </div>
+          {todos.length ? (
+            <div class="home-todo-list">
+              {todos.map((todo) => (
+                <a class="home-todo" href={`#/mail?uid=${todo.uid}`} key={todo.id}>
+                  <span class={`home-todo-kind ${todo.kind}`}>
+                    {todo.kind === 'deadline' ? '截止' : todo.kind === 'remind' ? '提醒' : '待办'}
+                  </span>
+                  <span class="home-todo-body">
+                    <span class="home-c-title">{todo.title}</span>
+                    <span class="home-c-meta">
+                      邮件 {mailDay(todo.mailDate)}
+                      {todo.due ? (
+                        <>
+                          <i>·</i>截止 {todo.due}
+                        </>
+                      ) : null}
+                    </span>
+                  </span>
+                  {todo.due ? (
+                    <span class={`home-todo-due${todo.due === today ? ' urgent' : ''}`}>
+                      {dueHint(todo.due, today)}
+                    </span>
+                  ) : (
+                    <span class="home-todo-arrow" aria-hidden="true">
+                      →
+                    </span>
+                  )}
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p class="home-empty">邮件里暂时没有待办</p>
+          )}
+        </section>
+
         {/* 日程 */}
         <section class="home-card home-sched-card">
           <div class="home-card-head home-sched-head">
@@ -247,52 +312,52 @@ export function OverviewPage() {
             </div>
           </div>
           <div class="home-cal">
-              {['日', '一', '二', '三', '四', '五', '六'].map((w) => (
-                <span class="home-cal-wd" key={w}>
-                  {w}
-                </span>
-              ))}
-              {weekDays.map((d) => {
-                const n = events.filter((e) => e.date === d).length;
-                const cls = `home-cal-day${d === selected ? ' on' : ''}${d === today ? ' today' : ''}${n ? ' has' : ''}`;
-                return (
-                  <button
-                    type="button"
-                    key={d}
-                    class={cls}
-                    title={`${cnDate(d)}${n ? ` · ${n} 个日程` : ''}`}
-                    onClick={() => setSelected(d)}
-                  >
-                    {Number(d.slice(8))}
-                    {n ? <i aria-hidden="true" /> : null}
-                  </button>
-                );
-              })}
+            {['日', '一', '二', '三', '四', '五', '六'].map((w) => (
+              <span class="home-cal-wd" key={w}>
+                {w}
+              </span>
+            ))}
+            {weekDays.map((d) => {
+              const n = events.filter((e) => e.date === d).length;
+              const cls = `home-cal-day${d === selected ? ' on' : ''}${d === today ? ' today' : ''}${n ? ' has' : ''}`;
+              return (
+                <button
+                  type="button"
+                  key={d}
+                  class={cls}
+                  title={`${cnDate(d)}${n ? ` · ${n} 个日程` : ''}`}
+                  onClick={() => setSelected(d)}
+                >
+                  {Number(d.slice(8))}
+                  {n ? <i aria-hidden="true" /> : null}
+                </button>
+              );
+            })}
           </div>
           <div class="home-sched-list">
-              {selectedEvents.length ? (
-                selectedEvents.map((e) => (
-                  <a class="home-sched" href={`#/review/schedule/${e.date}`} key={e.id}>
-                    <span class="home-sched-date">
-                      <b>{e.start}</b>
-                      <small>{e.end}</small>
+            {selectedEvents.length ? (
+              selectedEvents.map((e) => (
+                <a class="home-sched" href={`#/review/schedule/${e.date}`} key={e.id}>
+                  <span class="home-sched-date">
+                    <b>{e.start}</b>
+                    <small>{e.end}</small>
+                  </span>
+                  <span class="home-sched-body">
+                    <span class="home-c-title">{e.title}</span>
+                    <span class="home-c-meta">
+                      {[e.location.replace(/^萤石总部园区/, ''), e.organizer]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </span>
-                    <span class="home-sched-body">
-                      <span class="home-c-title">{e.title}</span>
-                      <span class="home-c-meta">
-                        {[e.location.replace(/^萤石总部园区/, ''), e.organizer]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </span>
-                  </a>
-                ))
-              ) : (
-                <div class="home-sched-empty">
-                  <b>暂无日程安排</b>
-                  <span>美好的一天，从日程开始~</span>
-                </div>
-              )}
+                  </span>
+                </a>
+              ))
+            ) : (
+              <div class="home-sched-empty">
+                <b>暂无日程安排</b>
+                <span>美好的一天，从日程开始~</span>
+              </div>
+            )}
           </div>
         </section>
 

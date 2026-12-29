@@ -103,6 +103,16 @@ export interface ScheduleEvent {
   uids: number[];
 }
 
+export interface TodoItem {
+  id: string;
+  title: string;
+  kind: 'todo' | 'remind' | 'deadline' | 'meeting';
+  due: string;
+  uid: number;
+  date: string;
+  mailDate: string;
+}
+
 export interface SearchResult {
   path: string;
   title: string;
@@ -127,6 +137,7 @@ export const api = {
     getJson<{ results: SearchResult[] }>(`/api/search?q=${encodeURIComponent(q)}`),
   problems: () => getJson<{ problems: Problem[] }>('/api/problems'),
   schedule: () => getJson<{ events: ScheduleEvent[]; total: number }>('/api/schedule'),
+  todos: () => getJson<{ todos: TodoItem[]; total: number; mailTotal: number }>('/api/todos'),
 };
 
 export interface AnnotationSave {
