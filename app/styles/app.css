@@ -5059,3 +5059,31 @@ html.ai-expanded .ai-compose-dock {
   margin-bottom: 8px;
   font-size: 12.5px;
 }
+
+/* ---------- 首页：日程 ---------- */
+.home-sched {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 9px 4px;
+  color: inherit;
+}
+.home-sched + .home-sched {
+  border-top: 1px solid var(--line-soft);
+}
+.home-sched:hover .home-c-title {
+  color: var(--primary-strong);
+}
+.home-sched-date {
+  flex: 0 0 52px;
+  padding-top: 2px;
+  font-size: 11.5px;
+  color: var(--primary-strong);
+  font-variant-numeric: tabular-nums;
+}
+.home-sched-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}

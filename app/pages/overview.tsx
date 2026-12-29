@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { Summary } from '../api.ts';
+import { api, type ScheduleEvent, type Summary } from '../api.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
 import { dayHref, docHref, taskHref } from '../router.ts';
 import { index } from '../store.ts';
@@ -115,6 +115,19 @@ export function OverviewPage() {
   useEffect(() => {
     canFilter.value = false;
   }, []);
+  const [events, setEvents] = useState<ScheduleEvent[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void api
+      .schedule()
+      .then((r) => {
+        if (alive) setEvents(r.events);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   const idx = index.value;
   const notes = notesOf();
   const today = todayKey();
@@ -143,6 +156,8 @@ export function OverviewPage() {
   const pinnedNotes = notes
     .filter((n) => n.pinned && !n.daily)
     .sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
+  const upcoming = events.filter((e) => e.date >= today).slice(0, 6);
+  const todayEvents = events.filter((e) => e.date === today);
   const weekNo = Number(isoWeekKey(today).split('-W')[1]);
   const [, m, d] = today.split('-');
 
@@ -162,8 +177,9 @@ export function OverviewPage() {
           </h1>
           <p class="home-lede">
             今日 {todayCount} 条流水<i>·</i>
-            {activeTasks.length} 项任务进行中<i>·</i>
-            {activeIssues.length} 个问题待跟进
+            {todayEvents.length ? `今日 ${todayEvents.length} 个日程` : '今日无日程'}
+            <i>·</i>
+            {activeTasks.length} 项任务进行中
           </p>
         </div>
         <WeekChart today={today} />
@@ -203,6 +219,35 @@ export function OverviewPage() {
       </section>
 
       <div class="home-dash">
+        {/* 日程 */}
+        <section class="home-card home-sched-card">
+          <div class="home-card-head">
+            <h2>日程</h2>
+            <a href="#/review">全部日程 →</a>
+          </div>
+          {upcoming.length ? (
+            upcoming.map((e) => (
+              <a class="home-sched" href={`#/review/schedule/${e.date}`} key={e.id}>
+                <span class="home-sched-date">{e.date === today ? '今天' : cnDate(e.date)}</span>
+                <span class="home-sched-body">
+                  <span class="home-c-title">{e.title}</span>
+                  <span class="home-c-meta">
+                    {e.start}–{e.end}
+                    {e.location ? (
+                      <>
+                        <i>·</i>
+                        {e.location.replace(/^萤石总部园区/, '')}
+                      </>
+                    ) : null}
+                  </span>
+                </span>
+              </a>
+            ))
+          ) : (
+            <p class="home-empty">今天起没有已识别的会议日程</p>
+          )}
+        </section>
+
         {/* 进行中任务 */}
         <section class="home-card home-task-card">
           <div class="home-card-head">

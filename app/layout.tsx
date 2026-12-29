@@ -37,7 +37,7 @@ const NAV: NavItem[] = [
 
 function navKey(): string {
   const r = route.value;
-  if (r.name === 'day' || r.name === 'days') return 'review';
+  if (r.name === 'day' || r.name === 'days' || r.name === 'reviewSchedule') return 'review';
   if (r.name === 'doc') {
     if (r.path.startsWith('learning/')) return 'documents';
     return 'review';
