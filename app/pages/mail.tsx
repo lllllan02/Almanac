@@ -159,116 +159,100 @@ export function MailPage() {
 
   return (
     <div class="page mail-page">
-      <div class="mail-shell">
-        <aside class="mail-side">
-          <div class="mail-side-head">
-            <label class="mail-search">
-              <Icon name="search" size={14} />
-              <input
-                type="search"
-                placeholder="搜索邮件"
-                value={draft}
-                onInput={(e) => {
-                  const v = (e.target as HTMLInputElement).value;
-                  setDraft(v);
-                  query.value = v;
-                  void fetchList();
-                }}
-              />
-            </label>
-            <button
-              type="button"
-              class="mail-refresh"
-              title="刷新"
-              aria-label="刷新邮件"
-              disabled={refreshing.value}
-              onClick={() => void fetchList()}
-            >
-              <Icon name="refresh" size={15} />
-            </button>
+      <aside class="mail-side">
+        <div class="mail-tools">
+          <label class="mail-search">
+            <Icon name="search" size={14} />
+            <input
+              type="search"
+              placeholder="搜索邮件"
+              value={draft}
+              onInput={(e) => {
+                const v = (e.target as HTMLInputElement).value;
+                setDraft(v);
+                query.value = v;
+                void fetchList();
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            class="mail-refresh"
+            title="刷新"
+            aria-label="刷新邮件"
+            disabled={refreshing.value}
+            onClick={() => void fetchList()}
+          >
+            <Icon name="refresh" size={15} />
+          </button>
+        </div>
+        {query.value.trim() && (
+          <div class="mail-hint">
+            找到 {mails.value.length} 封匹配「{query.value.trim()}」的邮件
           </div>
-          {query.value.trim() && (
-            <div class="mail-result-hint">
-              找到 {mails.value.length} 封匹配「{query.value.trim()}」的邮件
+        )}
+        <div class="mail-list">
+          {!loaded.value && <div class="mail-placeholder">正在读取邮件…</div>}
+          {loaded.value && !mails.value.length && (
+            <div class="mail-placeholder">
+              {query.value.trim() ? '没有匹配的邮件' : '收件箱还没有邮件'}
             </div>
           )}
-          <div class="mail-list">
-            {!loaded.value && <div class="mail-placeholder">正在读取邮件…</div>}
-            {loaded.value && !mails.value.length && (
-              <div class="mail-placeholder">
-                {query.value.trim() ? '没有匹配的邮件' : '收件箱还没有邮件'}
-              </div>
-            )}
-            {groups.map((g) => (
-              <div class="mail-group" key={g.key}>
-                <div class="mail-group-label">
-                  {g.key === 'unknown' ? '未知时间' : dayLabel(g.key)}
-                </div>
-                {g.mails.map((m) => (
-                  <button
-                    type="button"
-                    key={m.uid}
-                    class={`mail-row${selectedUid.value === m.uid ? ' active' : ''}`}
-                    onClick={() => select(m.uid)}
-                  >
-                    <span class={`mail-avatar tone-${avatarTone(m.from)}`} aria-hidden="true">
-                      {senderName(m.from).slice(0, 1).toUpperCase()}
-                    </span>
-                    <span class="mail-row-main">
-                      <span class="mail-row-top">
-                        <span class="mail-from">{senderName(m.from)}</span>
-                        <span class="mail-time">{shortTime(m.date)}</span>
-                      </span>
-                      <span class="mail-subject">{m.subject || '(无主题)'}</span>
-                      <span class="mail-excerpt">{m.excerpt || '　'}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </aside>
-
-        <section class="mail-reader">
-          {error.value && <div class="mail-placeholder error">读取失败：{error.value}</div>}
-          {!error.value && detailLoading.value && <div class="mail-placeholder">正在打开邮件…</div>}
-          {!error.value && !detailLoading.value && !current && (
-            <div class="mail-empty">
-              <div class="mail-empty-mark" aria-hidden="true">
-                <Icon name="mail" size={26} />
-              </div>
-              <div class="mail-empty-title">选择一封邮件</div>
-              <div class="mail-empty-sub">在左侧列表中点击即可查看内容</div>
-            </div>
-          )}
-          {current && !detailLoading.value && (
-            <article class="mail-article">
-              <header class="mail-article-head">
-                <h2>{current.subject || '(无主题)'}</h2>
-                <div class="mail-article-meta">
-                  <span class={`mail-avatar tone-${avatarTone(current.from)}`} aria-hidden="true">
-                    {senderName(current.from).slice(0, 1).toUpperCase()}
+          {groups.flatMap((g) => [
+            <div class="mail-day" key={`d-${g.key}`}>
+              {g.key === 'unknown' ? '未知时间' : dayLabel(g.key)}
+            </div>,
+            ...g.mails.map((m) => (
+              <button
+                type="button"
+                key={m.uid}
+                class={`mail-row${selectedUid.value === m.uid ? ' active' : ''}`}
+                onClick={() => select(m.uid)}
+              >
+                <span class={`mail-avatar tone-${avatarTone(m.from)}`} aria-hidden="true">
+                  {senderName(m.from).slice(0, 1).toUpperCase()}
+                </span>
+                <span class="mail-row-main">
+                  <span class="mail-row-top">
+                    <span class="mail-from">{senderName(m.from)}</span>
+                    <span class="mail-time">{shortTime(m.date)}</span>
                   </span>
-                  <div class="mail-article-who">
-                    <div class="mail-who-line">
-                      <strong>{senderName(current.from)}</strong>
-                      <span class="mail-addr">{senderAddress(current.from)}</span>
-                    </div>
-                    <div class="mail-who-line muted">
-                      发给 {current.to || '我'}
-                      <span class="mail-dot">·</span>
-                      {fullDate(current.date)}
-                    </div>
-                  </div>
-                </div>
-              </header>
-              <div class="mail-body-wrap">
-                <pre class="mail-body">{current.body || '(这封邮件没有文本内容)'}</pre>
+                  <span class="mail-subject">{m.subject || '(无主题)'}</span>
+                  <span class="mail-excerpt">{m.excerpt || '　'}</span>
+                </span>
+              </button>
+            )),
+          ])}
+        </div>
+      </aside>
+
+      <section class="mail-reader">
+        {error.value && <div class="mail-placeholder error">读取失败：{error.value}</div>}
+        {!error.value && detailLoading.value && <div class="mail-placeholder">正在打开邮件…</div>}
+        {!error.value && !detailLoading.value && !current && (
+          <div class="mail-empty">
+            <Icon name="mail" size={24} />
+            <span>从左侧选择一封邮件</span>
+          </div>
+        )}
+        {current && !detailLoading.value && (
+          <article class="mail-article">
+            <h2>{current.subject || '(无主题)'}</h2>
+            <div class="mail-meta">
+              <div>
+                <strong>{senderName(current.from)}</strong>
+                <span class="mail-addr">{senderAddress(current.from)}</span>
               </div>
-            </article>
-          )}
-        </section>
-      </div>
+              <div>
+                发给 {current.to || '我'}
+                <span class="mail-dot">·</span>
+                {fullDate(current.date)}
+              </div>
+            </div>
+            <pre class="mail-body">{current.body || '(这封邮件没有文本内容)'}</pre>
+          </article>
+        )}
+      </section>
     </div>
   );
 }
