@@ -118,7 +118,7 @@ test('ai：会话历史落盘，刷新或重启服务后仍能查看', async () 
     assert.ok(list.sessions[0].messageCount >= 2);
     const messages = await (await fetch(`${first.url}/api/ai/session/${sid}/messages`)).json();
     assert.equal(messages.live, true);
-    assert.equal(messages.messages[0].quote.text, '引用原文');
+    assert.equal(messages.messages[0].quotes[0].text, '引用原文');
   } finally {
     await first.close();
   }
@@ -136,13 +136,47 @@ test('ai：会话历史落盘，刷新或重启服务后仍能查看', async () 
     const messages = await (await fetch(`${second.url}/api/ai/session/${sid}/messages`)).json();
     assert.equal(messages.live, false);
     assert.equal(messages.messages.length >= 2, true);
-    assert.equal(messages.messages[0].quote.title, '示例笔记');
+    assert.equal(messages.messages[0].quotes[0].title, '示例笔记');
     assert.match(messages.messages[1].text, /假助手的回答/);
   } finally {
     await second.close();
     await rm(root, { recursive: true, force: true });
     await rm(historyPath, { force: true });
   }
+});
+
+test('ai：一次提问可以带多条引用，历史里完整保留', async () => {
+  const ai = new FakeAiProvider({ cwd: '/tmp/content' });
+  await withViewer(ai, async (viewer) => {
+    const created = await (
+      await post(`${viewer.url}/api/ai/session`, { permissions: 'allow' })
+    ).json();
+    const sid = created.id as string;
+    const done = readAiEvents(
+      `${viewer.url}/api/ai/events`,
+      (e) => e.type === 'execution' && e.sessionID === sid && e.state === 'succeeded',
+      5000,
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    const res = await post(`${viewer.url}/api/ai/session/${sid}/prompt`, {
+      text: '对比这两段',
+      quotes: [
+        { text: '第一段引用', path: 'learning/notes/foo.md', title: '笔记' },
+        { text: '第二段引用', title: '助手回复' },
+      ],
+    });
+    assert.equal(res.status, 200);
+    await done;
+    const messages = await (
+      await fetch(`${viewer.url}/api/ai/session/${sid}/messages`)
+    ).json();
+    assert.equal(messages.messages[0].quotes.length, 2);
+    assert.equal(messages.messages[0].quotes[0].text, '第一段引用');
+    assert.equal(messages.messages[0].quotes[1].text, '第二段引用');
+    await new Promise((r) => setTimeout(r, 100));
+    const archived = await ai.messages(sid);
+    assert.equal(archived[0].quotes?.length, 2);
+  });
 });
 
 test('ai：状态、创建会话并流式收到回答', async () => {
@@ -306,6 +340,16 @@ test('ai：模型键、上下文前缀和命令解析', async () => {
   assert.match(prompt, /> 第一行\n> 第二行/);
   assert.match(prompt, /这是什么？$/);
   assert.equal(formatPrompt('普通问题'), '普通问题');
+  const withImage = formatPrompt('看看这张图', { path: 'docs/links.md' }, [
+    {
+      text: '',
+      image: { src: '/attachments/2026-11-25-flow.png', alt: '图', path: 'attachments/2026-11-25-flow.png' },
+    },
+    { text: '第二张图', image: { src: '/attachments/other.png', alt: '图二', path: 'attachments/other.png' } },
+  ]);
+  assert.match(withImage, /用户引用的图片：attachments\/2026-11-25-flow\.png（图）/);
+  assert.match(withImage, /用户引用的图片：attachments\/other\.png（图二）/);
+  assert.match(withImage, /看看这张图$/);
 });
 
 const FAKE_AGENT = path.join(WEB, 'test/fixtures/fake-acp-agent.mjs');
@@ -358,7 +402,7 @@ test('ai：ACP 适配器按协议收发并归一化事件', async () => {
   try {
     const status = await provider.status();
     assert.equal(status.available, true);
-    assert.equal(status.provider, 'acp');
+    assert.equal(status.provider, 'node');
     assert.equal(status.model, 'p/m2');
     assert.deepEqual(
       status.models.map((m) => modelKey(m)),
@@ -643,9 +687,9 @@ test('ai：ACP 中断、失败和不可用', async () => {
   });
   const status = await broken.status();
   assert.equal(status.available, false);
-  assert.equal(status.provider, 'acp');
+  assert.equal(status.provider, 'almanac-acp-agent-xyz');
   assert.ok(status.reason, '不可用时要有原因');
-  assert.match(status.reason ?? '', /启动 ACP agent 失败|ENOENT/);
-  await assert.rejects(() => broken.create({ permissions: 'ask' }), /启动 ACP agent 失败|ENOENT/);
+  assert.match(status.reason ?? '', /启动 agent 失败|ENOENT/);
+  await assert.rejects(() => broken.create({ permissions: 'ask' }), /启动 agent 失败|ENOENT/);
   await broken.close();
 });

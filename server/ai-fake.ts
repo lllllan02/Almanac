@@ -101,13 +101,18 @@ export class FakeAiProvider implements AiProvider {
     sessionID: string,
     text: string,
     context?: AiContext,
-    quote?: AiQuote,
+    quotes?: AiQuote[],
   ): Promise<void> {
     const session = this.sessions.get(sessionID);
     if (!session) throw new Error('会话不存在');
     const userID = `u-${++this.seq}`;
     const assistantID = `a-${++this.seq}`;
-    session.messages.push({ id: userID, role: 'user', text, quote });
+    session.messages.push({
+      id: userID,
+      role: 'user',
+      text,
+      quotes: quotes?.length ? quotes : undefined,
+    });
 
     const needsApproval =
       session.permissions === 'ask' && /写|改|删除|运行|命令|shell|edit|write/i.test(text);

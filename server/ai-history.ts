@@ -10,6 +10,7 @@ export interface AiHistorySummary {
   created: string;
   updated: string;
   messageCount: number;
+  archived?: boolean;
 }
 
 interface HistorySession {
@@ -18,10 +19,13 @@ interface HistorySession {
   created: string;
   updated: string;
   model?: string;
+  agent?: string;
   permissions: AiPermissionMode;
   messages: AiMessage[];
   /** 首次提问后替换掉默认标题 */
   titled: boolean;
+  /** 归档后默认不出现在历史列表里，可切回查看 */
+  archived?: boolean;
 }
 
 interface HistoryFile {
@@ -73,9 +77,19 @@ export class AiHistory {
             created: typeof session.created === 'string' ? session.created : now(),
             updated: typeof session.updated === 'string' ? session.updated : now(),
             model: typeof session.model === 'string' ? session.model : undefined,
+            agent: typeof session.agent === 'string' ? session.agent : undefined,
             permissions: session.permissions === 'allow' ? 'allow' : 'ask',
-            messages: Array.isArray(session.messages) ? session.messages : [],
+            messages: Array.isArray(session.messages)
+              ? session.messages.map((message) => {
+                  // 旧版本只存单条 quote，读回来统一成 quotes 数组
+                  const legacy = message as AiMessage & { quote?: AiMessage['quotes'] extends Array<infer Q> ? Q : never };
+                  const { quote, ...rest } = legacy;
+                  if (!Array.isArray(rest.quotes) && quote) rest.quotes = [quote];
+                  return rest;
+                })
+              : [],
             titled: Boolean(session.titled),
+            archived: Boolean(session.archived),
           });
         }
       }
@@ -134,11 +148,12 @@ export class AiHistory {
 
   ensure(
     id: string,
-    input: { title?: string; model?: string; permissions: AiPermissionMode },
+    input: { title?: string; model?: string; agent?: string; permissions: AiPermissionMode },
   ): void {
     const existing = this.sessions.get(id);
     if (existing) {
       if (input.model) existing.model = input.model;
+      if (input.agent) existing.agent = input.agent;
       existing.permissions = input.permissions;
       this.touch(existing);
       return;
@@ -151,6 +166,7 @@ export class AiHistory {
       created: t,
       updated: t,
       model: input.model || undefined,
+      agent: input.agent || undefined,
       permissions: input.permissions,
       messages: [],
       titled: !DEFAULT_TITLES.has(title),
@@ -196,7 +212,24 @@ export class AiHistory {
         created: s.created,
         updated: s.updated,
         messageCount: s.messages.length,
+        archived: Boolean(s.archived),
       }));
+  }
+
+  /** 归档 / 取消归档历史会话 */
+  setArchived(id: string, archived: boolean): boolean {
+    const session = this.sessions.get(id);
+    if (!session) return false;
+    session.archived = archived;
+    this.touch(session);
+    return true;
+  }
+
+  /** 永久删除历史会话 */
+  remove(id: string): boolean {
+    const removed = this.sessions.delete(id);
+    if (removed) this.persist();
+    return removed;
   }
 
   messages(id: string): AiMessage[] {
@@ -205,6 +238,14 @@ export class AiHistory {
 
   has(id: string): boolean {
     return this.sessions.has(id);
+  }
+
+  model(id: string): string | undefined {
+    return this.sessions.get(id)?.model;
+  }
+
+  agent(id: string): string | undefined {
+    return this.sessions.get(id)?.agent;
   }
 
   private persist(): void {

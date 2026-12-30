@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almanac 风格重设计 · 圆润版</title>
+<style>
+:root{
+  --ink:#1f2c28; --ink2:#46554f; --muted:#74847e; --line:rgba(31,44,40,.09); --panel:#f7faf8; --card:#fff;
+  --sans:"Inter","PingFang SC","Noto Sans SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#e6ece8;color:var(--ink);font:13px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:2px solid #6f9bc4;outline-offset:2px}
+
+.shell{display:grid;grid-template-columns:320px minmax(0,1fr);height:100vh}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:24px 22px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:20px}
+.brandline{display:flex;align-items:center;gap:10px;font:700 16.5px/1 var(--sans);letter-spacing:-.02em}
+.brandline .m{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(140deg,#8dc3b0,#6f9bc4 55%,#356e5d)}
+.brandline .m svg{width:16px;height:16px}
+.side h1{font-size:19px;line-height:1.4;letter-spacing:-.02em;margin-top:-4px}
+.side .intro{font-size:12px;color:var(--muted);line-height:1.85;margin-top:-12px}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.badges span{font-size:11px;padding:4px 10px;border-radius:999px;background:#e8f2ed;color:#356e5d;font-weight:600}
+.lab{font:10.5px var(--mono);letter-spacing:.08em;color:#9aa8a2;text-transform:uppercase;margin-bottom:8px}
+
+.dirs{display:flex;flex-direction:column;gap:8px}
+.dir{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:13px 14px 12px;transition:border-color .16s,box-shadow .16s,transform .16s}
+.dir:hover{transform:translateY(-1px);box-shadow:0 14px 26px -20px rgba(31,54,47,.5)}
+.dir.on{border-color:#6f9bc4;box-shadow:0 0 0 2px rgba(111,155,196,.14)}
+.dir .top{display:flex;align-items:center;gap:9px}
+.dir .sw{display:flex;gap:3px;flex:none}
+.dir .sw i{width:13px;height:13px;border-radius:50%;display:block;border:1px solid rgba(0,0,0,.07)}
+.dir b{font-size:13.5px;font-weight:700}
+.dir .tag{margin-left:auto;font:10px var(--mono);color:var(--muted)}
+.dir p{font-size:11.5px;color:var(--muted);line-height:1.7;margin-top:6px}
+
+.screens{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.screens button{height:34px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--ink2);font-weight:600;transition:background .16s,color .16s,border-color .16s}
+.screens button:hover{border-color:#b9c8c1;color:var(--ink)}
+.screens button.on{background:#6f9bc4;border-color:#6f9bc4;color:#fff}
+html[data-theme="stone"] .screens button.on{background:#5b6f86;border-color:#5b6f86}
+html[data-theme="stone"] .dir.on{border-color:#5b6f86;box-shadow:0 0 0 2px rgba(91,111,134,.16)}
+
+.notes{font-size:11.5px;line-height:1.85;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+.notes b{display:block;color:var(--ink);font-size:12px;margin-bottom:3px}
+.notes p+p{margin-top:8px}
+.sidefoot{margin-top:auto;display:flex;gap:8px;padding-top:4px}
+.sidefoot a{flex:1;text-align:center;height:36px;line-height:34px;border-radius:999px;background:#6f9bc4;color:#fff;font-size:11.5px;font-weight:650}
+html[data-theme="stone"] .sidefoot a{background:#5b6f86}
+.oldlink{font-size:11px;color:var(--muted);text-align:center}
+.oldlink span{border-bottom:1px dotted #a9b6b0;cursor:pointer}
+
+.stage{position:relative;background:#dbe4df;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0;
+  background-image:radial-gradient(600px 400px at 10% 0%,rgba(111,155,196,.14),transparent 70%),radial-gradient(600px 420px at 100% 10%,rgba(111,155,196,.08),transparent 70%)}
+html[data-theme="stone"] .stage{background:#e3e6e9;background-image:radial-gradient(600px 400px at 10% 0%,rgba(91,111,134,.16),transparent 70%),radial-gradient(600px 420px at 100% 10%,rgba(91,111,134,.08),transparent 70%)}
+.stagebar{display:flex;align-items:center;gap:10px;height:30px;padding:0 6px}
+.stagebar .dot{width:8px;height:8px;border-radius:50%;background:#6f9bc4}
+.stagebar .name{font-size:12px;font-weight:600;color:#39413d}
+.stagebar .hint{margin-left:auto;font:11px var(--mono);color:#6f7a74}
+.frame{flex:1;min-height:0;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px -28px rgba(20,35,28,.55),0 0 0 1px rgba(20,35,28,.08);background:#fff}
+iframe{width:100%;height:100%;border:0;display:block}
+
+@media(max-width:900px){
+  .shell{grid-template-columns:1fr;height:auto}
+  .side{overflow:visible;border-right:0;border-bottom:1px solid var(--line);order:2}
+  .stage{order:1;padding:10px;height:78vh}
+  .screens{grid-template-columns:repeat(6,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brandline">
+      <span class="m"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.2a6.8 6.8 0 0 1 6.8 6.8H3.2A6.8 6.8 0 0 1 10 3.2Z"/><path d="M2.8 13h14.4M5.8 16.4h8.4"/></svg></span>
+      Almanac 风格重设计
+    </div>
+    <h1>圆润版：少颜色，柔和</h1>
+    <p class="intro">保留圆润的布局，把颜色收掉：页面只留纸底、墨字和一点低饱和主色；图标、标签、批注全部回归中性，只有「当前 / 可操作」才带一点颜色。</p>
+    <div class="badges"><span>近乎单色</span><span>无撞色渐变</span><span>全部圆角</span><span>大面积留白</span></div>
+
+    <div>
+      <div class="lab">气质</div>
+      <div class="dirs" id="dirs">
+        <button class="dir on" data-dir="paper" data-label="圆润 · 纸白" data-file="soft.html">
+          <div class="top"><span class="sw"><i style="background:#f8fafc"></i><i style="background:#6f9bc4"></i><i style="background:#b9d4ea"></i><i style="background:#23303b"></i></span><b>纸白</b><span class="tag">暖白 + 天青</span></div>
+          <p>近白纸底、蓝灰墨字，主色是清亮的天青蓝，只用在链接、进度、选中上；首页带一层很淡的蓝到暖白过渡，明亮不刺眼。</p>
+        </button>
+        <button class="dir" data-dir="stone" data-label="圆润 · 石青" data-file="soft.html">
+          <div class="top"><span class="sw"><i style="background:#f1f2f3"></i><i style="background:#5b6f86"></i><i style="background:#b6c2cd"></i><i style="background:#202327"></i></span><b>石青</b><span class="tag">冷灰 + 靛蓝</span></div>
+          <p>同一套布局换成冷灰底和一点靛蓝。更清冷、更克制，适合白天开着很多窗口时看。</p>
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <div class="lab">页面</div>
+      <div class="screens" id="screens">
+        <button class="on" data-screen="home">首页</button>
+        <button data-screen="tasks">任务</button>
+        <button data-screen="docs">文档</button>
+        <button data-screen="review">回顾</button>
+        <button data-screen="read">阅读</button>
+        <button data-screen="mail">邮件</button>
+      </div>
+    </div>
+
+    <div class="notes" id="notes">
+      <b id="noteTitle">圆润 · 纸白</b>
+      <p id="noteBody"></p>
+      <p id="noteHint" style="color:#93a29c"></p>
+    </div>
+
+    <div class="sidefoot" style="flex-direction:column;gap:6px"><a id="openFull" href="soft.html?theme=paper#home" target="_blank" rel="noopener">新窗口打开单页版 ↗</a><a href="full.html" style="background:#fff;color:#4f7ea8;border:1px solid rgba(35,48,59,.12)">查看全面原型（10 屏）→</a></div>
+    <div class="oldlink">上一轮三个方向（已否）保留在：<span id="oldToggle">展开</span></div>
+  </aside>
+
+  <main class="stage">
+    <div class="stagebar">
+      <span class="dot"></span><span class="name" id="stageName">圆润 · 纸白 / 首页</span>
+      <span class="hint">原型里的导航也可以点</span>
+    </div>
+    <div class="frame"><iframe id="frame" src="soft.html?theme=paper#home" title="原型预览"></iframe></div>
+  </main>
+</div>
+
+<script>
+const NOTES = {
+  paper: {
+    title: '圆润 · 纸白',
+    body: '保留大圆角、胶囊导航和悬浮列表行，把粉彩色全部收掉：图标和标签都是中性灰，主色只剩一种清亮的天青蓝，用在链接、进度和选中上。',
+    hint: '留意：首页欢迎区只剩一层很淡的纸色渐变；日历强弱改成单色灰阶，今天用墨色描边。'
+  },
+  stone: {
+    title: '圆润 · 石青',
+    body: '布局与纸白完全一致，底色换成冷灰、主色换成低饱和靛蓝。没有第二种装饰色，强调色只保留“逾期”的一点暖褐。',
+    hint: '如果还是觉得多，可以把主色也去掉，全站只用墨色深浅区分层级。'
+  }
+};
+const SCREEN_LABELS = {home:'首页', tasks:'任务', docs:'文档', review:'回顾', read:'阅读', mail:'邮件'};
+let dir = 'paper', screen = 'home';
+const frame = document.getElementById('frame');
+const stageName = document.getElementById('stageName');
+const openFull = document.getElementById('openFull');
+const dirs = [...document.querySelectorAll('#dirs .dir')];
+const screens = [...document.querySelectorAll('#screens button')];
+const labelOf = d => dirs.find(x => x.dataset.dir === d).dataset.label;
+
+function apply(){
+  dirs.forEach(b => b.classList.toggle('on', b.dataset.dir === dir));
+  screens.forEach(b => b.classList.toggle('on', b.dataset.screen === screen));
+  const url = `soft.html?theme=${dir}#${screen}`;
+  frame.src = url;
+  openFull.href = url;
+  stageName.textContent = labelOf(dir) + ' / ' + SCREEN_LABELS[screen];
+  const n = NOTES[dir];
+  document.getElementById('noteTitle').textContent = n.title;
+  document.getElementById('noteBody').textContent = n.body;
+  document.getElementById('noteHint').textContent = n.hint;
+  document.documentElement.dataset.theme = dir;
+}
+dirs.forEach(b => b.onclick = () => { dir = b.dataset.dir; apply(); });
+screens.forEach(b => b.onclick = () => { screen = b.dataset.screen; apply(); });
+window.addEventListener('message', e => {
+  if(e.data && e.data.type === 'screen' && SCREEN_LABELS[e.data.screen]){
+    screen = e.data.screen;
+    screens.forEach(b => b.classList.toggle('on', b.dataset.screen === screen));
+    stageName.textContent = labelOf(dir) + ' / ' + SCREEN_LABELS[screen];
+    openFull.href = `soft.html?theme=${dir}#${screen}`;
+  }
+});
+document.getElementById('oldToggle').onclick = () => { location.href = 'night.html'; };
+apply();
+</script>
+</body>
+</html>

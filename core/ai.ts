@@ -10,9 +10,17 @@ export interface AiModel {
   value?: string;
 }
 
+export interface AiAgent {
+  id: string;
+  name: string;
+}
+
 export interface AiStatus {
   available: boolean;
   provider: string;
+  /** 当前选中的 agent（opencode / codex / claude…） */
+  agent?: string;
+  agents?: AiAgent[];
   reason?: string;
   cwd: string;
   model: string;
@@ -37,18 +45,27 @@ export interface AiTool {
   error?: string;
 }
 
+export interface AiQuoteImage {
+  /** 浏览器可直接显示的地址（通常是 /attachments/... 或外部图片 URL） */
+  src: string;
+  alt?: string;
+  /** 内容仓库里的相对路径，交给助手读取原图 */
+  path?: string;
+}
+
 export interface AiQuote {
   text: string;
   path?: string;
   title?: string;
+  image?: AiQuoteImage;
 }
 
 export interface AiMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
-  /** 这条提问附带的正文引用，发出去后在气泡里保留 */
-  quote?: AiQuote;
+  /** 这条提问附带的正文/对话/图片引用，可有多条，发出去后在气泡里保留 */
+  quotes?: AiQuote[];
   reasoning?: string;
   tools?: AiTool[];
 }

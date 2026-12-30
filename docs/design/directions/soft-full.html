@@ -1,0 +1,2036 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almanac · 圆润版</title>
+<style>
+:root{
+  color-scheme:light;
+  --sans:"Inter","PingFang SC","Noto Sans SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --serif:"Songti SC","Noto Serif SC","Source Han Serif SC","STSong",Georgia,serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+
+  /* 纸白：暖灰纸底，墨色文字，只留一点灰绿做“可操作 / 当前” */
+  --bg:#f8fafc;
+  --surface:#ffffff;
+  --surface-2:#f1f5f9;
+  --ink:#23303b;
+  --ink-2:#475866;
+  --muted:#7c8d9b;
+  --faint:#a9b7c2;
+  --line:rgba(35,48,59,.07);
+  --line-2:rgba(35,48,59,.12);
+
+  --primary:#6f9bc4;
+  --primary-2:#4f7ea8;
+  --primary-soft:#eaf3fb;
+  --primary-mid:#b9d4ea;
+  --accent:#7f9ec0;
+  --accent-2:#5f83a8;
+  --accent-soft:#edf3f9;
+  --lilac:#7c7b75;
+  --lilac-soft:#efeeea;
+  --blue:#6c746f;
+  --blue-soft:#eceeec;
+  --hero-1:#eef5fc;
+  --hero-2:#f8f4ef;
+  --quote-1:#eef4fa;
+  --quote-2:#f8f5f0;
+
+  --cal1:#f2f6fa; --cal2:#e2ecf5; --cal3:#c6d9ea; --cal4:#a3bfd9; --cal5:#7fa2c2;
+
+  --r-xl:32px;
+  --r-lg:24px;
+  --r-md:16px;
+  --r-sm:12px;
+  --shadow-sm:0 6px 20px -12px rgba(45,70,95,.18);
+  --shadow:0 26px 60px -34px rgba(45,70,95,.24);
+  --ease:cubic-bezier(.2,.75,.25,1);
+}
+html[data-theme="stone"]{
+  /* 石青：冷灰底，只留一点低饱和靛蓝 */
+  --bg:#f7f8fa;
+  --surface:#ffffff;
+  --surface-2:#eef1f5;
+  --ink:#202427;
+  --ink-2:#474c52;
+  --muted:#787d84;
+  --faint:#a3a7ad;
+  --line:rgba(32,35,39,.07);
+  --line-2:rgba(32,35,39,.13);
+  --primary:#7a8fa8;
+  --primary-2:#58708c;
+  --primary-soft:#ecf0f6;
+  --primary-mid:#c2cfdd;
+  --accent:#87655f;
+  --accent-2:#6d4e49;
+  --accent-soft:#f0e8e6;
+  --lilac:#787d84;
+  --lilac-soft:#ecedef;
+  --blue:#5b6f86;
+  --blue-soft:#e8ecf0;
+  --hero-1:#eef2f7;
+  --hero-2:#f9f6f3;
+  --quote-1:#eef2f7;
+  --quote-2:#f9f6f3;
+  --cal1:#f1f4f8; --cal2:#e1e8f0; --cal3:#c5d3e2; --cal4:#a2b7cd; --cal5:#7d97b2;
+  --shadow-sm:0 6px 20px -12px rgba(32,38,46,.24);
+  --shadow:0 26px 60px -34px rgba(32,38,46,.32);
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100vh;color:var(--ink);background:var(--bg);
+  font:14px/1.7 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  background-image:radial-gradient(760px 480px at 12% -6%,color-mix(in srgb,var(--primary) 8%,transparent),transparent 70%);
+  background-attachment:fixed;background-repeat:no-repeat;
+}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+h1,h2,h3,h4,p{margin:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+::selection{background:color-mix(in srgb,var(--primary) 28%,transparent)}
+:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+svg{flex:none}
+
+/* ---------- 顶栏：浮动胶囊 ---------- */
+.top{position:sticky;top:0;z-index:40;padding:16px 22px 10px}
+.topin{
+  max-width:1120px;margin:0 auto;height:64px;padding:0 10px 0 18px;display:flex;align-items:center;gap:18px;
+  background:color-mix(in srgb,var(--surface) 86%,transparent);
+  backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
+  border:1px solid var(--line);border-radius:999px;box-shadow:0 12px 34px -24px rgba(31,54,47,.5),0 2px 5px rgba(31,54,47,.04);
+}
+.brand{display:flex;align-items:center;gap:10px;font:700 17px/1 var(--sans);letter-spacing:-.02em;flex:none}
+.brandmark{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(140deg,color-mix(in srgb,var(--primary) 72%,#fff),var(--primary) 55%,var(--primary-2));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 14px -10px var(--primary-2)}
+.brandmark svg{width:17px;height:17px}
+.nav{display:flex;align-items:center;gap:3px;margin-left:4px}
+.nav a{height:38px;padding:0 15px;border-radius:999px;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:550;color:var(--muted);transition:color .16s,background .16s}
+.nav a small{font:10.5px var(--mono);opacity:.6}
+.nav a:hover{color:var(--ink);background:var(--surface-2)}
+.nav a.on{background:var(--primary-soft);color:var(--primary-2);font-weight:650}
+.nav a.on small{color:var(--primary);opacity:.75}
+.topr{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
+.roundbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--muted);transition:background .16s,color .16s}
+.roundbtn:hover{background:var(--surface-2);color:var(--ink)}
+.assist{height:40px;padding:0 15px 0 11px;border-radius:999px;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:650;color:var(--primary-2);background:var(--primary-soft);transition:transform .16s var(--ease),background .16s}
+.assist:hover{background:var(--primary-mid);transform:translateY(-1px)}
+.assist i{width:18px;height:18px;border-radius:50%;background:var(--surface);display:grid;place-items:center;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 16%,transparent)}
+.assist i::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--primary)}
+
+main{max-width:1120px;margin:0 auto;padding:14px 26px 80px}
+.screen{display:none;scroll-margin-top:100px}
+.screen.on{display:block;animation:rise .34s var(--ease)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+
+/* ---------- 通用 ---------- */
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding:14px 4px 22px}
+.head h1{font-size:34px;line-height:1.2;font-weight:700;letter-spacing:-.025em}
+.head .desc{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.8}
+.head .meta{font:11.5px/1.9 var(--mono);color:var(--muted);text-align:right;white-space:nowrap}
+.sh{display:flex;align-items:center;justify-content:space-between;padding:0 8px;margin-bottom:8px}
+.sh h2{font-size:17px;font-weight:700;letter-spacing:-.015em;display:flex;align-items:baseline;gap:7px}
+.sh h2 small{font:11px var(--mono);font-weight:400;color:var(--faint)}
+.sh a,.sh button{font-size:12.5px;font-weight:600;color:var(--primary-2)}
+.sh a:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 11px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:var(--primary)}
+.pill.peach{background:var(--surface-2);color:var(--ink-2)}
+.pill.mint{background:var(--primary-soft);color:var(--primary-2)}
+.pill.lilac{background:var(--surface-2);color:var(--muted)}
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:color-mix(in srgb,var(--ink) 6%,transparent);margin:0 0 22px 4px}
+.seg button{height:34px;padding:0 16px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:6px;transition:color .16s,background .16s,box-shadow .16s}
+.seg button span{font:10.5px var(--mono);opacity:.65}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 4px 12px -8px rgba(31,54,47,.4)}
+.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:46px;padding:0 6px;font:11px var(--mono);color:var(--faint)}
+.foot a{color:var(--primary-2);font-weight:500}
+
+/* ---------- 首页 ---------- */
+.hero{
+  position:relative;overflow:hidden;border-radius:var(--r-xl);padding:34px 38px 32px;
+  background:linear-gradient(118deg,var(--hero-1) 0%,var(--surface) 48%,var(--hero-2) 100%);
+  box-shadow:var(--shadow);display:flex;align-items:flex-end;justify-content:space-between;gap:28px;
+}
+.hero::after{content:"";position:absolute;right:-60px;top:-90px;width:280px;height:280px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,color-mix(in srgb,var(--surface) 78%,transparent),transparent 68%);pointer-events:none}
+.hero .eyebrow{font:11.5px var(--mono);color:var(--ink-2);opacity:.8;letter-spacing:.02em;margin-bottom:10px}
+.hero h1{font-size:clamp(34px,4.4vw,48px);line-height:1.16;font-weight:700;letter-spacing:-.03em}
+.hero h1 span{color:var(--primary-2);font-weight:600}
+.hero .say{margin-top:12px;font-size:13.5px;line-height:1.85;color:var(--ink-2);max-width:44ch}
+.hero .say b{color:var(--ink);font-weight:650}
+.orb{position:relative;flex:none;width:120px;height:120px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--primary) 78%,#fff),var(--primary) 46%,var(--primary-2));
+  box-shadow:0 20px 36px -22px var(--primary-2),inset 0 2px 1px rgba(255,255,255,.3);animation:float 7s ease-in-out infinite;z-index:1}
+.orb b{font:600 36px/1 var(--mono);letter-spacing:-.04em}
+.orb small{font-size:10.5px;opacity:.82;margin-top:6px;letter-spacing:.03em}
+
+.hgrid{display:grid;grid-template-columns:minmax(0,1.48fr) minmax(0,.82fr);gap:44px;padding-top:28px;align-items:start}
+.items{display:flex;flex-direction:column;gap:2px}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:start;padding:14px 14px;margin:0 -10px;border-radius:22px;transition:background .18s var(--ease),box-shadow .18s var(--ease),transform .18s var(--ease)}
+.item:hover{background:color-mix(in srgb,var(--surface) 82%,transparent);box-shadow:var(--shadow-sm);transform:translateY(-1px)}
+.ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--muted);margin-top:1px}
+.ic svg{width:18px;height:18px}
+.item.k-task .ic{background:var(--primary-soft);color:var(--primary-2)}
+.item.k-issue .ic{background:var(--surface-2);color:var(--ink-2)}
+.item.k-mail .ic{background:var(--surface-2);color:var(--muted)}
+.item .meta{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.item .title{display:block;font-size:15.5px;font-weight:600;line-height:1.5;letter-spacing:-.01em;margin-top:2px;color:var(--ink)}
+.item:hover .title{color:var(--primary-2)}
+.item .desc{display:block;font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.65}
+.item .side{text-align:right;font:11.5px/1.8 var(--mono);color:var(--muted);white-space:nowrap;padding-top:4px}
+.item .side b{display:block;font-weight:600;color:var(--ink-2)}
+.item .side.hot b{color:var(--ink)}
+.item .mini{display:flex;align-items:center;gap:10px;margin-top:8px}
+.track{flex:1;max-width:240px;height:6px;border-radius:99px;background:color-mix(in srgb,var(--primary) 13%,transparent);overflow:hidden}
+.track i{display:block;height:100%;width:78%;border-radius:99px;background:linear-gradient(90deg,var(--primary-mid),var(--primary))}
+.item .mini span{font:11px var(--mono);color:var(--muted)}
+
+.rail{display:flex;flex-direction:column;gap:28px}
+.rail .block h2{font-size:15.5px;font-weight:700;letter-spacing:-.01em;display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 12px}
+.rail .block h2 small{font:11px var(--mono);font-weight:400;color:var(--faint)}
+.fort{height:92px;display:flex;align-items:flex-end;gap:5px;padding:4px 2px 0}
+.fort div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;font:9.5px var(--mono);color:var(--faint)}
+.fort i{display:block;width:100%;max-width:13px;border-radius:99px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.fort .has i{background:linear-gradient(180deg,var(--primary-mid),var(--primary))}
+.fort .now{color:var(--ink);font-weight:600}
+.fort .now i{background:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 16%,transparent)}
+.fort-cap{font-size:11.5px;color:var(--muted);margin:8px 2px 0}
+.streak{display:flex;gap:6px;margin-top:12px}
+.streak div{flex:1;text-align:center;border-radius:999px;padding:7px 0 6px;font:11px var(--mono);color:var(--muted);line-height:1.5;background:color-mix(in srgb,var(--surface) 58%,transparent)}
+.streak div small{display:block;font-size:9.5px;color:var(--faint)}
+.streak div.on{background:var(--primary);color:#fff;box-shadow:0 8px 16px -10px var(--primary-2)}
+.streak div.on small{color:rgba(255,255,255,.72)}
+.quotecard{position:relative;border-radius:26px;padding:20px 20px 18px;background:linear-gradient(140deg,var(--quote-1),var(--quote-2));box-shadow:var(--shadow-sm)}
+.quotecard .tag{display:inline-flex;height:24px;align-items:center;padding:0 10px;border-radius:999px;background:color-mix(in srgb,var(--surface) 78%,transparent);font-size:11px;font-weight:600;color:var(--primary-2)}
+.quotecard h3{font-size:16px;line-height:1.55;font-weight:650;letter-spacing:-.01em;margin:11px 0 7px}
+.quotecard p{font-size:12.5px;line-height:1.85;color:var(--ink-2)}
+.quotecard a{display:inline-flex;align-items:center;gap:5px;margin-top:12px;font-size:12.5px;font-weight:650;color:var(--primary-2)}
+.quotecard a:hover{gap:8px}
+.recent{display:flex;flex-direction:column;gap:2px;margin:0 -8px}
+.recent a{display:flex;justify-content:space-between;gap:14px;align-items:baseline;padding:10px 10px;border-radius:14px;font-size:13px;font-weight:550;line-height:1.6;transition:background .16s}
+.recent a:hover{background:color-mix(in srgb,var(--surface) 72%,transparent);color:var(--primary-2)}
+.recent a small{font:10.5px var(--mono);color:var(--faint);white-space:nowrap;font-weight:400}
+
+/* ---------- 任务 ---------- */
+.tasksoft{border-radius:var(--r-xl);background:var(--surface);box-shadow:var(--shadow);padding:30px 34px 28px;overflow:hidden;position:relative}
+.tasksoft::before{content:"";position:absolute;right:-80px;top:-110px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--primary) 14%,transparent),transparent 68%);pointer-events:none}
+.tasktop{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:34px;align-items:center;position:relative}
+.tasktop .id{font:11.5px var(--mono);color:var(--muted);margin-bottom:7px}
+.tasktop h2{font-size:27px;line-height:1.32;font-weight:700;letter-spacing:-.025em}
+.tasktop .ctx{font-size:13px;color:var(--muted);line-height:1.85;margin-top:11px}
+.tasktop .ctx b{color:var(--ink-2);font-weight:600}
+.tasktop .chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:13px}
+.progress{background:var(--surface-2);border-radius:24px;padding:18px 20px 16px}
+.progress .num{display:flex;align-items:baseline;justify-content:space-between;font:11.5px var(--mono);color:var(--muted)}
+.progress .num b{font:600 30px/1 var(--mono);color:var(--ink);letter-spacing:-.04em}
+.progress .track{max-width:none;height:8px;margin:12px 0 8px;background:color-mix(in srgb,var(--primary) 12%,transparent)}
+.progress .dt{display:flex;justify-content:space-between;font:10.5px var(--mono);color:var(--muted)}
+.taskcols{display:grid;grid-template-columns:1.2fr 1fr;gap:44px;padding-top:28px}
+.blk{margin-bottom:26px}
+.blk h3{font-size:13.5px;font-weight:700;letter-spacing:-.005em;display:flex;justify-content:space-between;align-items:baseline;padding:0 8px;margin-bottom:6px}
+.blk h3 small{font:10.5px var(--mono);font-weight:400;color:var(--faint)}
+.st{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:11px;align-items:center;padding:9px 8px;border-radius:14px;font-size:13.5px;font-weight:500;line-height:1.55;transition:background .16s}
+.st:hover{background:var(--surface-2)}
+.st .box{width:19px;height:19px;border-radius:50%;border:1.6px solid var(--line-2);display:grid;place-items:center;color:#fff;background:var(--surface);transition:background .16s,border-color .16s}
+.st.done .box{background:var(--primary);border-color:var(--primary)}
+.st.done .box svg{width:11px;height:11px}
+.st.done .txt{color:var(--muted)}
+.st .n{font:10.5px var(--mono);color:var(--muted);white-space:nowrap}
+.tl{position:relative;padding:0 0 0 22px;margin:4px 8px 0}
+.tl::before{content:"";position:absolute;left:5px;top:16px;bottom:16px;width:2px;border-radius:2px;background:linear-gradient(180deg,var(--primary-mid),var(--line))}
+.tlx{position:relative;padding:9px 0 9px 4px;font-size:13px;line-height:1.6}
+.tlx::before{content:"";position:absolute;left:-22px;top:15px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--primary-mid);box-shadow:0 0 0 4px var(--surface)}
+.tlx.done::before{background:var(--primary);border-color:var(--primary)}
+.tlx.next::before{background:var(--ink);border-color:var(--ink);box-shadow:0 0 0 4px var(--surface-2)}
+.tlx time{font:10.5px var(--mono);color:var(--faint);display:block;margin-bottom:1px}
+.tlx .tt{font-weight:550}
+.tlx.next .tt{color:var(--ink);font-weight:650}
+.tlx small{display:block;font-size:11px;color:var(--faint);margin-top:1px;line-height:1.6}
+.qs{display:flex;flex-direction:column;gap:8px;padding:0 4px}
+.qs p{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;font-size:13px;line-height:1.7;color:var(--ink-2);background:var(--surface-2);border-radius:16px;padding:10px 14px 10px 12px}
+.qs p b{width:20px;height:20px;border-radius:50%;background:var(--surface);color:var(--muted);font:600 10.5px var(--mono);display:grid;place-items:center;margin-top:2px}
+
+/* ---------- 文档 ---------- */
+.dtools{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{height:34px;padding:0 15px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--muted);background:color-mix(in srgb,var(--surface) 55%,transparent);transition:background .16s,color .16s}
+.chips button:hover{color:var(--ink);background:var(--surface)}
+.chips button.on{background:var(--primary);color:#fff;box-shadow:0 8px 18px -12px var(--primary-2)}
+.dsearch{height:36px;padding:0 15px;border-radius:999px;display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.dgroup{margin-top:26px}
+.dgroup>h2{font-size:15px;font-weight:700;display:flex;align-items:baseline;gap:8px;padding:0 8px;margin-bottom:4px}
+.dgroup>h2 span{font:10.5px var(--mono);font-weight:400;color:var(--faint)}
+.drow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:start;padding:16px 14px;margin:0 -6px;border-radius:22px;transition:background .18s var(--ease),box-shadow .18s var(--ease)}
+.drow:hover{background:color-mix(in srgb,var(--surface) 84%,transparent);box-shadow:var(--shadow-sm)}
+.drow .dt{display:inline;font-size:17px;font-weight:650;line-height:1.45;letter-spacing:-.015em;transition:color .16s}
+.drow:hover .dt{color:var(--primary-2)}
+.drow .ex{font-size:13px;line-height:1.8;color:var(--muted);margin-top:5px;max-width:72ch}
+.drow .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.tag{display:inline-flex;height:23px;align-items:center;padding:0 9px;border-radius:999px;font-size:10.5px;font-weight:600;background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--muted)}
+.tag.unread{background:var(--primary-soft);color:var(--primary-2)}
+.tag.pin{background:var(--primary-soft);color:var(--primary-2)}
+.drow .when{font:11px/1.9 var(--mono);color:var(--faint);text-align:right;padding-top:3px;white-space:nowrap}
+
+/* ---------- 回顾 ---------- */
+.calcard{border-radius:var(--r-xl);background:var(--surface);box-shadow:var(--shadow);padding:24px 26px 28px;display:grid;grid-template-columns:minmax(0,1fr) 226px;gap:34px;align-items:start}
+.monthline{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}
+.mnav{display:flex;align-items:center;gap:10px}
+.mnav b{font-size:19px;font-weight:700;letter-spacing:-.02em}
+.mnav button{width:32px;height:32px;border-radius:50%;background:var(--surface-2);color:var(--muted);display:grid;place-items:center;transition:background .16s,color .16s}
+.mnav button:hover{background:var(--primary-soft);color:var(--primary-2)}
+.legend{display:flex;align-items:center;gap:4px;font-size:10.5px;color:var(--muted)}
+.legend i{width:12px;height:12px;border-radius:50%;display:block}
+.dow{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;font:10.5px var(--mono);color:var(--faint);padding:0 2px 8px;text-align:center}
+.cells{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.cell{min-height:76px;border-radius:20px;padding:8px 9px;display:flex;flex-direction:column;justify-content:space-between;background:var(--surface-2);transition:transform .16s var(--ease),box-shadow .16s}
+.cell .n{font:10.5px var(--mono);color:var(--muted)}
+.cell .c{font:600 15px/1 var(--mono);text-align:right;letter-spacing:-.02em}
+.cell.blank{background:transparent;border:1.5px dashed var(--line)}
+.cell.blank .n{color:var(--faint)}
+.cell.h1{background:var(--cal1)} .cell.h2{background:var(--cal2)} .cell.h3{background:var(--cal3)}
+.cell.h4{background:var(--cal4);color:#fff} .cell.h4 .n{color:rgba(255,255,255,.78)}
+.cell.h5{background:var(--cal5);color:#fff} .cell.h5 .n{color:rgba(255,255,255,.82)}
+.cell.today{background:var(--surface);border:2px solid var(--ink);box-shadow:0 8px 18px -14px var(--primary-2)}
+.cell.today .n,.cell.today .c{color:var(--ink);font-weight:600}
+.cell:hover{transform:translateY(-2px);box-shadow:var(--shadow-sm)}
+.side h3{font-size:14px;font-weight:700;margin:2px 0 8px}
+.side a.rp{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 10px;margin:0 -10px;border-radius:14px;font-size:13px;font-weight:550;transition:background .16s}
+.side a.rp:hover{background:var(--surface-2);color:var(--primary-2)}
+.side a.rp small{font:10.5px var(--mono);color:var(--faint);font-weight:400}
+.side a.rp.missing{color:var(--faint);font-weight:450}
+.side .note{font-size:12.5px;line-height:1.85;color:var(--muted);background:var(--surface-2);border-radius:18px;padding:14px 16px;margin-top:8px}
+.side .note b{color:var(--ink);font-weight:600}
+
+/* ---------- 阅读 ---------- */
+.readhead{padding:6px 4px 20px}
+.rback{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px 0 10px;border-radius:999px;background:color-mix(in srgb,var(--surface) 66%,transparent);font-size:12px;font-weight:600;color:var(--muted);margin-bottom:16px;transition:background .16s,color .16s}
+.rback:hover{background:var(--surface);color:var(--primary-2)}
+.readhead .kind{display:inline-flex;margin-bottom:10px}
+.readhead h1{font-size:clamp(26px,3.2vw,36px);line-height:1.38;font-weight:700;letter-spacing:-.025em;max-width:23em}
+.readmeta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;font:11.5px var(--mono);color:var(--muted)}
+.readlayout{display:grid;grid-template-columns:150px minmax(0,1fr) 184px;gap:32px;align-items:start;padding-top:6px}
+.toc{position:sticky;top:104px;display:flex;flex-direction:column;gap:2px}
+.toc .t{font:10.5px var(--mono);color:var(--faint);margin:0 0 6px 10px}
+.toc a{padding:7px 10px;border-radius:999px;font-size:12.5px;font-weight:500;color:var(--muted);line-height:1.5;transition:background .16s,color .16s}
+.toc a:hover{color:var(--ink);background:color-mix(in srgb,var(--surface) 60%,transparent)}
+.toc a.on{background:var(--primary-soft);color:var(--primary-2);font-weight:650}
+.article{max-width:680px;font-size:15.5px;line-height:1.95;color:var(--ink-2)}
+.article .lead{font:17px/1.9 var(--serif);color:var(--ink);margin-bottom:18px}
+.article p{margin:0 0 15px}
+.article strong{color:var(--ink);font-weight:650}
+.article h2{font-size:21px;line-height:1.45;font-weight:700;letter-spacing:-.02em;color:var(--ink);margin:32px 0 11px}
+.article code{font:12.5px var(--mono);background:var(--surface-2);padding:2px 6px;border-radius:8px}
+.article .hl{background:linear-gradient(180deg,transparent 42%,color-mix(in srgb,var(--primary) 16%,transparent) 42%,color-mix(in srgb,var(--primary) 16%,transparent) 92%,transparent 92%);color:var(--ink);border-radius:4px;padding:2px 0}
+.article .fn{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--primary);color:#fff;font:600 10px var(--mono);vertical-align:2px;margin-left:5px}
+.article pre{background:var(--surface);border-radius:18px;padding:16px 18px;font:12.5px/1.85 var(--mono);overflow-x:auto;margin:0 0 18px;color:var(--ink-2);box-shadow:var(--shadow-sm)}
+.article pre .c{color:var(--faint)}
+.article pre .tok{color:var(--primary-2)}
+.mnote{position:sticky;top:104px;border-radius:22px;padding:16px 17px;background:linear-gradient(150deg,var(--surface-2),var(--surface));box-shadow:var(--shadow-sm);font-size:12.5px;line-height:1.8;color:var(--ink-2)}
+.mnote b{display:flex;align-items:center;gap:7px;font:600 11px var(--mono);color:var(--muted);margin-bottom:6px}
+.mnote b i{width:18px;height:18px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-style:normal;font-size:10px}
+.mnote .done{margin-top:14px;height:36px;width:100%;border-radius:999px;background:var(--surface);font-size:12px;font-weight:650;color:var(--primary-2);box-shadow:var(--shadow-sm);transition:background .16s,color .16s}
+.mnote .done:hover{background:var(--primary);color:#fff}
+
+/* ---------- 邮件 ---------- */
+.mailgrid{display:grid;grid-template-columns:350px minmax(0,1fr);gap:30px;align-items:start}
+.maillist{border-radius:var(--r-xl);background:color-mix(in srgb,var(--surface) 76%,transparent);box-shadow:var(--shadow-sm);padding:14px 12px 16px}
+.mday{display:flex;justify-content:space-between;font:10.5px var(--mono);color:var(--faint);padding:10px 10px 6px}
+.mrow{display:block;width:100%;text-align:left;padding:12px 12px;border-radius:18px;transition:background .16s}
+.mrow:hover{background:color-mix(in srgb,var(--surface) 82%,transparent)}
+.mrow.on{background:var(--surface);box-shadow:var(--shadow-sm)}
+.mrow .fr{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted)}
+.mrow .fr .av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--mono);background:var(--primary-soft);color:var(--primary-2);flex:none}
+.mrow:nth-of-type(2n) .av,.mrow:nth-of-type(3n) .av{background:var(--surface-2);color:var(--muted)}
+.mrow .fr time{margin-left:auto;font:10.5px var(--mono);color:var(--faint)}
+.mrow .sj{font-size:13.5px;font-weight:600;line-height:1.5;margin:7px 0 2px;letter-spacing:-.01em}
+.mrow .ex{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow .u{width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block;margin-right:5px;vertical-align:1px}
+.mread{padding:10px 6px 0 6px}
+.mread .from{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.mread .from .bigav{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:600 15px var(--mono);background:var(--primary-soft);color:var(--primary-2)}
+.mread h2{font-size:26px;line-height:1.4;font-weight:700;letter-spacing:-.025em;margin:16px 0 14px}
+.mread .body{font-size:14px;line-height:1.95;color:var(--ink-2);max-width:660px}
+.mread .body p{margin:0 0 13px}
+.mrows{display:flex;flex-direction:column;gap:8px;margin:16px 0}
+.mrows div{display:grid;grid-template-columns:108px minmax(0,1fr);gap:14px;padding:13px 16px;border-radius:18px;background:var(--surface-2);font-size:13px;line-height:1.8}
+.mrows b{font:600 11.5px var(--mono);color:var(--primary-2)}
+.macts{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.macts button{height:38px;padding:0 18px;border-radius:999px;font-size:12.5px;font-weight:650;background:var(--surface);color:var(--ink-2);box-shadow:var(--shadow-sm);transition:transform .16s var(--ease),background .16s}
+.macts button:hover{transform:translateY(-1px)}
+.macts button.pri{background:var(--primary);color:#fff}
+.macts button.pri:hover{background:var(--primary-2)}
+
+/* ---------- 响应式 ---------- */
+@media(max-width:1020px){
+  .top{padding:12px 14px 8px}
+  .topin{gap:8px;padding:0 8px 0 12px;height:60px}
+  .nav a{padding:0 10px;font-size:12.5px}
+  .brand{font-size:15.5px}
+  .hgrid{gap:30px}
+  .taskcols{gap:28px}
+  .readlayout{grid-template-columns:minmax(0,1fr) 190px;gap:24px}
+  .toc{grid-column:1 / -1;position:static;flex-direction:row;flex-wrap:wrap;gap:6px;margin-bottom:-6px}
+  .toc .t{display:none}
+  .toc a{padding:5px 12px;background:color-mix(in srgb,var(--surface) 55%,transparent)}
+  .article{max-width:none}
+}
+@media(max-width:860px){
+  .nav a small{display:none}
+  .assist{padding:0 12px 0 9px;font-size:0;gap:0}
+  .assist i{width:20px;height:20px}
+  .hgrid,.taskcols,.calcard,.mailgrid{grid-template-columns:1fr}
+  .hgrid{gap:30px}
+  .tasksoft{padding:24px 22px}
+  .tasktop{grid-template-columns:1fr;gap:20px}
+  .taskcols{gap:24px}
+  .readlayout{grid-template-columns:1fr}
+  .mnote{position:static;order:3}
+  .calcard{gap:24px}
+  .mread{padding:0}
+}
+@media(max-width:640px){
+  body{font-size:14px}
+  .top{padding:10px 10px 6px}
+  .topin{height:auto;min-height:56px;flex-wrap:wrap;border-radius:26px;padding:8px 10px 8px 12px;row-gap:4px}
+  .brand{font-size:16px}
+  .brandmark{width:28px;height:28px}
+  .nav{order:3;flex-basis:100%;overflow-x:auto;margin:0;padding:2px 0 2px;gap:2px;scrollbar-width:none}
+  .nav::-webkit-scrollbar{display:none}
+  .nav a{height:34px;padding:0 12px;white-space:nowrap;font-size:12.5px}
+  .topr{margin-left:auto}
+  .roundbtn{width:34px;height:34px}
+  main{padding:8px 14px 60px}
+  .head{flex-direction:column;align-items:flex-start;gap:8px;padding:10px 2px 16px}
+  .head h1{font-size:29px}
+  .head .meta{text-align:left;white-space:normal}
+  .hero{flex-direction:column;align-items:flex-start;padding:24px 22px 22px;border-radius:28px;gap:18px}
+  .hero h1{font-size:32px}
+  .orb{display:none}
+  .item{grid-template-columns:38px minmax(0,1fr);gap:11px;padding:12px 10px;margin:0 -4px}
+  .ic{width:36px;height:36px}
+  .item .title{font-size:14.5px}
+  .item .side{grid-column:2;text-align:left;padding-top:2px;display:flex;gap:8px;align-items:baseline}
+  .item .side b{display:inline}
+  .seg{margin-left:0}
+  .tasksoft{padding:20px 16px;border-radius:26px}
+  .tasktop h2{font-size:22px}
+  .st{padding:8px 4px;font-size:13px}
+  .blk h3{padding:0 4px}
+  .tl{margin:0 4px;padding-left:18px}
+  .tl::before{left:3px}
+  .tlx::before{left:-21px}
+  .calcard{padding:18px 14px 20px;border-radius:26px}
+  .cells,.dow{gap:5px}
+  .cell{min-height:56px;padding:6px;border-radius:14px}
+  .cell .c{font-size:12px}
+  .monthline{flex-direction:column;align-items:flex-start;gap:8px}
+  .drow{padding:13px 8px}
+  .drow .dt{font-size:15.5px}
+  .drow .when{padding-top:2px}
+  .screen{scroll-margin-top:110px}
+  .readhead h1{font-size:25px}
+  .readhead{padding-top:12px}
+  .article{font-size:15px}
+  .article .lead{font-size:16px}
+  .mrows div{grid-template-columns:1fr;gap:2px}
+  .mread h2{font-size:22px}
+  .maillist{padding:10px 8px;border-radius:26px}
+  .mrow{padding:11px 10px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto}}
+
+/* ================= 全面原型追加 ================= */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.plainbtn{height:38px;padding:0 16px;border-radius:999px;font-size:12.5px;font-weight:650;color:var(--ink-2);background:var(--surface);box-shadow:var(--shadow-sm);transition:background .16s,color .16s,transform .16s}
+.plainbtn:hover{transform:translateY(-1px);color:var(--primary-2)}
+.plainbtn.primary{background:var(--primary);color:#fff}
+.plainbtn.primary:hover{background:var(--primary-2);color:#fff}
+.plainbtn.small{height:32px;padding:0 12px;font-size:11.5px}
+.plainbtn.ghost{background:transparent;box-shadow:none;color:var(--muted)}
+.plainbtn.ghost:hover{background:var(--surface-2);color:var(--ink)}
+.backpill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px 0 10px;border-radius:999px;background:color-mix(in srgb,var(--surface) 72%,transparent);font-size:12px;font-weight:600;color:var(--muted);margin-bottom:14px}
+.backpill:hover{background:var(--surface);color:var(--primary-2)}
+.muted{color:var(--muted)}
+.checkline{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);cursor:pointer}
+.checkline input{accent-color:var(--primary);width:15px;height:15px}
+
+/* 首页概况条 */
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:20px 0 0}
+.stat{background:color-mix(in srgb,var(--surface) 82%,transparent);border-radius:22px;padding:15px 17px 13px;box-shadow:var(--shadow-sm);position:relative;transition:transform .16s var(--ease),box-shadow .16s}
+a.stat:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.stat span{display:block;font-size:11.5px;color:var(--muted);font-weight:550}
+.stat b{display:block;font:600 24px/1.2 var(--mono);letter-spacing:-.04em;margin:6px 0 3px;color:var(--ink)}
+.stat b i{font:500 11px var(--sans);font-style:normal;color:var(--muted);margin-left:3px;letter-spacing:0}
+.stat small{font-size:10.5px;color:var(--faint)}
+.stat.hot b{color:var(--primary-2)}
+.stat .bdot{position:absolute;right:15px;top:15px;width:7px;height:7px;border-radius:50%;background:var(--primary)}
+.stat.link::after{content:"↗";position:absolute;right:15px;top:12px;font-size:12px;color:var(--faint)}
+.sec-block{margin-top:34px}
+.home-sched{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.home-sched::-webkit-scrollbar{display:none}
+.home-sched a{flex:1;min-width:170px;background:color-mix(in srgb,var(--surface) 76%,transparent);border-radius:18px;padding:11px 14px;display:flex;gap:11px;align-items:center;box-shadow:var(--shadow-sm);transition:transform .16s}
+.home-sched a:hover{transform:translateY(-2px)}
+.home-sched time{font:600 11px var(--mono);color:var(--primary-2);white-space:nowrap}
+.home-sched span{font-size:12.5px;font-weight:600;line-height:1.5}
+
+/* 任务列表 / 子视图 */
+.subbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 18px}
+.subbar .grow{flex:1}
+.tlist{display:flex;flex-direction:column;gap:12px}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;align-items:center;background:color-mix(in srgb,var(--surface) 86%,transparent);border-radius:26px;padding:20px 22px;box-shadow:var(--shadow-sm);transition:transform .16s var(--ease),box-shadow .16s}
+.trow:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.trow .id{font:11px var(--mono);color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.trow h2{font-size:19px;font-weight:700;letter-spacing:-.02em;margin:6px 0 4px}
+.trow .ctx{font-size:12.5px;color:var(--muted);line-height:1.7}
+.trow .side2{text-align:right;min-width:158px}
+.trow .side2 b{font:600 24px/1 var(--mono);letter-spacing:-.04em;display:block}
+.trow .side2 span{font:10.5px var(--mono);color:var(--muted);display:block;margin-top:5px}
+.trow .side2 .track{margin:9px 0 0 auto;max-width:150px;height:6px}
+.trow .chips{margin-top:9px;display:flex;gap:6px;flex-wrap:wrap}
+.copy-chip{display:inline-flex;align-items:center;gap:4px;height:21px;padding:0 8px;border-radius:999px;background:var(--surface-2);font:600 10px var(--mono);color:var(--muted);cursor:pointer}
+.copy-chip:hover{color:var(--primary-2)}
+.trow .side2 .progressrow{display:flex;justify-content:flex-end;align-items:baseline;gap:6px}
+.subh{font-size:15px;font-weight:700;display:flex;align-items:baseline;gap:8px;margin:22px 0 10px;padding:0 6px}
+.subh small{font:10.5px var(--mono);color:var(--faint);font-weight:400}
+.issue-list,.lint-list{display:flex;flex-direction:column;gap:10px}
+.irow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:color-mix(in srgb,var(--surface) 82%,transparent);border-radius:20px;padding:14px 18px;box-shadow:var(--shadow-sm);transition:transform .16s}
+.irow:hover{transform:translateY(-1px)}
+.irow .main{font-size:14px;font-weight:600;line-height:1.55}
+.irow .sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+.irow time{font:10.5px var(--mono);color:var(--faint);white-space:nowrap}
+.lrow{background:color-mix(in srgb,var(--surface) 82%,transparent);border-radius:20px;padding:14px 18px;box-shadow:var(--shadow-sm);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
+.lrow .file{font:600 11.5px var(--mono);color:var(--primary-2)}
+.lrow .msg{font-size:13px;line-height:1.65;margin-top:4px;color:var(--ink-2)}
+.lrow .meta{font:10.5px var(--mono);color:var(--faint);text-align:right;white-space:nowrap}
+.lrow.warn{border-left:0}
+.level{display:inline-flex;height:22px;align-items:center;padding:0 8px;border-radius:999px;font:600 10.5px var(--mono);margin-right:6px}
+.level.err{background:var(--accent-soft);color:var(--accent-2)}
+.level.warn{background:var(--primary-soft);color:var(--primary-2)}
+
+/* 任务详情 */
+.taskmeta{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.tasknav{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.tasknav button{height:34px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--muted);background:color-mix(in srgb,var(--surface) 55%,transparent)}
+.tasknav button.on{background:var(--primary-soft);color:var(--primary-2)}
+.taskpane{display:none}
+.taskpane.on{display:block;animation:rise .25s var(--ease)}
+.task-cols2{display:grid;grid-template-columns:1.2fr 1fr;gap:32px;padding-top:8px}
+.noteslist{display:flex;flex-direction:column;gap:8px}
+.noteslist a{display:flex;justify-content:space-between;gap:12px;background:var(--surface-2);border-radius:16px;padding:11px 14px;font-size:12.5px;font-weight:600}
+.noteslist a small{font:10.5px var(--mono);color:var(--faint);font-weight:400;white-space:nowrap}
+.evt{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px;padding:8px 8px;border-radius:14px;font-size:12.5px;line-height:1.65}
+.evt:hover{background:var(--surface-2)}
+.evt time{font:10.5px var(--mono);color:var(--muted);padding-top:2px}
+
+/* 文档筛选 */
+.dsearchwrap{flex:1;max-width:330px;height:38px;border-radius:999px;background:color-mix(in srgb,var(--surface) 82%,transparent);display:flex;align-items:center;gap:8px;padding:0 15px;box-shadow:var(--shadow-sm)}
+.dsearchwrap input{border:0;outline:0;background:none;font:inherit;font-size:12.5px;color:var(--ink);width:100%}
+.dsearchwrap input::placeholder{color:var(--faint)}
+.dfilters{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:12px 0 2px}
+.dfilters select{height:33px;border-radius:999px;border:0;background:color-mix(in srgb,var(--surface) 70%,transparent);padding:0 28px 0 13px;font:inherit;font-size:12px;color:var(--ink-2);appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 14px,calc(100% - 11px) 14px;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
+.dfilters .rescount{margin-left:auto;font:11px var(--mono);color:var(--faint)}
+.drow .when .rstate{display:inline-flex;align-items:center;gap:4px}
+.drow .dt{color:var(--ink)}
+.drow.hidden{display:none}
+
+/* 回顾：日历 + 周报列 */
+.cal2{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr)) 92px;gap:7px;align-items:stretch}
+.cal2 .wd{font:10.5px var(--mono);color:var(--faint);text-align:center;padding-bottom:2px}
+.cal2 .wk{font:10.5px var(--mono);color:var(--faint);display:flex;align-items:center;justify-content:center}
+.ccell{min-height:92px;border-radius:18px;padding:8px 9px;background:var(--surface-2);display:flex;flex-direction:column;gap:2px;position:relative;overflow:hidden;transition:transform .16s var(--ease),box-shadow .16s;cursor:pointer}
+.ccell:hover{transform:translateY(-2px);box-shadow:var(--shadow-sm)}
+.ccell .hd{display:flex;justify-content:space-between;align-items:baseline;gap:4px;padding:0}
+.ccell .d{font:600 11px var(--mono);color:var(--ink-2)}
+.ccell .c{font:600 12px var(--mono);color:var(--ink)}
+.ccell.blank{background:transparent;border:1.5px dashed var(--line)}
+.ccell.blank .d{color:var(--faint)}
+.ccell.h1{background:var(--cal1)} .ccell.h2{background:var(--cal2)} .ccell.h3{background:var(--cal3)}
+.ccell.h4{background:var(--cal4);color:#fff} .ccell.h4 .d,.ccell.h4 .c{color:#fff}
+.ccell.h5{background:var(--cal5);color:#fff} .ccell.h5 .d,.ccell.h5 .c{color:#fff}
+.ccell.today{background:var(--surface);border:2px solid var(--ink)}
+.ccell.today .d{color:var(--ink);font-weight:700}
+.ccell .dots{display:flex;gap:3px;flex-wrap:wrap;margin-top:2px}
+.ccell .dots i{width:5px;height:5px;border-radius:50%;background:rgba(35,48,59,.28);display:block}
+.ccell.h4 .dots i,.ccell.h5 .dots i{background:rgba(255,255,255,.6)}
+.ccell .evt{font-size:9.5px;line-height:1.4;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ccell.h4 .evt,.ccell.h5 .evt{color:rgba(255,255,255,.86)}
+.ccell .more{font:9px var(--mono);color:var(--muted)}
+.ccell .bar{position:absolute;left:9px;right:9px;bottom:8px;height:3px;border-radius:99px;background:currentColor;opacity:.3}
+.wsum{border-radius:16px;background:color-mix(in srgb,var(--surface) 72%,transparent);padding:8px 9px;display:flex;flex-direction:column;justify-content:center;gap:2px;box-shadow:var(--shadow-sm);transition:background .16s}
+.wsum:hover{background:var(--surface)}
+.wsum b{font:600 10px var(--mono);color:var(--primary-2)}
+.wsum small{font:9.5px var(--mono);color:var(--faint)}
+.wsum.missing{background:transparent;border:1.5px dashed var(--line);box-shadow:none}
+.wsum.missing b{color:var(--faint)}
+.revfoot{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:12px 10px 0;font-size:11.5px;color:var(--muted)}
+.revfoot .callegend{flex-wrap:wrap}
+.revfoot .callegend{display:flex;align-items:center;gap:4px;font-size:10.5px;color:var(--muted)}
+.revfoot .callegend i{width:12px;height:12px;border-radius:50%;display:block}
+.schedgrid{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:30px;align-items:start}
+.schedday{padding:4px 0 14px}
+.schedday>h3{font:600 11.5px var(--mono);color:var(--muted);padding:10px 8px;display:flex;gap:8px;align-items:baseline}
+.schedday>h3 small{font-weight:400;color:var(--faint)}
+.sevt{display:grid;grid-template-columns:86px minmax(0,1fr);gap:14px;background:var(--surface-2);border-radius:18px;padding:13px 15px;margin-bottom:8px}
+.sevt time{font:600 11px var(--mono);color:var(--primary-2);line-height:1.7}
+.sevt .ttl{font-size:13.5px;font-weight:650;line-height:1.55}
+.sevt .loc{font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.6}
+.sevt .src{display:inline-flex;margin-top:5px;font-size:11px;font-weight:600;color:var(--primary-2)}
+.sevt .min{font-size:11.5px;line-height:1.75;color:var(--muted);background:color-mix(in srgb,var(--surface) 70%,transparent);border-radius:12px;padding:7px 10px;margin-top:7px}
+.schedside{background:color-mix(in srgb,var(--surface) 72%,transparent);border-radius:22px;padding:16px 17px;box-shadow:var(--shadow-sm);position:sticky;top:104px}
+.schedside h3{font-size:14px;font-weight:700;margin-bottom:8px}
+.schedside p{font-size:12px;line-height:1.8;color:var(--muted)}
+.schedside .kv{display:flex;justify-content:space-between;font-size:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.schedside .kv:last-of-type{border:0}
+.schedside .kv b{font:600 11px var(--mono);color:var(--ink-2)}
+
+/* 每日详情 */
+.daygrid{display:grid;grid-template-columns:minmax(0,1fr) 232px;gap:30px;align-items:start}
+.daytabs{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.daycontent{background:color-mix(in srgb,var(--surface) 78%,transparent);border-radius:26px;padding:24px 26px;box-shadow:var(--shadow-sm)}
+.daycontent .flow{display:flex;flex-direction:column;gap:2px}
+.flowrow{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;padding:10px 8px;border-radius:14px;font-size:13px;line-height:1.65}
+.flowrow:hover{background:var(--surface-2)}
+.flowrow time{font:10.5px var(--mono);color:var(--muted);padding-top:3px}
+.flowrow .tagline{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+.sidecard{background:color-mix(in srgb,var(--surface) 74%,transparent);border-radius:22px;padding:17px 18px;box-shadow:var(--shadow-sm);margin-bottom:14px}
+.sidecard h3{font-size:14px;font-weight:700;margin-bottom:11px}
+.dl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dl div{background:var(--surface-2);border-radius:15px;padding:10px 12px}
+.dl dt{font-size:10.5px;color:var(--muted)}
+.dl dd{margin:2px 0 0;font:600 20px/1.2 var(--mono);letter-spacing:-.03em}
+.dl dd small{font:400 10px var(--sans);color:var(--muted);letter-spacing:0;margin-left:2px}
+.dombar{height:9px;border-radius:99px;background:var(--surface-2);overflow:hidden;display:flex;margin:6px 0 12px}
+.dombar i{display:block;height:100%}
+.domlegend{display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--muted)}
+.domlegend span{display:flex;align-items:center;gap:7px}
+.domlegend i{width:8px;height:8px;border-radius:50%;display:block}
+.sidelinks a{display:flex;justify-content:space-between;align-items:center;padding:9px 0;font-size:12.5px;font-weight:600;border-bottom:1px solid var(--line)}
+.sidelinks a:last-child{border:0}
+.sidelinks a:hover{color:var(--primary-2)}
+.daynav{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+
+/* 阅读追加 */
+.readtools{display:flex;gap:8px;margin-left:auto;align-items:center;flex-wrap:wrap}
+.readactions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+.pre-wrap{position:relative}
+.pre-wrap .copybtn{position:absolute;right:10px;top:10px;height:27px;padding:0 11px;border-radius:999px;background:var(--surface);font-size:10.5px;font-weight:650;color:var(--muted);box-shadow:var(--shadow-sm)}
+.pre-wrap .copybtn:hover{color:var(--primary-2)}
+.fn{cursor:pointer;border:0;font-family:var(--mono)}
+.readfoot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:32px;padding-top:18px;border-top:1px solid var(--line);max-width:680px}
+.readfoot a{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:650;max-width:46%}
+.readfoot a small{font:10.5px var(--mono);color:var(--faint);font-weight:400}
+.readfoot a:hover{color:var(--primary-2)}
+.backlinks2{border-radius:22px;padding:18px 20px;background:color-mix(in srgb,var(--surface) 72%,transparent);box-shadow:var(--shadow-sm);margin-top:28px}
+.backlinks2 h3{font-size:13px;font-weight:700;margin-bottom:8px}
+.backlinks2 a{display:flex;justify-content:space-between;gap:14px;padding:8px 0;font-size:12.5px;font-weight:600;border-bottom:1px solid var(--line)}
+.backlinks2 a:last-child{border:0}
+.backlinks2 a:hover{color:var(--primary-2)}
+.backlinks2 small{font:10px var(--mono);color:var(--faint);font-weight:400;white-space:nowrap}
+.annotdrawer{position:fixed;right:18px;top:92px;width:300px;max-height:70vh;overflow:auto;background:var(--surface);border-radius:24px;padding:18px;box-shadow:0 28px 70px -28px rgba(30,60,90,.55);z-index:60;display:none}
+.annotdrawer.on{display:block;animation:rise .22s var(--ease)}
+.annotdrawer h3{font-size:14px;font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.annotdrawer .item{padding:10px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:1.75;color:var(--ink-2)}
+.annotdrawer .item:last-child{border:0}
+.annotdrawer .item b{display:block;font:600 10.5px var(--mono);color:var(--muted);margin-bottom:3px}
+.annotdrawer .x{width:26px;height:26px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-size:13px;color:var(--muted)}
+.annotdel{color:var(--accent-2);font-size:11px;font-weight:600;margin-top:4px;display:inline-block}
+
+/* 邮件追加 */
+.mailtools{display:flex;align-items:center;gap:8px;padding:4px 4px 10px}
+.mailsearch{flex:1;height:36px;border-radius:999px;background:var(--surface);display:flex;align-items:center;gap:7px;padding:0 13px;box-shadow:var(--shadow-sm)}
+.mailsearch input{border:0;outline:0;background:none;font:inherit;font-size:12px;width:100%;color:var(--ink)}
+.mailsearch input::placeholder{color:var(--faint)}
+.mailrefresh{width:36px;height:36px;border-radius:50%;background:var(--surface);display:grid;place-items:center;color:var(--muted);box-shadow:var(--shadow-sm);flex:none}
+.mailrefresh:hover{color:var(--primary-2)}
+.mfilter{display:flex;gap:4px;padding:0 4px 10px}
+.mfilter button{height:30px;padding:0 12px;border-radius:999px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.mfilter button.on{background:var(--primary-soft);color:var(--primary-2)}
+.mfilter button span{font:10px var(--mono);opacity:.65;margin-left:3px}
+.mtodo{width:18px;height:18px;border-radius:50%;border:1.6px solid var(--line-2);display:grid;place-items:center;flex:none;margin-top:1px}
+.mtodo.done{background:var(--primary);border-color:var(--primary);color:#fff}
+.mtodo svg{width:10px;height:10px}
+.mrow .fr .rt{margin-left:auto}
+.mrow.hide{display:none}
+.mail-reader{min-width:0}
+.mail-senderrow{display:flex;align-items:flex-start;gap:10px}
+.mail-senderrow .from{flex:1}
+.mail-cc{font-size:11px;color:var(--muted);margin-top:4px}
+.mail-cc button{color:var(--primary-2);font-weight:600}
+.mail-body-html{font-size:14px;line-height:1.95;color:var(--ink-2);max-width:660px}
+.mail-body-html p{margin:0 0 13px}
+.mail-attach{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.mail-attach span{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;background:var(--surface-2);font-size:11.5px;color:var(--ink-2);font-weight:600}
+.mread h2{font-weight:700}
+.done-state{opacity:.55}
+
+/* 浮层：命令面板 / 快捷键 / 助手 */
+.overlay{position:fixed;inset:0;z-index:80;background:rgba(29,43,55,.25);backdrop-filter:blur(6px);display:none;align-items:flex-start;justify-content:center;padding:92px 18px 24px}
+.overlay.on{display:flex}
+.palette{width:min(620px,100%);background:var(--surface);border-radius:26px;box-shadow:0 40px 90px -30px rgba(24,50,76,.55);overflow:hidden}
+.palette .pin{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.palette .pin input{flex:1;border:0;outline:0;background:none;font:inherit;font-size:15px;color:var(--ink)}
+.palette .pin input::placeholder{color:var(--faint)}
+.palette .pin kbd{font:10px var(--mono);color:var(--faint);background:var(--surface-2);border-radius:6px;padding:3px 6px}
+.palette .res{max-height:390px;overflow:auto;padding:8px}
+.pgroup{font:10.5px var(--mono);color:var(--faint);padding:9px 10px 4px;letter-spacing:.04em}
+.pitem{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 11px;border-radius:14px;font-size:13px;font-weight:550}
+.pitem:hover,.pitem.on{background:var(--surface-2)}
+.pitem .ic2{width:28px;height:28px;border-radius:50%;background:var(--primary-soft);color:var(--primary-2);display:grid;place-items:center;font:600 10px var(--mono);flex:none}
+.pitem small{margin-left:auto;font:10px var(--mono);color:var(--faint);font-weight:400;white-space:nowrap}
+.pitem em{font-style:normal;background:color-mix(in srgb,var(--primary) 18%,transparent);border-radius:4px;padding:0 2px}
+.palette .pfoot{display:flex;gap:14px;padding:10px 18px;border-top:1px solid var(--line);font:10.5px var(--mono);color:var(--faint)}
+.palette .pfoot kbd{font:10px var(--mono);background:var(--surface-2);border-radius:4px;padding:1px 5px}
+.helpbox{width:min(480px,100%);background:var(--surface);border-radius:26px;padding:22px 24px;box-shadow:0 40px 90px -30px rgba(24,50,76,.55)}
+.helpbox h2{font-size:16px;font-weight:700;margin-bottom:12px}
+.helpbox dl{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;align-items:center;font-size:12.5px;color:var(--ink-2)}
+.helpbox kbd{font:10px var(--mono);background:var(--surface-2);border-radius:6px;padding:3px 7px;color:var(--ink-2);white-space:nowrap;justify-self:start}
+.helpbox .close{margin-top:16px;width:100%;height:38px;border-radius:999px;background:var(--surface-2);font-size:12.5px;font-weight:650;color:var(--ink-2)}
+.helpbox .close:hover{background:var(--primary-soft);color:var(--primary-2)}
+.toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,10px);z-index:95;background:var(--ink);color:#fff;font-size:12px;font-weight:600;border-radius:999px;padding:9px 16px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* 助手：底部常驻输入 + 右侧停靠对话 */
+.assistbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(720px,calc(100% - 28px));z-index:50;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(16px);border-radius:26px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:8px;box-shadow:0 22px 55px -26px rgba(30,60,90,.55);transition:right .28s var(--ease),width .28s var(--ease),left .28s var(--ease),transform .28s var(--ease)}
+.assistbar input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:13px;color:var(--ink);height:34px}
+.assistbar input::placeholder{color:var(--faint)}
+.assistbar .chipctx{display:none;align-items:center;gap:5px;height:26px;padding:0 8px 0 10px;border-radius:999px;background:var(--primary-soft);color:var(--primary-2);font-size:11px;font-weight:600;white-space:nowrap}
+.assistbar .chipctx.on{display:inline-flex}
+.assistbar .chipctx button{font-size:12px;opacity:.7}
+.assistbar .roundbtn{width:34px;height:34px}
+.assistbar .send{width:36px;height:36px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;flex:none;transition:background .16s,transform .16s}
+.assistbar .send:hover{background:var(--primary-2);transform:translateY(-1px)}
+.assistbar .mode{height:30px;border-radius:999px;background:var(--surface-2);font-size:11px;font-weight:600;color:var(--muted);padding:0 10px;display:flex;align-items:center;white-space:nowrap}
+.assistdrawer{position:fixed;right:0;top:0;bottom:0;width:min(430px,100%);z-index:70;background:var(--surface);box-shadow:-30px 0 80px -40px rgba(24,50,76,.5);transform:translateX(105%);transition:transform .3s var(--ease);display:flex;flex-direction:column}
+.assistdrawer.on{transform:none}
+.assistdrawer header{display:flex;align-items:center;gap:9px;padding:18px 18px 12px;border-bottom:1px solid var(--line)}
+.assistdrawer header b{font-size:14px;font-weight:700}
+.assistdrawer header select{margin-left:auto;border:0;background:var(--surface-2);border-radius:999px;height:30px;font:inherit;font-size:11px;font-weight:600;color:var(--muted);padding:0 10px}
+.assistdrawer .msgs{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:92%;font-size:12.5px;line-height:1.8}
+.msg.user{align-self:flex-end;background:var(--primary-soft);color:var(--ink);border-radius:20px 20px 6px 20px;padding:10px 14px}
+.msg.bot{align-self:flex-start;color:var(--ink-2)}
+.msg.bot .who{display:flex;align-items:center;gap:7px;font:600 11px var(--mono);color:var(--muted);margin-bottom:6px}
+.msg.bot .who i{width:20px;height:20px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;font-style:normal;font-size:9px}
+.msg .think{border-radius:16px;background:var(--surface-2);padding:9px 12px;font-size:11.5px;color:var(--muted);margin-bottom:8px}
+.msg .think summary{cursor:pointer;font-weight:600}
+.msg .think .steps{margin-top:6px;line-height:1.8}
+.msg .filechip{display:inline-flex;align-items:center;gap:5px;margin:6px 6px 0 0;height:26px;padding:0 10px;border-radius:999px;background:var(--surface-2);font:600 10.5px var(--mono);color:var(--muted)}
+.msg .feedback{display:flex;gap:8px;margin-top:8px;font-size:11px;color:var(--faint)}
+.assistdrawer .compose{padding:12px 18px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--faint);display:flex;justify-content:space-between;align-items:center}
+body.assist-open .assistbar{left:auto;right:450px;transform:none;width:min(720px,calc(100% - 480px))}
+body.assist-open main{max-width:960px;margin-left:40px;margin-right:450px}
+body.assist-open .topin{max-width:960px;margin-left:40px;margin-right:450px}
+@media(max-width:1100px){body.assist-open main,body.assist-open .topin{margin-left:0;margin-right:0;max-width:1120px}}
+
+@media(max-width:1020px){
+  .stats{grid-template-columns:repeat(3,1fr)}
+  .cal2{grid-template-columns:44px repeat(7,minmax(0,1fr)) 78px;gap:5px}
+  .schedgrid,.daygrid{grid-template-columns:1fr}
+  .schedside{position:static}
+  .task-cols2{grid-template-columns:1fr;gap:10px}
+  body.assist-open .assistbar{right:auto;left:50%;transform:translateX(-50%);width:min(720px,calc(100% - 28px))}
+}
+@media(max-width:860px){
+  .trow{grid-template-columns:1fr;gap:14px}
+  .trow .side2{text-align:left;min-width:0}
+  .trow .side2 .track{margin-left:0}
+  .trow .side2 .progressrow{justify-content:flex-start}
+  .cal2{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .cal2 .wk,.cal2 .wsum{display:none}
+  .ccell{min-height:66px;padding:6px;border-radius:14px}
+  .ccell .evt{display:none}
+  .annotdrawer{right:10px;left:10px;width:auto}
+}
+@media(max-width:640px){
+  .stats{grid-template-columns:repeat(2,1fr);gap:8px}
+  .stat b{font-size:20px}
+  .dfilters select{height:31px}
+  .dfilters .rescount{flex-basis:100%;margin-left:0}
+  .readtools{margin-left:0}
+  .sevt{grid-template-columns:1fr;gap:4px}
+  .flowrow{grid-template-columns:44px minmax(0,1fr)}
+  .flowrow .tagline{grid-column:2}
+  .assistbar .mode,.assistbar .chipctx{display:none!important}
+  .overlay{padding:72px 10px 16px}
+  body.assist-open main,body.assist-open .topin{margin:0}
+}
+
+main{padding-bottom:112px}
+
+/* 首页 dashboard 收敛版 */
+.eyebrow{font:11.5px var(--mono);color:var(--muted);letter-spacing:.02em;margin-bottom:7px}
+.dash-head{display:flex;align-items:flex-end;justify-content:space-between;gap:28px;padding:8px 4px 0;flex-wrap:wrap}
+.dash-head h1{font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-.03em}
+.dash-head h1 span{font-size:17px;font-weight:500;color:var(--muted);margin-left:8px}
+.dash-say{max-width:56ch;text-align:right}
+.dash-say p{font-size:13px;line-height:1.8;color:var(--muted)}
+.dash-say p b{color:var(--ink);font-weight:600}
+.dash-link{display:inline-block;margin-top:5px;font-size:12px;font-weight:600;color:var(--primary-2)}
+.dash-link:hover{text-decoration:underline}
+.dash-grid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:24px;margin-top:24px;align-items:start}
+.dash-card{background:color-mix(in srgb,var(--surface) 86%,transparent);border-radius:26px;padding:20px 20px 14px;box-shadow:var(--shadow-sm)}
+.dash-card .sh{margin-bottom:4px}
+.dash-card .sh h2{font-size:15px;font-weight:700}
+.dash-card .sh h2 small{font:11px var(--mono);color:var(--faint);font-weight:400;margin-left:5px}
+.dash-card .sh a{font-size:12px;font-weight:600;color:var(--primary-2)}
+.dash-card .item{padding:12px 8px;margin:0;gap:12px}
+.dash-card .item .ic{width:38px;height:38px}
+.dash-card .item .title{font-size:14.5px}
+.dash-side{display:flex;flex-direction:column;gap:18px}
+.dash-side .dash-card{padding:18px 18px 15px}
+.dash-side .dash-card h2{font-size:14px;font-weight:700;display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.dash-side .dash-card h2 small{font:10.5px var(--mono);color:var(--faint);font-weight:400}
+.dash-side .fort{height:74px}
+.dash-side .fort-cap{font-size:11px;color:var(--faint);margin-top:8px}
+.dash-read{display:block;border-radius:18px;padding:2px 2px 6px}
+.dash-read b{display:block;font-size:14px;font-weight:650;line-height:1.55;letter-spacing:-.01em}
+.dash-read span{display:block;font-size:12px;line-height:1.8;color:var(--muted);margin-top:6px}
+.dash-read em{display:inline-block;font-style:normal;font-size:12px;font-weight:600;color:var(--primary-2);margin-top:9px}
+.dash-read:hover b{color:var(--primary-2)}
+@media(max-width:1020px){.dash-grid{grid-template-columns:1fr}.dash-side{flex-direction:row}.dash-side .dash-card{flex:1}}
+@media(max-width:640px){.dash-head{align-items:flex-start}.dash-say{text-align:left}.dash-side{flex-direction:column}.dash-head h1{font-size:25px}}
+
+/* 首页 bento dashboard */
+.bento{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.bcard{display:flex;flex-direction:column;background:color-mix(in srgb,var(--surface) 88%,transparent);border-radius:24px;padding:18px 18px 16px;box-shadow:var(--shadow-sm);transition:transform .16s var(--ease),box-shadow .16s;min-width:0}
+a.bcard:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.bhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.blab{font-size:13px;font-weight:700;letter-spacing:-.01em}
+.bmore{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}
+a.bmore:hover{color:var(--primary-2)}
+.bcard h3{font-size:15px;font-weight:650;line-height:1.55;letter-spacing:-.01em}
+.task-card .bmain{display:flex;flex-direction:column;gap:9px;flex:1}
+.bprog{display:flex;align-items:baseline;gap:6px;font:11px var(--mono);color:var(--muted);flex-wrap:wrap}
+.bprog b{font-size:22px;font-weight:600;letter-spacing:-.04em;color:var(--ink);margin-right:2px}
+.bprog .track{flex-basis:100%;height:6px;margin-top:3px}
+.bline{font-size:12px;color:var(--muted);line-height:1.65}
+.bchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:8px}
+.bchips .pill{height:23px;font-size:10.5px}
+.brow{display:flex;align-items:flex-start;gap:9px;padding:8px 6px;margin:0 -6px;border-radius:14px;transition:background .16s}
+.brow:hover{background:var(--surface-2)}
+.brow>.dot-i{width:7px;height:7px;border-radius:50%;background:var(--primary);flex:none;margin-top:6px}
+.brow.mail>.dot-i{background:var(--line-2)}
+.brow span b{display:block;font-size:12.5px;font-weight:600;line-height:1.55;letter-spacing:-.005em}
+.brow span small{display:block;font-size:10.5px;color:var(--faint);margin-top:2px;line-height:1.5}
+.brow em{font-style:normal;font:600 10px var(--mono);color:var(--muted);margin-left:auto;white-space:nowrap;padding-top:2px}
+.brow.plain{padding:8px 6px}
+.bcard .fort{height:78px}
+.bcap{font-size:10.5px;color:var(--faint);margin-top:8px;line-height:1.6}
+.read-card h3{font-size:14px;margin-bottom:6px}
+.bdesc{font-size:11.5px;line-height:1.75;color:var(--muted);margin:0}
+@media(max-width:1020px){.bento{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.bento{grid-template-columns:1fr}}
+
+/* 首页按现有 overview 结构还原 */
+.ov-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px 36px;padding:14px 4px 0;flex-wrap:wrap}
+.ov-date{display:flex;align-items:center;gap:14px}
+.ov-date b{font:600 56px/1 var(--sans);letter-spacing:-.05em}
+.ov-date span{display:block;font-size:14px;font-weight:650;line-height:1.4}
+.ov-date small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+.ov-status{font-size:12.5px;color:var(--muted);line-height:1.85;margin-top:14px;max-width:70ch}
+.ov-status b{color:var(--ink);font-weight:650}
+.ov-foot{max-width:100%;min-width:0;overflow-x:auto;padding-bottom:18px;scrollbar-width:none}
+.ov-foot::-webkit-scrollbar{display:none}
+.ov-foot-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:11px;color:var(--muted);margin-bottom:8px}
+.ov-foot-head small{font:10px var(--mono);color:var(--faint)}
+.ov-foot-grid{display:flex;gap:5px;width:max-content;max-width:100%}
+.fc{position:relative;width:22px;flex:none;height:32px;border-radius:8px;background:var(--surface-2);display:block}
+.fc i{display:none}
+.fc.l0{background:var(--cal0,#f1f5f9)}
+.fc.l1{background:var(--cal1)} .fc.l2{background:var(--cal2)} .fc.l3{background:var(--cal3)} .fc.l4{background:var(--cal4)} .fc.l5{background:var(--cal5)}
+.fc.today{background:transparent;border:1.6px solid var(--ink);box-shadow:none}
+.fc small{position:absolute;left:0;right:0;bottom:-16px;text-align:center;font:9.5px var(--mono);color:var(--muted)}
+.fc.today small{color:var(--ink);font-weight:600}
+.ov-foot{padding-bottom:14px}
+.ov-stats{display:grid;grid-template-columns:repeat(5,1fr);margin-top:18px;padding:16px 4px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ov-stats a{display:flex;flex-direction:column;gap:3px;padding:2px 16px;border-left:1px solid var(--line);min-width:0}
+.ov-stats a:first-child{border-left:0;padding-left:4px}
+.ov-stats span{font-size:11px;color:var(--muted);font-weight:550}
+.ov-stats b{font:600 27px/1.15 var(--sans);letter-spacing:-.04em}
+.ov-stats small{font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-stats .has-unread b{color:var(--primary-2)}
+.ov-main{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:28px;margin-top:22px;align-items:start}
+.ov-tabs{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:8px;padding:0 2px}
+.ov-tabs h2{font-size:15px;font-weight:700}
+.ov-seg{display:flex;gap:3px}
+.ov-seg button{height:29px;padding:0 11px;border-radius:999px;font-size:11.5px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:4px}
+.ov-seg button:hover{background:var(--surface-2)}
+.ov-seg button.on{background:var(--primary-soft);color:var(--primary-2)}
+.ov-seg button span{font:10px var(--mono);opacity:.65}
+.ov-rows{display:flex;flex-direction:column}
+.ov-row{border-bottom:1px solid var(--line)}
+.ov-row summary{display:grid;grid-template-columns:126px minmax(0,1fr) auto;gap:10px;align-items:start;padding:13px 6px;border-radius:16px;cursor:pointer;list-style:none;transition:background .16s}
+.ov-row summary::-webkit-details-marker{display:none}
+.ov-row summary:hover{background:color-mix(in srgb,var(--surface) 78%,transparent)}
+.ov-row[open] summary{background:color-mix(in srgb,var(--surface) 78%,transparent);border-radius:16px 16px 0 0}
+.ov-code{display:inline-flex;align-items:center;gap:7px;font:11px var(--mono);color:var(--muted);padding-top:2px;white-space:nowrap}
+.ic2{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ic2 svg{width:13px;height:13px}
+.ic2.task{background:var(--primary-soft);color:var(--primary-2)}
+.ic2.issue{background:var(--accent-soft);color:var(--accent-2)}
+.ic2.mail{background:var(--surface-2);color:var(--muted)}
+.ov-title{display:block;font-size:13.5px;font-weight:600;line-height:1.65;letter-spacing:-.005em;padding-right:8px}
+.ov-hint{display:block;font-size:11px;color:var(--muted);margin-top:2px;line-height:1.55}
+.ov-due{font:11px var(--mono);color:var(--muted);white-space:nowrap;padding-top:4px}
+.ov-due.hot{color:var(--primary-2);font-weight:600}
+.ov-extra{padding:2px 16px 14px 148px}
+.ov-extra p{font-size:12px;line-height:1.75;color:var(--muted);margin-bottom:9px}
+.ov-extra .track{height:6px;max-width:230px;margin-bottom:10px}
+.ov-extra-foot{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ov-extra-foot small{font:10.5px var(--mono);color:var(--faint)}
+.ov-extra-foot a{font-size:11.5px;font-weight:600;color:var(--primary-2)}
+.ov-side-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;padding:0 2px}
+.ov-side-head h2{font-size:15px;font-weight:700}
+.ov-side-head a{font-size:11.5px;font-weight:600;color:var(--primary-2)}
+.ov-sched{background:color-mix(in srgb,var(--surface) 80%,transparent);border-radius:24px;padding:17px 16px 14px;box-shadow:var(--shadow-sm)}
+.ov-wk{display:flex;align-items:center;gap:3px}
+.ov-wk button{width:24px;height:24px;border-radius:50%;font-size:13px;color:var(--muted);display:grid;place-items:center}
+.ov-wk button:hover{background:var(--surface-2);color:var(--ink)}
+.ov-wk .today-btn{width:auto;border-radius:999px;padding:0 9px;font-size:10.5px;font-weight:600;color:var(--muted)}
+.ov-week{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.ov-week button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 7px;border-radius:14px;color:var(--muted)}
+.ov-week button:hover{background:var(--surface-2)}
+.ov-week small{font:10px var(--sans)}
+.ov-week b{font:600 12.5px var(--mono);color:var(--ink-2)}
+.ov-week i{width:4px;height:4px;border-radius:50%;background:transparent;display:block}
+.ov-week i.has{background:var(--primary)}
+.ov-week button.on{background:var(--primary-soft)}
+.ov-week button.on b{color:var(--primary-2)}
+.ov-week button.today b{color:var(--ink)}
+.ov-sched-empty{font-size:12px;color:var(--muted);padding:16px 4px 10px;line-height:1.7}
+.ov-sched-foot{font:10.5px var(--mono);color:var(--faint);padding-top:10px;border-top:1px solid var(--line)}
+.ov-docs{margin-top:30px}
+.ov-docs-grid{display:grid;grid-template-columns:1fr 1fr 1.05fr;gap:22px;align-items:start}
+.ov-doc-group{display:flex;flex-direction:column}
+.ov-doc-label{font:10.5px var(--mono);color:var(--faint);margin:0 4px 6px}
+.ov-note{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:9px 6px;border-radius:12px;border-bottom:1px solid var(--line)}
+.ov-note:last-child{border-bottom:0}
+.ov-note:hover{background:color-mix(in srgb,var(--surface) 78%,transparent)}
+.ov-note span{font-size:12.5px;font-weight:600;line-height:1.6}
+.ov-note small{font:10px var(--mono);color:var(--faint);white-space:nowrap;flex:none}
+.ov-learn{display:flex;flex-direction:column;gap:6px;background:color-mix(in srgb,var(--surface) 82%,transparent);border-radius:22px;padding:16px 18px;box-shadow:var(--shadow-sm);transition:transform .16s var(--ease)}
+.ov-learn:hover{transform:translateY(-2px)}
+.ov-learn small{font:10.5px var(--mono);color:var(--muted)}
+.ov-learn b{font-size:14px;font-weight:650;line-height:1.5}
+.ov-learn span{font-size:12px;color:var(--muted);line-height:1.75}
+.ov-learn em{font-style:normal;font-size:11.5px;font-weight:600;color:var(--primary-2);margin-top:2px}
+@media(max-width:1020px){.ov-main{grid-template-columns:1fr}.ov-docs-grid{grid-template-columns:1fr 1fr}.ov-learn{grid-column:1/-1}}
+@media(max-width:720px){.ov-foot{padding-top:2px}.ov-foot-grid .fc{width:20px}.ov-stats{grid-template-columns:repeat(3,1fr);row-gap:14px}.ov-stats a:nth-child(4){border-left:0;padding-left:4px}.ov-row summary{grid-template-columns:96px minmax(0,1fr) auto}.ov-extra{padding-left:16px}.ov-docs-grid{grid-template-columns:1fr}.ov-date b{font-size:44px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="topin">
+    <a class="brand" href="#home" aria-label="Almanac 首页">
+      <span class="brandmark"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.2a6.8 6.8 0 0 1 6.8 6.8H3.2A6.8 6.8 0 0 1 10 3.2Z"/><path d="M2.8 13h14.4M5.8 16.4h8.4"/></svg></span>
+      Almanac
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="#home" data-nav="home">首页</a>
+      <a href="#tasks" data-nav="tasks">任务<small>1</small></a>
+      <a href="#docs" data-nav="docs">文档</a>
+      <a href="#review" data-nav="review">回顾</a>
+      <a href="#mail" data-nav="mail">邮件<small>293</small></a>
+    </nav>
+    <div class="topr">
+      <button class="roundbtn" id="paletteBtn" aria-label="搜索或跳转（Ctrl K）"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4 4"/></svg></button>
+      <button class="roundbtn" id="helpBtn" aria-label="快捷键" style="font:600 14px var(--mono)">?</button>
+      <button class="assist" id="assistBtn"><i></i>助手</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= 首页 ================= -->
+  <section class="screen on" id="home" data-screen="home">
+    <div class="ov-head">
+      <div class="ov-headline">
+        <div class="ov-date">
+          <b>29</b>
+          <div><span>12 月 · 星期二</span><small>已记录 29 天</small></div>
+        </div>
+        <p class="ov-status">今天已记录 <b>0</b> 条，昨日 <b>163</b> 条；<b>1</b> 项任务进行中，<b>3</b> 件邮件待办，<b>3</b> 封未读邮件，<b>2</b> 个问题待跟进。</p>
+      </div>
+      <div class="ov-foot">
+        <div class="ov-foot-head"><span>近 14 天记录</span><small>10 天有记录</small></div>
+        <div class="ov-foot-grid" aria-label="近 14 天记录">
+          <span class="fc l3"><i></i><small>16</small></span>
+          <a class="fc l3" href="#day" title="12 月 17 日 · 17 条"><i></i></a>
+          <a class="fc l2" href="#day" title="12 月 18 日 · 11 条"><i></i></a>
+          <span class="fc l0"><i></i></span>
+          <span class="fc l0"><i></i></span>
+          <a class="fc l5" href="#day" title="12 月 21 日 · 82 条"><i></i></a>
+          <a class="fc l5" href="#day" title="12 月 22 日 · 90 条"><i></i></a>
+          <span class="fc l0"><i></i></span>
+          <a class="fc l4" href="#day" title="12 月 24 日 · 47 条"><i></i></a>
+          <a class="fc l4" href="#day" title="12 月 25 日 · 62 条"><i></i></a>
+          <span class="fc l0"><i></i></span>
+          <span class="fc l0"><i></i></span>
+          <a class="fc l5" href="#day" title="12 月 28 日 · 163 条"><i></i></a>
+          <span class="fc l0 today" title="12 月 29 日 · 今天"><i></i><small>29</small></span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="ov-stats" aria-label="工作概况">
+      <a href="#day"><span>今日流水</span><b>0</b><small>昨日 163 条</small></a>
+      <a href="#tasks"><span>进行中任务</span><b>1</b><small>12-31 到期</small></a>
+      <a href="#mail"><span>邮件待办</span><b>3</b><small>共 293 封邮件</small></a>
+      <a href="#mail" class="has-unread"><span>未读邮件</span><b>3</b><small>待查看</small></a>
+      <a href="#issues"><span>待跟进问题</span><b>2</b><small>共 22 个问题</small></a>
+    </nav>
+
+    <div class="ov-main">
+      <section class="ov-work">
+        <div class="ov-tabs">
+          <h2>工作清单</h2>
+          <div class="ov-seg" id="workSeg">
+            <button class="on" data-wkind="all">全部<span>6</span></button>
+            <button data-wkind="task">任务<span>1</span></button>
+            <button data-wkind="mail">邮件<span>3</span></button>
+            <button data-wkind="issue">问题<span>2</span></button>
+          </div>
+        </div>
+        <div class="ov-rows" id="workRows">
+          <details class="ov-row k-issue" data-kind="issue">
+            <summary>
+              <span class="ov-code"><span class="ic2 issue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.6v5.2M12 16.3v.1"/></svg></span>12/21</span>
+              <span class="ov-body"><span class="ov-title">Kafka node-role 在节点 IP 上连上了但找不到持有端口的 kafka.Kafka 进程</span><span class="ov-hint">配置审计平台 · 进行中</span></span>
+              <span class="ov-due">12/21</span>
+            </summary>
+            <div class="ov-extra"><p>端口与进程匹配：脚本能看见监听却读不到 /proc/&lt;pid&gt;/fd，误报没找到。</p><div class="ov-extra-foot"><small>进行中 · 配置审计平台</small><a href="#issues">打开问题 ↗</a></div></div>
+          </details>
+          <details class="ov-row k-issue" data-kind="issue">
+            <summary>
+              <span class="ov-code"><span class="ic2 issue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.6v5.2M12 16.3v.1"/></svg></span>12/22</span>
+              <span class="ov-body"><span class="ov-title">Kafka 新脚本输出格式与审计约定的来源分组不一致</span><span class="ov-hint">配置审计平台 · 进行中</span></span>
+              <span class="ov-due">12/22</span>
+            </summary>
+            <div class="ov-extra"><p>审计报「采集数据不是按来源分组的格式」，需要脚本按来源分组输出。</p><div class="ov-extra-foot"><small>进行中 · 配置审计平台</small><a href="#issues">打开问题 ↗</a></div></div>
+          </details>
+          <details class="ov-row k-task" data-kind="task">
+            <summary>
+              <span class="ov-code"><span class="ic2 task"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="5.5" width="15" height="14" rx="3.5"/><path d="M8 3.6v3.4M16 3.6v3.4M8.4 11.4l2.2 2.2 4.6-4.6"/></svg></span>T-001</span>
+              <span class="ov-body"><span class="ov-title">配置审计平台：采集部分</span><span class="ov-hint">预发跑通入口与数据库六项审计</span></span>
+              <span class="ov-due hot">12/31 · 还剩 2 天</span>
+            </summary>
+            <div class="ov-extra"><p>功能已经冻结，之后只修缺陷。数据库采集 API 等学通提供。</p><div class="track"><i style="width:78%"></i></div><div class="ov-extra-foot"><small>T-001 · 已完成 32/41 项 · 78%</small><a href="#task">打开任务 ↗</a></div></div>
+          </details>
+          <details class="ov-row k-mail" data-kind="mail">
+            <summary>
+              <span class="ov-code"><span class="ic2 mail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="4"/><path d="m4.5 8 7.5 5.4L19.5 8"/></svg></span>邮件 12/25</span>
+              <span class="ov-body"><span class="ov-title">请查看新员工苏桐渤的新人成长第一阶段计划</span><span class="ov-hint">截止 · 从邮件识别</span></span>
+              <span class="ov-due">还剩 8 天</span>
+            </summary>
+            <div class="ov-extra"><p>从邮件中识别出的待办，打开邮件查看原文与上下文。</p><div class="ov-extra-foot"><small>邮件 12/25 · 截止 2027-01-06</small><a href="#mail">打开邮件 ↗</a></div></div>
+          </details>
+          <details class="ov-row k-mail" data-kind="mail">
+            <summary>
+              <span class="ov-code"><span class="ic2 mail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="4"/><path d="m4.5 8 7.5 5.4L19.5 8"/></svg></span>邮件 12/25</span>
+              <span class="ov-body"><span class="ov-title">社招新人入职培训延期申请</span><span class="ov-hint">截止 · 从邮件识别</span></span>
+              <span class="ov-due">还剩 22 天</span>
+            </summary>
+            <div class="ov-extra"><p>延期后的培训安排与需确认事项。</p><div class="ov-extra-foot"><small>邮件 12/25 · 截止 2027-01-20</small><a href="#mail">打开邮件 ↗</a></div></div>
+          </details>
+          <details class="ov-row k-mail" data-kind="mail">
+            <summary>
+              <span class="ov-code"><span class="ic2 mail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="4"/><path d="m4.5 8 7.5 5.4L19.5 8"/></svg></span>邮件 12/21</span>
+              <span class="ov-body"><span class="ov-title">请参加考试《2026 海康威视员工合规通识考试》</span><span class="ov-hint">截止 · 从邮件识别</span></span>
+              <span class="ov-due">还剩 33 天</span>
+            </summary>
+            <div class="ov-extra"><p>考试截止 2027-01-31，请在截止前完成。</p><div class="ov-extra-foot"><small>邮件 12/21 · 截止 2027-01-31</small><a href="#mail">打开邮件 ↗</a></div></div>
+          </details>
+        </div>
+      </section>
+
+      <aside class="ov-side">
+        <div class="ov-sched">
+          <div class="ov-side-head"><h2>日程</h2><span class="ov-wk"><button aria-label="上一周">‹</button><button aria-label="下一周">›</button><button class="today-btn">回到今天</button></span></div>
+          <div class="ov-week">
+            <button><small>三</small><b>23</b><i class="has"></i></button>
+            <button><small>四</small><b>24</b><i class="has"></i></button>
+            <button><small>五</small><b>25</b><i class="has"></i></button>
+            <button><small>六</small><b>26</b><i></i></button>
+            <button><small>日</small><b>27</b><i></i></button>
+            <button><small>一</small><b>28</b><i></i></button>
+            <button class="on today"><small>二</small><b>29</b><i></i></button>
+          </div>
+          <p class="ov-sched-empty">今天没有日程安排。</p>
+          <p class="ov-sched-foot">今天 · 0 场 · 本周共 3 场</p>
+        </div>
+      </aside>
+    </div>
+
+    <section class="ov-docs">
+      <div class="ov-side-head"><h2>资料</h2><a href="#docs">全部文档 ↗</a></div>
+      <div class="ov-docs-grid">
+        <div class="ov-doc-group">
+          <span class="ov-doc-label">常用资料</span>
+          <a class="ov-note" href="#read"><span>内网资料与常用链接索引</span><small>Wiki</small></a>
+          <a class="ov-note" href="#read"><span>12 月 24 日开发实践｜多来源选值、进程身份与 CSS 阴影</span><small>开发实践</small></a>
+        </div>
+        <div class="ov-doc-group">
+          <span class="ov-doc-label">最近笔记</span>
+          <a class="ov-note" href="#read"><span>Kafka 入口填的是 IP，为什么还报域名解析失败？</span><small>12-22</small></a>
+          <a class="ov-note" href="#read"><span>导航已经在最上层，为什么还看得见列表文字？</span><small>12-22</small></a>
+        </div>
+        <a class="ov-learn" href="#read">
+          <small>每日学习 · 12/21</small>
+          <b>Kafka 断连、进程权限、任务合并与启动条件</b>
+          <span>错误提示往往把观察和猜测写在了一起。客户端能观察到连接断开，至于对方是不是要求认证，还要找证据。</span>
+          <em>阅读 4 个问题 ↗</em>
+        </a>
+      </div>
+    </section>
+  </section>
+
+  <!-- ================= 任务列表 ================= -->
+  <section class="screen" id="tasks" data-screen="tasks">
+    <div class="head">
+      <div><h1>任务</h1><p class="desc">按状态分组；一条线从开始走到交付，节点、待决、子任务和进度都在一处。</p></div>
+      <div class="meta">进行中 1 · 已完成 0<br>数据截至 12-29 13:40</div>
+    </div>
+    <div class="seg" id="taskSeg"><button class="on" data-tfilter="all">全部<span>1</span></button><button data-tfilter="active">进行中<span>1</span></button><button data-tfilter="done">已完成<span>0</span></button></div>
+    <div class="subbar"><span class="muted" style="font-size:12px">按截止日期排序，最近的在最前</span><span class="grow"></span><a class="plainbtn small ghost" href="#issues">问题 2 →</a><a class="plainbtn small ghost" href="#checks">内容检查 8 →</a></div>
+
+    <div class="tlist">
+      <a class="trow" href="#task" data-tstatus="active">
+        <div>
+          <div class="id"><span>T-001 · 配置审计平台</span><span class="copy-chip" data-copy="T-001">复制编号</span><span class="pill mint"><span class="dot"></span>进行中</span></div>
+          <h2>配置审计平台：采集部分</h2>
+          <p class="ctx">先在预发跑通入口与数据库六项审计；功能已经冻结，之后只修缺陷。下一步：预发跑通入口与数据库六项审计。</p>
+          <div class="chips"><span class="pill">2026-11-19 起</span><span class="pill">10 组子任务</span><span class="pill">待决 7 项</span><span class="pill peach">还剩 2 天</span></div>
+        </div>
+        <div class="side2">
+          <div class="progressrow"><b>78%</b><span style="margin:0 0 0 6px">32 / 41 项</span></div>
+          <div class="track"><i></i></div>
+          <span>12-31 截止</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <!-- ================= 任务详情 ================= -->
+  <section class="screen" id="task" data-screen="task">
+    <a class="backpill" href="#tasks"><span aria-hidden="true">←</span> 任务</a>
+    <div class="tasksoft">
+      <div class="tasktop">
+        <div>
+          <div class="id">T-001 · 配置审计平台 · 2026-11-19 起 <span class="copy-chip" data-copy="T-001">复制编号</span></div>
+          <h2>配置审计平台：采集部分</h2>
+          <div class="taskmeta"><span class="pill mint"><span class="dot"></span>进行中</span><span class="pill peach">还剩 2 天</span><span class="pill">截止 2026-12-31</span></div>
+          <p class="ctx">先在预发跑通入口与数据库六项审计；功能已经冻结，之后只修缺陷。</p>
+        </div>
+        <div class="progress">
+          <div class="num"><b>78%</b><span>32 / 41 项完成</span></div>
+          <div class="track"><i></i></div>
+          <div class="dt"><span>11-19 开始</span><span>12-31 截止</span></div>
+        </div>
+      </div>
+      <div class="tasknav" id="taskNav" style="margin-top:22px;padding-top:18px;border-top:1px solid var(--line)">
+        <button class="on" data-tpane="sub">子任务 10 组</button>
+        <button data-tpane="nodes">节点 6</button>
+        <button data-tpane="pending">待决 7</button>
+        <button data-tpane="notes">资料与备注</button>
+        <button data-tpane="flow">相关流水</button>
+        <button data-tpane="related">相关问题 2</button>
+      </div>
+    </div>
+
+    <div class="taskpane on" data-tp="sub">
+      <div class="blk" style="padding-top:18px">
+        <div class="st done"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m2.4 6.4 2.3 2.3 4.9-5"/></svg></span><span class="txt">原型与采集展示（已完成）</span><span class="n">3 / 3</span></div>
+        <div class="st done"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m2.4 6.4 2.3 2.3 4.9-5"/></svg></span><span class="txt">对接各服务组，拿到终版审计值和采集方式，抽象采集流程</span><span class="n">3 / 3</span></div>
+        <div class="st"><span class="box"></span><span class="txt">Kafka 采集接入（MySQL 要等数据库组接口，先做这个）<br><small style="color:var(--faint);font-size:11px">子项：连接与认证 5/5 · 元数据 3/4 · 采集 3/4</small></span><span class="n">11 / 13</span></div>
+        <div class="st"><span class="box"></span><span class="txt">执行器接口 v2、凭据录入、多执行器</span><span class="n">7 / 8</span></div>
+        <div class="st"><span class="box"></span><span class="txt">MySQL 采集接入（改由数据库组 API 提供，等接口）</span><span class="n">6 / 7</span></div>
+        <div class="st"><span class="box"></span><span class="txt">12-15 会议修改项（本轮负责）</span><span class="n">2 / 3</span></div>
+        <div class="st"><span class="box"></span><span class="txt">对接学通提供的数据库采集 API（12-24 前提供）</span><span class="n">0 / 1</span></div>
+        <div class="st"><span class="box"></span><span class="txt">采集完成后提供信号，让审计部分能开始执行</span><span class="n">0 / 1</span></div>
+        <div class="st"><span class="box"></span><span class="txt">等坤鹏做完另一部分、项目完整后，开始各服务审计需求</span><span class="n">0 / 1</span></div>
+        <div class="st"><span class="box"></span><span class="txt">待改（不急）：采集结果改存 MongoDB</span><span class="n">0 / 1</span></div>
+      </div>
+    </div>
+
+    <div class="taskpane" data-tp="nodes">
+      <div class="task-cols2">
+        <div class="blk">
+          <h3>节点 <small>时间线</small></h3>
+          <div class="tl">
+            <div class="tlx done"><time>11-19</time><div class="tt">接到配置审计平台采集部分的任务</div><small>11-24 补建任务文件</small></div>
+            <div class="tlx done"><time>12-24</time><div class="tt">学通提供数据库采集 API 供平台对接</div></div>
+            <div class="tlx done"><time>12-25</time><div class="tt">功能冻结，之后只修缺陷</div></div>
+            <div class="tlx next"><time>12-30</time><div class="tt">预发跑通入口与数据库六项审计</div><small>下一个节点 · 明天</small></div>
+            <div class="tlx"><time>12-31</time><div class="tt">十二月底交付初版</div><small>新人成长计划第一阶段结束</small></div>
+            <div class="tlx"><time>01-06</time><div class="tt">提交第一阶段小结</div><small>流程节点，逾期系统自动提交</small></div>
+          </div>
+        </div>
+        <div class="blk">
+          <h3>进度说明 <small>10 组里 5 组已动</small></h3>
+          <div class="qs">
+            <p><b>1</b><span>已完成的两组直接交付；剩下 8 组里 3 组只差收尾。</span></p>
+            <p><b>2</b><span>12-30 预发验收通过后，12-31 可交付初版。</span></p>
+            <p><b>3</b><span>数据库 API 验收放在 01-06 小结前，不影响初版。</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="taskpane" data-tp="pending">
+      <div class="task-cols2">
+        <div class="blk">
+          <h3>待决 <small>7 项 · 显示前 4 项</small></h3>
+          <div class="qs">
+            <p><b>1</b><span>采集快照是否原样保存原始产出（倾向保存，判定仍用解析后的值）</span></p>
+            <p><b>2</b><span>生产环境的 MongoDB 由谁提供</span></p>
+            <p><b>3</b><span>海外跳板机实际能访问哪些区域（先默认负责 cn 以外的所有区域）</span></p>
+            <p><b>4</b><span>生产跳板机 <code class="mono" style="font-size:11.5px">10.220.200.2</code> 的 ssh 和 coreutils 版本，决定安装脚本要不要兼容老版本命令选项</span></p>
+          </div>
+        </div>
+        <div class="blk">
+          <h3>怎么处理待决 <small>约 12-30 对齐</small></h3>
+          <div class="sidecard" style="margin:0"><p style="font-size:12.5px;line-height:1.85;color:var(--muted)">待决事项不阻塞当前开发，但会影响预发验收。12-30 验收前和坤鹏、学通各对一次，把「倾向」落成决定并写回任务资料。</p></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="taskpane" data-tp="notes">
+      <div class="task-cols2">
+        <div class="blk"><h3>资料 <small>文档</small></h3>
+          <div class="daycontent" style="padding:20px 22px"><p style="font-size:13.5px;line-height:1.9;color:var(--ink-2)">采集部分负责把各服务配置抓回来并按对象组装版本化快照。当前只做 Kafka 与 MySQL 两类，走执行器接口 v2；凭据由执行器侧保存，Almanac 只读任务与结果。</p><p style="font-size:13.5px;line-height:1.9;color:var(--ink-2);margin-top:10px">相关设计见 <a href="#read" style="color:var(--primary-2);font-weight:600">采集器接口与部署</a>。</p></div>
+        </div>
+        <div class="blk"><h3>相关文档 <small>3 篇</small></h3>
+          <div class="noteslist">
+            <a href="#read"><span>采集器接口 v2 任务书</span><small>任务书</small></a>
+            <a href="#read"><span>MySQL 测试机部署</span><small>README</small></a>
+            <a href="#read"><span>12 月 24 日开发实践</span><small>12-24</small></a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="taskpane" data-tp="flow">
+      <div class="task-cols2">
+        <div class="blk"><h3>流水里提到这个任务 <small>最近 6 条</small></h3>
+          <div class="evt"><time>12-28</time><span>采集器接口 v2 联调，Kafka 侧通过，MySQL 等学通接口。<span class="pill" style="height:20px;font-size:10px;margin-left:6px">done</span></span></div>
+          <div class="evt"><time>12-25</time><span>功能冻结，之后只修缺陷。<span class="pill" style="height:20px;font-size:10px;margin-left:6px">decision</span></span></div>
+          <div class="evt"><time>12-24</time><span>学通提供数据库采集 API 供平台对接。<span class="pill" style="height:20px;font-size:10px;margin-left:6px">meeting</span></span></div>
+          <div class="evt"><time>12-22</time><span>Kafka 新脚本输出格式与审计约定不一致，记为问题。<span class="pill" style="height:20px;font-size:10px;margin-left:6px">bug</span></span></div>
+          <div class="evt"><time>12-21</time><span>Kafka 端口与进程匹配，脚本改从 /proc 读 fd。<span class="pill" style="height:20px;font-size:10px;margin-left:6px">learn</span></span></div>
+        </div>
+        <div class="blk"><h3>点击跳到当天 <small>日志</small></h3>
+          <div class="noteslist"><a href="#day"><span>12 月 28 日</span><small>163 条</small></a><a href="#day"><span>12 月 25 日</span><small>62 条</small></a><a href="#day"><span>12 月 24 日</span><small>47 条</small></a></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="taskpane" data-tp="related">
+      <div class="blk" style="padding-top:14px">
+        <div class="issue-list">
+          <a class="irow" href="#issues"><span class="pill peach">进行中</span><div><div class="main">Kafka node-role 在节点 IP 上连上了，但找不到持有端口的 kafka.Kafka 进程</div><div class="sub">配置审计平台 · 12-21</div></div><time>12-21</time></a>
+          <a class="irow" href="#issues"><span class="pill peach">进行中</span><div><div class="main">Kafka 新脚本输出格式与审计约定的来源分组格式不一致</div><div class="sub">配置审计平台 · 12-22</div></div><time>12-22</time></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 问题 ================= -->
+  <section class="screen" id="issues" data-screen="issues">
+    <div class="head">
+      <div><h1>问题</h1><p class="desc">排查超过一次、有根因分析的问题单独成文，按状态分组。</p></div>
+      <div class="meta">进行中 2 · 已解决按日期归档<br><a href="#tasks" style="color:var(--primary-2);font-weight:600">← 任务</a></div>
+    </div>
+    <div class="subh">进行中 <small>2</small></div>
+    <div class="issue-list">
+      <a class="irow" href="#read"><span class="pill peach"><span class="dot"></span>进行中</span><div><div class="main">Kafka node-role 在节点 IP 上连上了，但找不到持有端口的 kafka.Kafka 进程</div><div class="sub">配置审计平台 · 端口与进程匹配 · 关联 T-001</div></div><time>12-21 更新</time></a>
+      <a class="irow" href="#read"><span class="pill peach"><span class="dot"></span>进行中</span><div><div class="main">Kafka 新脚本输出格式与审计约定的来源分组格式不一致</div><div class="sub">配置审计平台 · 审计报「采集数据不是按来源分组的格式」 · 关联 T-001</div></div><time>12-22 更新</time></a>
+    </div>
+    <div class="subh">已解决 <small>20</small></div>
+    <div class="issue-list">
+      <a class="irow" href="#read"><span class="pill mint">已解决</span><div><div class="main">Kafka 入口填的是 IP，为什么还报域名解析失败？</div><div class="sub">采集器认不出节点清单里的域名 · 12-22 记录</div></div><time>12-22</time></a>
+      <a class="irow" href="#read"><span class="pill mint">已解决</span><div><div class="main">导航已经在最上层，为什么还看得见列表文字？</div><div class="sub">父级 transform 造出新的层叠上下文 · 12-22 记录</div></div><time>12-22</time></a>
+    </div>
+  </section>
+
+  <!-- ================= 内容检查 ================= -->
+  <section class="screen" id="checks" data-screen="checks">
+    <div class="head">
+      <div><h1>内容检查</h1><p class="desc">按文件分组列出规范问题，错误优先，点文件名跳到原文。</p></div>
+      <div class="meta">213 错误 · 28 提醒<br><a href="#tasks" style="color:var(--primary-2);font-weight:600">← 任务</a></div>
+    </div>
+    <div class="lint-list">
+      <div class="lrow"><div><div class="file">learning/daily/2026-12-24.md</div><div class="msg"><span class="level err">error</span>每日学习缺少「今日问题」小节</div></div><div class="meta">L12 · 12-24</div></div>
+      <div class="lrow"><div><div class="file">tasks/audit-collection.md</div><div class="msg"><span class="level warn">warn</span>跨仓库目标不存在：config-audit-backend:docs/采集设计/04-采集器接口与部署.md</div></div><div class="meta">L147</div></div>
+      <div class="lrow"><div><div class="file">daily/2026/2026-12-28.md</div><div class="msg"><span class="level warn">warn</span>标签 counsel 不在词表里</div></div><div class="meta">L64</div></div>
+      <div class="lrow"><div><div class="file">daily/2026/2026-12-29.md</div><div class="msg"><span class="level err">error</span>流水时间 14:05 晚于当前时间</div></div><div class="meta">L224 · 待写</div></div>
+    </div>
+  </section>
+
+  <!-- ================= 文档 ================= -->
+  <section class="screen" id="docs" data-screen="docs">
+    <div class="head">
+      <div><h1>文档</h1><p class="desc">笔记、每日学习、周报月报和问题，按原文组织；能搜、能按状态与分类筛、能标已读。</p></div>
+      <div class="meta">共 1 003 篇 · 未读 12<br>索引自动重建</div>
+    </div>
+    <div class="dtools">
+      <div class="chips" id="docChips"><button class="on" data-dcat="all">全部</button><button data-dcat="note">笔记</button><button data-dcat="daily">每日学习</button><button data-dcat="report">周报月报</button><button data-dcat="issue">问题</button></div>
+      <label class="dsearchwrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4 4"/></svg><input id="docSearch" type="search" placeholder="搜索标题、摘要或关键词" aria-label="搜索文档"></label>
+    </div>
+    <div class="dfilters">
+      <select id="docRead" aria-label="阅读状态"><option value="">全部阅读状态</option><option value="unread">未读</option><option value="read">已读</option></select>
+      <select id="docArea" aria-label="领域"><option value="">全部领域</option><option>开发实践</option><option>工具</option><option>周报</option></select>
+      <label class="checkline"><input type="checkbox" id="docPinned"> 仅看置顶</label>
+      <button class="plainbtn small ghost" id="docClear" type="button">清除筛选</button>
+      <span class="rescount" id="docCount">8 篇</span>
+    </div>
+
+    <div class="dgroup">
+      <h2>置顶与常用 <span>3 篇</span></h2>
+      <a class="drow docrow" href="#read" data-cat="note" data-read="read" data-pin="1" data-area="工具">
+        <div><span class="dt">内网资料与常用链接索引</span><div class="ex">发布流程、回滚清单、开发环境配置手册和排查慢查询的步骤，放在最顺手的位置。</div><div class="tags"><span class="tag pin">已置顶</span><span class="tag">Wiki</span><span class="tag">工具</span></div></div>
+        <div class="when">常用</div>
+      </a>
+      <a class="drow docrow" href="#read" data-cat="daily" data-read="unread" data-area="开发实践">
+        <div><span class="dt">12 月 21 日开发实践｜Kafka 断连、进程权限、任务合并与启动条件</span><div class="ex">错误提示往往把观察和猜测写在了一起。客户端能观察到连接断开，至于对方是不是要求认证，还要找证据。</div><div class="tags"><span class="tag unread">未读 · 4 个问题</span><span class="tag">开发实践</span><span class="tag">Kafka</span><span class="tag">Linux</span></div></div>
+        <div class="when">12-22 更新</div>
+      </a>
+      <a class="drow docrow" href="#read" data-cat="daily" data-read="read" data-area="开发实践" data-pin="1">
+        <div><span class="dt">12 月 24 日开发实践｜多来源选值、进程身份与 CSS 阴影</span><div class="ex">采集脚本改成单来源输出、后端按对象组装版本化快照，还有一次看似「加了光晕」实际却画出硬边圆环的样式修改。</div><div class="tags"><span class="tag pin">已置顶</span><span class="tag">开发实践</span><span class="tag">配置审计</span><span class="tag">CSS</span></div></div>
+        <div class="when">12-28 更新</div>
+      </a>
+    </div>
+
+    <div class="dgroup">
+      <h2>最近更新 <span>按更新时间倒序</span></h2>
+      <a class="drow docrow" href="#read" data-cat="note" data-read="unread" data-area="开发实践">
+        <div><span class="dt">Kafka 入口填的是 IP，为什么还报域名解析失败？</span><div class="ex">初始地址只负责让客户端进门，客户端拿到节点清单后还可能去连别的地址，采集器认不出清单里的域名。</div><div class="tags"><span class="tag unread">未读</span><span class="tag">开发实践</span><span class="tag">Kafka</span></div></div>
+        <div class="when">12-22</div>
+      </a>
+      <a class="drow docrow" href="#read" data-cat="note" data-read="unread" data-area="开发实践">
+        <div><span class="dt">导航已经在最上层，为什么还看得见列表文字？</span><div class="ex">层叠上下文不是只看 z-index，父级的 transform、opacity 和 isolation 都会先造出一个新的排序范围。</div><div class="tags"><span class="tag unread">未读</span><span class="tag">开发实践</span><span class="tag">CSS</span></div></div>
+        <div class="when">12-22</div>
+      </a>
+      <a class="drow docrow" href="#read" data-cat="report" data-read="read" data-area="周报">
+        <div><span class="dt">2026-W52 周报（12-21 ~ 12-27）</span><div class="ex">本周主线是采集器接口 v2 的联调与收尾，同时把 Almanac 的整理页和文档入口收拢到一条线上。</div><div class="tags"><span class="tag">周报</span></div></div>
+        <div class="when">周报</div>
+      </a>
+      <a class="drow docrow" href="#read" data-cat="report" data-read="read" data-area="周报">
+        <div><span class="dt">2026 年 11 月月报</span><div class="ex">十一月接手配置审计平台采集部分，完成原型、接口对齐与首轮 Kafka 采集脚本。</div><div class="tags"><span class="tag">月报</span></div></div>
+        <div class="when">月报</div>
+      </a>
+      <a class="drow docrow" href="#issues" data-cat="issue" data-read="unread" data-area="开发实践">
+        <div><span class="dt">Kafka node-role 在节点 IP 上连上了，但找不到持有端口的 kafka.Kafka 进程</span><div class="ex">端口与进程匹配：脚本能看见监听却读不到 /proc/&lt;pid&gt;/fd，误报没找到。</div><div class="tags"><span class="tag unread">未读</span><span class="tag">问题</span></div></div>
+        <div class="when">12-21</div>
+      </a>
+    </div>
+    <p class="muted" id="docEmpty" style="display:none;padding:30px 0;text-align:center">没有匹配的文档。</p>
+  </section>
+
+  <!-- ================= 回顾 ================= -->
+  <section class="screen" id="review" data-screen="review">
+    <div class="head">
+      <div><h1>回顾</h1><p class="desc">点一天进当天的整理和流水；右侧一列是周报入口，日程从邮件里识别。</p></div>
+      <div class="meta">2026 年 12 月 · 21 天有记录<br>4 966 条 · 月报未生成</div>
+    </div>
+    <div class="seg" id="revSeg"><button class="on" data-rmode="days">日志<span>21</span></button><button data-rmode="schedule">日程<span>10</span></button></div>
+
+    <div class="revpane on" data-rp="days">
+      <div class="calcard">
+        <div>
+          <div class="monthline">
+            <div class="mnav"><button aria-label="上个月">‹</button><b>2026 年 12 月</b><button aria-label="下个月">›</button></div>
+            <div class="legend">少 <i style="background:var(--cal1)"></i><i style="background:var(--cal2)"></i><i style="background:var(--cal3)"></i><i style="background:var(--cal4)"></i><i style="background:var(--cal5)"></i> 多</div>
+          </div>
+          <div class="cal2">
+            <span></span><span class="wd">一</span><span class="wd">二</span><span class="wd">三</span><span class="wd">四</span><span class="wd">五</span><span class="wd">六</span><span class="wd">日</span><span class="wd">周报</span>
+
+            <span class="wk">W49</span>
+            <a class="ccell h4" href="#day"><span class="hd"><span class="d">30</span><span class="c">62</span></span><span class="dots"><i></i><i></i><i></i></span></a>
+            <a class="ccell h3" href="#day"><span class="hd"><span class="d">1</span><span class="c">56</span></span></a>
+            <a class="ccell h2" href="#day"><span class="hd"><span class="d">2</span><span class="c">41</span></span></a>
+            <a class="ccell h5" href="#day"><span class="hd"><span class="d">3</span><span class="c">152</span></span></a>
+            <a class="ccell h4" href="#day"><span class="hd"><span class="d">4</span><span class="c">70</span></span></a>
+            <span class="ccell blank"><span class="hd"><span class="d">5</span></span></span>
+            <span class="ccell blank"><span class="hd"><span class="d">6</span></span></span>
+            <a class="wsum" href="#read"><b>W49</b><small>403 条</small></a>
+
+            <span class="wk">W50</span>
+            <a class="ccell h3" href="#day"><span class="hd"><span class="d">7</span><span class="c">56</span></span></a>
+            <a class="ccell h5" href="#day"><span class="hd"><span class="d">8</span><span class="c">88</span></span></a>
+            <a class="ccell h5" href="#day"><span class="hd"><span class="d">9</span><span class="c">93</span></span></a>
+            <a class="ccell h4" href="#day"><span class="hd"><span class="d">10</span><span class="c">72</span></span></a>
+            <a class="ccell h1" href="#day"><span class="hd"><span class="d">11</span><span class="c">23</span></span></a>
+            <span class="ccell blank"><span class="hd"><span class="d">12</span></span></span>
+            <span class="ccell blank"><span class="hd"><span class="d">13</span></span></span>
+            <a class="wsum" href="#read"><b>W50</b><small>465 条</small></a>
+
+            <span class="wk">W51</span>
+            <a class="ccell h1" href="#day"><span class="hd"><span class="d">14</span><span class="c">32</span></span></a>
+            <a class="ccell h2" href="#day"><span class="hd"><span class="d">15</span><span class="c">43</span></span></a>
+            <a class="ccell h1" href="#day"><span class="hd"><span class="d">16</span><span class="c">27</span></span></a>
+            <a class="ccell h1" href="#day"><span class="hd"><span class="d">17</span><span class="c">31</span></span></a>
+            <a class="ccell h2" href="#day"><span class="hd"><span class="d">18</span><span class="c">52</span></span></a>
+            <span class="ccell blank"><span class="hd"><span class="d">19</span></span></span>
+            <span class="ccell blank"><span class="hd"><span class="d">20</span></span></span>
+            <a class="wsum" href="#read"><b>W51</b><small>238 条</small></a>
+
+            <span class="wk">W52</span>
+            <a class="ccell h4" href="#day"><span class="hd"><span class="d">21</span><span class="c">82</span></span><span class="dots"><i></i><i></i><i></i></span></a>
+            <a class="ccell h4" href="#day"><span class="hd"><span class="d">22</span><span class="c">90</span></span><span class="dots"><i></i><i></i></span></a>
+            <a class="ccell h1" href="#day"><span class="hd"><span class="d">23</span><span class="c">1</span></span></a>
+            <a class="ccell h2" href="#day"><span class="hd"><span class="d">24</span><span class="c">47</span></span><span class="dots"><i></i><i></i></span></a>
+            <a class="ccell h3" href="#day"><span class="hd"><span class="d">25</span><span class="c">62</span></span><span class="dots"><i></i></span></a>
+            <span class="ccell blank"><span class="hd"><span class="d">26</span></span></span>
+            <span class="ccell blank"><span class="hd"><span class="d">27</span></span></span>
+            <a class="wsum" href="#read"><b>W52</b><small>1 104 条</small></a>
+
+            <span class="wk">W53</span>
+            <a class="ccell h5" href="#day"><span class="hd"><span class="d">28</span><span class="c">163</span></span><span class="evt">采集器 v2 联调</span></a>
+            <a class="ccell today" href="#day"><span class="hd"><span class="d">29</span><span class="c">0</span></span></a>
+            <span class="ccell blank"><span class="hd"><span class="d">30</span></span></span>
+            <span class="ccell blank"><span class="hd"><span class="d">31</span></span></span>
+            <span class="ccell blank"><span class="hd"><span class="d">1</span></span></span>
+            <span class="ccell blank"><span class="hd"><span class="d">2</span></span></span>
+            <span class="ccell blank"><span class="hd"><span class="d">3</span></span></span>
+            <span class="wsum missing"><b>W53</b><small>未生成</small></span>
+          </div>
+          <div class="revfoot">
+            <span class="callegend">少 <i style="background:var(--cal1)"></i><i style="background:var(--cal2)"></i><i style="background:var(--cal3)"></i><i style="background:var(--cal4)"></i><i style="background:var(--cal5)"></i> 多</span>
+            <span>小圆点表示当天涉及的领域</span>
+            <span style="margin-left:auto">月报：<b style="color:var(--muted);font-weight:600">未生成</b></span>
+          </div>
+        </div>
+        <aside class="side">
+          <h3>本月概况</h3>
+          <div class="note" style="margin-top:0">记录最多的一天是 <b>12-28</b>（163 条），主线集中在配置审计采集器 v2 与 Almanac 改版。</div>
+          <h3 style="margin-top:22px">周报</h3>
+          <a class="rp" href="#read"><span>W52 · 12-21 ~ 12-27</span><small>1 104 条</small></a>
+          <a class="rp" href="#read"><span>W51 · 12-14 ~ 12-20</span><small>238 条</small></a>
+          <a class="rp" href="#read"><span>W50 · 12-07 ~ 12-13</span><small>465 条</small></a>
+          <a class="rp" href="#read"><span>W49 · 11-30 ~ 12-06</span><small>403 条</small></a>
+          <a class="rp missing" href="#read"><span>W53 · 12-28 ~ 01-03</span><small>未生成</small></a>
+        </aside>
+      </div>
+    </div>
+
+    <div class="revpane" data-rp="schedule" style="display:none">
+      <div class="calcard" style="grid-template-columns:1fr">
+        <div class="schedgrid">
+          <div>
+            <div class="schedday">
+              <h3>12-29 <small>周二 · 今天 · 3 场</small></h3>
+              <div class="sevt"><time>09:30 – 10:30</time><div><div class="ttl">周例会</div><div class="loc">线上会议 · 组织者：项目组</div><a class="src" href="#mail">查看原邮件 ↗</a></div></div>
+              <div class="sevt"><time>11:00 – 12:00</time><div><div class="ttl">采集器接口 v2 联调</div><div class="loc">3 号楼 5 层小会议室 · 坤鹏、学通</div><a class="src" href="#mail">查看原邮件 ↗</a></div></div>
+              <div class="sevt"><time>15:00 – 16:00</time><div><div class="ttl">预发环境验收</div><div class="loc">线上 · 入口与数据库六项审计</div><a class="src" href="#mail">查看原邮件 ↗</a></div></div>
+            </div>
+            <div class="schedday">
+              <h3>12-30 <small>周三 · 1 场</small></h3>
+              <div class="sevt"><time>14:00 – 15:00</time><div><div class="ttl">数据库采集 API 对接</div><div class="loc">线上 · 学通提供测试环境</div></div></div>
+            </div>
+            <div class="schedday">
+              <h3>12-25 <small>周五 · 1 场</small></h3>
+              <div class="sevt"><time>10:00 – 11:00</time><div><div class="ttl">功能冻结评审</div><div class="loc">3 号楼 5 层小会议室</div><div class="min">纪要：功能冻结，之后只修缺陷；12-31 交付初版。</div><a class="src" href="#mail">查看原邮件 ↗</a></div></div>
+            </div>
+          </div>
+          <aside class="schedside">
+            <h3>本月日程</h3>
+            <div class="kv"><span>从邮件识别</span><b>10 场</b></div>
+            <div class="kv"><span>已结束</span><b>7 场</b></div>
+            <div class="kv"><span>待参加</span><b>3 场</b></div>
+            <p style="margin-top:10px">会议邀请、变更、提醒和纪要按会议链接合并，取消的会议不显示；点「查看原邮件」可回到邮件页。</p>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 每日详情 ================= -->
+  <section class="screen" id="day" data-screen="day">
+    <a class="backpill" href="#review"><span aria-hidden="true">←</span> 回顾</a>
+    <div class="head" style="padding-top:0">
+      <div><h1 style="font-size:30px">12 月 28 日 <span class="muted" style="font-size:16px;font-weight:500">星期一</span></h1><p class="desc">采集器接口 v2 联调收尾，Almanac 整理页与文档入口合并。</p></div>
+      <div class="meta">163 条 · 5 个领域<br>更新 12-28 23:58</div>
+    </div>
+    <div class="daygrid">
+      <div>
+        <div class="daytabs">
+          <div class="seg" id="daySeg" style="margin:0"><button class="on" data-dmode="summary">整理</button><button data-dmode="flow">流水 163</button></div>
+          <input class="dsearchwrap" id="flowFilter" style="max-width:250px;height:36px;box-shadow:var(--shadow-sm)" placeholder="筛选当前条目（按 /）" aria-label="筛选流水条目" />
+        </div>
+        <div class="daypane on" data-dp="summary">
+          <div class="daycontent">
+            <p style="font-size:17px;line-height:1.85;color:var(--ink);font-weight:500">今天的主线是采集器接口 v2 的联调与收尾，同时把 Almanac 的整理页和文档入口收拢到一条线上。</p>
+            <h2 style="font-size:20px;font-weight:700;letter-spacing:-.02em;margin:24px 0 10px">配置审计平台</h2>
+            <p style="font-size:14px;line-height:1.95;color:var(--ink-2)">Kafka 采集接入联调到 11 / 13 项，MySQL 采集改由数据库组 API 提供，等学通 12-24 前提供接口。执行器接口 v2、凭据录入和多执行器完成 7 / 8 项。</p>
+            <div class="mrows">
+              <div><b>完成</b><span>Kafka 采集接入 v2 主流程联调通过；执行器接口 v2 完成 7/8。</span></div>
+              <div><b>阻塞</b><span>MySQL 采集依赖数据库组 API，12-24 前提供；12-15 会议修改项剩 1 项。</span></div>
+            </div>
+            <h2 style="font-size:20px;font-weight:700;letter-spacing:-.02em;margin:24px 0 10px">Almanac</h2>
+            <p style="font-size:14px;line-height:1.95;color:var(--ink-2)">把整理页、文档列表和阅读页收拢到同一条阅读线上；邮件页补充已读未读状态和筛选，首页概况加未读邮件。</p>
+          </div>
+        </div>
+        <div class="daypane" data-dp="flow" style="display:none">
+          <div class="daycontent">
+            <div class="flow">
+              <div class="flowrow"><time>09:12</time><div>Kafka 采集接入 v2 主流程联调通过 <div class="tagline"><span class="pill">done</span><span class="pill">配置审计平台</span></div></div></div>
+              <div class="flowrow"><time>10:40</time><div>MySQL 采集改由数据库组 API 提供，等学通接口 <div class="tagline"><span class="pill">decision</span><span class="pill">配置审计平台</span></div></div></div>
+              <div class="flowrow"><time>11:25</time><div>执行器接口 v2 剩余 1 项，凭据录入与多执行器已完 <div class="tagline"><span class="pill">done</span></div></div></div>
+              <div class="flowrow"><time>14:05</time><div>Almanac 文档列表与阅读页合并为统一入口 <div class="tagline"><span class="pill">done</span><span class="pill">LSV</span></div></div></div>
+              <div class="flowrow"><time>15:30</time><div>周报 W52 生成，主线记录 1 104 条 <div class="tagline"><span class="pill">report</span></div></div></div>
+              <div class="flowrow"><time>16:18</time><div>邮件页补充已读未读状态，首页概况加未读邮件 <div class="tagline"><span class="pill">done</span></div></div></div>
+              <div class="flowrow"><time>17:02</time><div>12-15 会议修改项还有 1 项待处理 <div class="tagline"><span class="pill">bug</span></div></div></div>
+              <div class="flowrow"><time>18:45</time><div>晚间的学习笔记：Kafka 客户端报错拆成观察与猜测 <div class="tagline"><span class="pill">learn</span></div></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="daynav">
+          <a class="plainbtn small" href="#day">← 12 月 27 日</a>
+          <a class="plainbtn small" href="#day">12 月 29 日 →</a>
+        </div>
+      </div>
+      <aside>
+        <div class="sidecard">
+          <h3>这一天</h3>
+          <dl class="dl">
+            <div><dt>记录</dt><dd>163<small>条</small></dd></div>
+            <div><dt>归属</dt><dd>5<small>类</small></dd></div>
+          </dl>
+          <div style="font-size:11px;color:var(--muted);margin:14px 0 6px">归属分布</div>
+          <div class="dombar"><i style="width:46%;background:var(--primary)"></i><i style="width:22%;background:var(--cal4)"></i><i style="width:14%;background:var(--cal3)"></i><i style="width:10%;background:var(--cal2)"></i><i style="width:8%;background:var(--surface-2)"></i></div>
+          <div class="domlegend">
+            <span><i style="background:var(--primary)"></i>配置审计平台 75 条</span>
+            <span><i style="background:var(--cal4)"></i>Almanac 36 条</span>
+            <span><i style="background:var(--cal3)"></i>学习笔记 23 条</span>
+            <span><i style="background:var(--cal2)"></i>会议 16 条</span>
+            <span><i style="background:var(--surface-2)"></i>其他 13 条</span>
+          </div>
+        </div>
+        <div class="sidecard">
+          <h3>相关总结</h3>
+          <div class="sidelinks">
+            <a href="#read"><span>本周 · W52（12-21 ~ 12-27）</span><span aria-hidden="true">›</span></a>
+            <a href="#read"><span>本月 · 2026 年 12 月</span><span class="muted" style="font-weight:500">未生成</span></a>
+          </div>
+        </div>
+        <div class="sidecard">
+          <h3>当天文档</h3>
+          <div class="sidelinks">
+            <a href="#read"><span>12 月 28 日整理</span><span aria-hidden="true">›</span></a>
+            <a href="#task"><span>配置审计平台：采集部分</span><span aria-hidden="true">›</span></a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= 阅读 ================= -->
+  <section class="screen" id="read" data-screen="read">
+    <div class="readhead">
+      <a class="rback" href="#docs"><span aria-hidden="true">←</span> 每日学习 / 2026-12</a>
+      <div><span class="pill peach">开发实践 · 每日学习</span></div>
+      <h1 style="margin-top:10px">12 月 21 日开发实践｜Kafka 断连、进程权限、任务合并与启动条件</h1>
+      <div class="readmeta"><span>配置审计与 LSV 开发记录</span><span>·</span><span>更新 12-22 17:37</span><span class="tag">Kafka</span><span class="tag">Linux</span><span class="tag">LSV</span><span class="tag unread" id="readState">未读</span></div>
+      <div class="readactions"><button class="plainbtn small" id="markRead">标记已读</button><button class="plainbtn small" id="copyLink">复制链接</button><button class="plainbtn small" id="openAnnots">批注 2</button><button class="plainbtn small ghost" id="openAssistRead">让助手解释这段</button></div>
+    </div>
+    <div class="readlayout">
+      <aside class="toc">
+        <div class="t">本页目录</div>
+        <a class="on" href="#read">1. Kafka 提示缺认证</a>
+        <a href="#read">2. 端口与进程</a>
+        <a href="#read">3. 对象名去重与任务合并</a>
+        <a href="#read">4. 灰色按钮的判断</a>
+      </aside>
+      <article class="article">
+        <p class="lead">昨天最值得记住的一件事是，<strong>错误提示往往把观察和猜测写在了一起</strong>。比如 Kafka 客户端能观察到连接断开，至于对方是不是要求认证，还要找证据。</p>
+        <p>建议先看前两题，顺着一次请求从客户端走到服务器。后两题回到界面，学习怎样判断一条告警或一个灰色按钮是否合理。</p>
+        <h2>1. Kafka 提示缺认证，为什么先查连到了谁？</h2>
+        <p>想象你让一个 Go 程序查询集群配置。这个程序在这次交互中扮演<strong>客户端</strong>。它调用的 franz-go 是现成的客户端库，负责把查询变成 Kafka 能理解的请求，再解析答复。这就是这里说的 SDK 在帮你做的事。</p>
+        <p><span class="hl">14:58 的记录把断连归因于缺少 SASL 认证。把报错拆开看，前半句说「刚发出请求，连接就被关闭」，后半句说「缺少认证时经常发生这种情况」</span><a class="fn" href="#read" aria-label="批注 1">1</a>。<strong>SASL</strong> 是双方协商如何验证身份的一套机制。仅凭断连，还不知道有没有走到验证身份这一步。</p>
+        <p>15:17 改判的线索是目标端口的用途。一个服务可以开多个接收连接的入口，叫<strong>监听器</strong>。当时平台按对象编号挑了一个节点，碰巧选到控制器协调集群用的入口。改连 broker 给普通客户端用的入口后，集群和分区查询恢复了。</p>
+        <div class="pre-wrap"><pre><span class="c"># 先确认客户端实际连接的地址和端口用途</span>
+$ kubectl -n kafka get pods -o wide
+$ ss -ltnp | grep <span class="tok">:9092</span></pre><button class="copybtn" data-copy="kubectl -n kafka get pods -o wide">复制</button></div>
+        <p>下次可以说「把程序实际连接的地址、端口用途和第一条失败请求对起来，区分连接被关闭和服务端明确拒绝认证」。如果目标正确且服务端明确返回认证失败，就该转查认证方式和凭据。</p>
+        <h2>2. 端口明明在监听，脚本为什么说找不到进程？</h2>
+        <p>能看见一个端口正在接收连接，和能查到哪个进程持有它，需要两份不同的信息。Linux 用<strong>文件描述符</strong>（fd）标识进程打开的资源，网络套接字也在其中。</p>
+        <p>脚本先找到监听套接字，再查哪个进程的 <code>/proc/&lt;pid&gt;/fd</code> 指向它。昨天执行脚本的账号能看见 Kafka 命令行，却没有权限读取这个目录。最后一步没法完成，脚本就误报了「没找到」。</p>
+        <div class="backlinks2">
+          <h3>反向链接 <small style="font:10px var(--mono);color:var(--faint);font-weight:400">2 处引用</small></h3>
+          <a href="#day"><span>12 月 22 日 · 每日学习</span><small>daily</small></a>
+          <a href="#task"><span>配置审计平台：采集部分</span><small>T-001</small></a>
+        </div>
+        <div class="readfoot"><a href="#read"><small>← 上一篇</small>12 月 20 日开发实践</a><a href="#read" style="text-align:right"><small>下一篇 →</small>12 月 24 日开发实践｜多来源选值、进程身份与 CSS 阴影</a></div>
+      </article>
+      <aside class="mnote">
+        <b><i>1</i>批注</b>
+        观察：刚发出请求连接就被关闭。猜测：缺少 SASL 认证。两件事要分开验证。
+        <button class="done" id="markRead2">标记阅读完成</button>
+        <div style="margin-top:10px;font-size:11px;color:var(--faint);line-height:1.7">批注由助手写入原文，正文里的小数字可以点开；右侧栏可查看全部批注。</div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= 邮件 ================= -->
+  <section class="screen" id="mail" data-screen="mail">
+    <div class="head">
+      <div><h1>邮件</h1><p class="desc">新邮件按水位收进来；待办和截止从邮件里识别，噪声直接略过。</p></div>
+      <div class="meta">共 293 封 · 待办 3 · 今日 2 封<br>数据截至 12-29 11:57</div>
+    </div>
+    <div class="mailgrid">
+      <div class="maillist">
+        <div class="mailtools">
+          <label class="mailsearch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4 4"/></svg><input id="mailSearch" type="search" placeholder="搜索发件人、主题或正文" aria-label="搜索邮件"></label>
+          <button class="mailrefresh" id="mailRefresh" aria-label="刷新邮件" title="刷新"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.1"/><path d="M20 4v7h-7"/></svg></button>
+        </div>
+        <div class="mfilter" id="mailFilter" role="tablist" aria-label="邮件筛选">
+          <button class="on" data-mfilter="all">全部<span>293</span></button>
+          <button data-mfilter="todo">待办<span>3</span></button>
+          <button data-mfilter="unread">未读<span>3</span></button>
+        </div>
+        <div class="mday"><span>今天 · 12-29</span><span>2</span></div>
+        <button class="mrow m-item" data-todo="0" data-unread="0" data-text="优儿智学 寒假托管班 招生">
+          <span class="fr"><span class="av">T</span><span>TU@hikvision.com.cn</span><time class="rt">11:57</time></span>
+          <div class="sj">优儿智学 AI 数智托管寒假托管班招生啦!</div>
+          <div class="ex">2027 年寒假托管招生预约现在开始，名额有限。</div>
+        </button>
+        <div class="mrow m-item on" data-todo="1" data-unread="1" data-text="Hiknotice 元旦假期系统停机维护通知 maintenance">
+          <div style="display:flex;gap:9px;align-items:flex-start">
+            <span class="mtodo" role="checkbox" aria-checked="false" aria-label="待办"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m2.4 6.4 2.3 2.3 4.9-5"/></svg></span>
+            <div style="flex:1;min-width:0"><span class="fr"><span class="av">H</span><span><i class="u"></i>Hiknotice@hikvision.com.cn</span><time class="rt">11:54</time></span>
+            <div class="sj">元旦假期系统停机维护通知(System maintenance notice)</div>
+            <div class="ex">以下系统将在元旦假期进行停机维护。</div></div>
+          </div>
+        </div>
+        <div class="mday"><span>12-25</span><span>2</span></div>
+        <button class="mrow m-item" data-todo="1" data-unread="1" data-text="培训组 社招新人 入职培训延期申请 2027-01-20">
+          <span class="fr"><span class="av">培</span><span><i class="u"></i>培训组</span><time class="rt">11:33</time></span>
+          <div class="sj">社招新人入职培训延期申请</div>
+          <div class="ex">延期后的培训安排与需确认事项，截止 2027-01-20。</div>
+        </button>
+        <button class="mrow m-item" data-todo="1" data-unread="1" data-text="培训组 苏桐渤 新人成长第一阶段计划 2027-01-06">
+          <span class="fr"><span class="av">培</span><span><i class="u"></i>培训组</span><time class="rt">09:00</time></span>
+          <div class="sj">请查看新员工苏桐渤的新人成长第一阶段计划</div>
+          <div class="ex">第一阶段计划与导师评价节点，截止 2027-01-06。</div>
+        </button>
+        <div class="mday"><span>12-21</span><span>1</span></div>
+        <button class="mrow m-item" data-todo="1" data-unread="1" data-text="合规部 合规通识考试 2027-01-31">
+          <span class="fr"><span class="av">合</span><span><i class="u"></i>合规部</span><time class="rt">12:00</time></span>
+          <div class="sj">请参加考试《2026 海康威视员工合规通识考试》</div>
+          <div class="ex">考试截止 2027-01-31，请在截止前完成。</div>
+        </button>
+        <div class="mail-empty muted" style="display:none;padding:24px 12px;text-align:center;font-size:12px">没有匹配的邮件。</div>
+      </div>
+      <div class="mread mail-reader">
+        <div class="mail-senderrow">
+          <span class="bigav">H</span>
+          <div class="from">
+            <span style="font-weight:600;color:var(--ink-2)">Hiknotice@hikvision.com.cn</span><span>·</span><span>2026-12-29 11:54</span>
+            <span class="pill mint" style="margin-left:6px">已识别待办</span>
+          </div>
+        </div>
+        <h2>元旦假期系统停机维护通知(System maintenance notice)</h2>
+        <div class="mail-cc">收件人：苏桐渤 等 3 人 <button type="button" id="ccToggle">展开全部 12 人</button></div>
+        <div class="body mail-body-html">
+          <p>各位同事：</p>
+          <p>以下系统将在元旦假期进行停机维护，请大家合理安排工作。给您带来不便，敬请谅解！</p>
+          <div class="mrows">
+            <div><b>AD 域控</b><span>1 月 1 日（周五）17:00 至 23:30，持续 6.5 小时；hik-dc1 和 hik-dc2 域控无法提供用户认证、LDAP 和 DNS 等服务。</span></div>
+            <div><b>虚拟桌面</b><span>1 月 1 日（周五）22:00 至 1 月 2 日（周六）02:00；期间无法登录和连接虚拟桌面，已在线的会话会中断。</span></div>
+          </div>
+          <p>停机期间如遇紧急情况，请联系值班同事。</p>
+          <div class="mail-attach"><span>停机维护安排.pdf</span><span>值班表.xlsx</span></div>
+        </div>
+        <div class="macts"><button class="pri" id="mailReadBtn">标记已读</button><button id="mailTodoBtn">标记已办</button><button id="mailSchedBtn">在日程里查看</button></div>
+      </div>
+    </div>
+  </section>
+
+<footer class="foot">
+    <span>ALMANAC · 圆润全面版 · 静态原型，数据来自本地日志 · 未改动现有应用</span>
+    <span><a href="index.html">← 返回方向总览</a></span>
+  </footer>
+</main>
+
+<!-- 助手的底部常驻输入条 -->
+<form class="assistbar" id="assistBar">
+  <span class="chipctx" id="assistCtx">当前文档：12 月 21 日开发实践 <button type="button" id="assistCtxClose" aria-label="本次不附带">×</button></span>
+  <input id="assistInput" placeholder="问助手，或让它整理这条记录…" aria-label="向助手提问" autocomplete="off">
+  <span class="mode" id="assistMode">权限：询问</span>
+  <button class="send" type="submit" aria-label="发送"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 9.5 14.5M20 4l-6.5 16-4-6.5L3 10z"/></svg></button>
+</form>
+
+<!-- 助手右侧面板 -->
+<aside class="assistdrawer" id="assistDrawer" aria-label="助手对话">
+  <header>
+    <b>助手</b>
+    <span class="pill mint" style="height:23px;font-size:10px"><span class="dot"></span>在线</span>
+    <select aria-label="模型"><option>Lanz-Medium</option><option>GPT-5 Codex</option><option>Claude Sonnet</option></select>
+    <button class="roundbtn" id="assistClose" aria-label="收起助手" style="width:32px;height:32px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  </header>
+  <div class="msgs" id="assistMsgs">
+    <div class="msg bot">
+      <div class="who"><i>A</i>助手</div>
+      <div class="think"><summary>思考与执行 · 读取当前页上下文</summary><div class="steps">读取 index 摘要 → 定位当前页面与文档 → 生成回答</div></div>
+      我在。可以帮你解释正文、整理当天记录、写批注，或者直接改任务节点。提问时会自动带上当前文档路径和选中的原文。
+      <div><span class="filechip">当前上下文 · read</span></div>
+    </div>
+  </div>
+  <div class="compose"><span>Enter 发送 · Shift+Enter 换行</span><span id="assistHint">Alt+J 展开 / 收起</span></div>
+</aside>
+
+<!-- 命令面板 -->
+<div class="overlay" id="paletteOverlay" role="dialog" aria-modal="true" aria-label="搜索或跳转">
+  <div class="palette">
+    <div class="pin"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4 4"/></svg><input id="paletteInput" placeholder="搜索页面、日志、任务、问题、笔记，或流水内容…" autocomplete="off"><kbd>Esc</kbd></div>
+    <div class="res" id="paletteRes">
+      <div class="pgroup">页面</div>
+      <button class="pitem" data-go="home"><span class="ic2">首</span>首页<small>#home</small></button>
+      <button class="pitem" data-go="tasks"><span class="ic2">任</span>任务列表<small>#tasks</small></button>
+      <button class="pitem" data-go="task"><span class="ic2">T</span>配置审计平台：采集部分<small>T-001</small></button>
+      <button class="pitem" data-go="issues"><span class="ic2">问</span>问题<small>#issues</small></button>
+      <button class="pitem" data-go="docs"><span class="ic2">文</span>文档<small>#docs</small></button>
+      <button class="pitem" data-go="review"><span class="ic2">回</span>回顾<small>#review</small></button>
+      <button class="pitem" data-go="day"><span class="ic2">日</span>12 月 28 日<small>163 条</small></button>
+      <button class="pitem" data-go="read"><span class="ic2">读</span>12 月 21 日开发实践<small>每日学习</small></button>
+      <button class="pitem" data-go="mail"><span class="ic2">邮</span>元旦假期系统停机维护通知<small>11:54</small></button>
+      <button class="pitem" data-go="checks"><span class="ic2">检</span>内容检查<small>213 错误</small></button>
+    </div>
+    <div class="pfoot"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></div>
+  </div>
+</div>
+
+<!-- 快捷键 -->
+<div class="overlay" id="helpOverlay" role="dialog" aria-modal="true" aria-label="快捷键">
+  <div class="helpbox">
+    <h2>快捷键</h2>
+    <dl>
+      <dt><kbd>Ctrl K</kbd></dt><dd>搜索或跳转</dd>
+      <dt><kbd>/</kbd></dt><dd>聚焦当前页的条目筛选（流水）</dd>
+      <dt><kbd>g</kbd> <kbd>h</kbd></dt><dd>回到首页</dd>
+      <dt><kbd>g</kbd> <kbd>w</kbd></dt><dd>去任务</dd>
+      <dt><kbd>g</kbd> <kbd>d</kbd></dt><dd>去文档</dd>
+      <dt><kbd>g</kbd> <kbd>r</kbd></dt><dd>去回顾</dd>
+      <dt><kbd>Alt J</kbd></dt><dd>展开 / 收起助手面板</dd>
+      <dt><kbd>?</kbd></dt><dd>打开这份快捷键</dd>
+      <dt><kbd>Esc</kbd></dt><dd>关闭弹层 / 清空筛选</dd>
+    </dl>
+    <button class="close" type="button" id="helpClose">知道了</button>
+  </div>
+</div>
+
+<!-- 批注抽屉 -->
+<aside class="annotdrawer" id="annotDrawer" aria-label="批注列表">
+  <h3>批注 <button class="x" id="annotClose" aria-label="关闭批注栏">×</button></h3>
+  <div class="item"><b>1 · 14:58 记录</b>观察：刚发出请求连接就被关闭。猜测：缺少 SASL 认证。两件事要分开验证。<div><a class="annotdel" href="#read">编辑</a> · <a class="annotdel" href="#read">删除</a></div></div>
+  <div class="item"><b>2 · 端口与进程</b>能看见监听，不等于能查到进程；脚本读不到 /proc/&lt;pid&gt;/fd 就误报没找到。<div><a class="annotdel" href="#read">编辑</a> · <a class="annotdel" href="#read">删除</a></div></div>
+  <p style="font-size:11px;line-height:1.75;color:var(--faint);margin-top:8px">批注随原文保存，正文里的小数字可以点开；由助手写入，也可以手动编辑。</p>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const screens = ['home','tasks','task','issues','checks','docs','review','day','read','mail'];
+const NAVOF = {home:'home', tasks:'tasks', task:'tasks', issues:'tasks', checks:'tasks', docs:'docs', review:'review', day:'review', read:'docs', mail:'mail'};
+const params = new URLSearchParams(location.search);
+if (params.get('theme') === 'stone') document.documentElement.dataset.theme = 'stone';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+let toastTimer;
+function toast(text) {
+  const t = $('#toast'); t.textContent = text; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600);
+}
+
+function render(raw) {
+  let [id, qs] = String(raw || 'home').split('?');
+  if (!screens.includes(id)) id = 'home';
+  $$('.screen').forEach(s => s.classList.toggle('on', s.dataset.screen === id));
+  $$('.nav a').forEach(a => {
+    const active = a.dataset.nav === NAVOF[id];
+    a.classList.toggle('on', active);
+    if (active) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  if (id === 'review' && qs) {
+    const mode = new URLSearchParams(qs).get('tab') === 'schedule' ? 'schedule' : 'days';
+    setReviewMode(mode, true);
+  }
+  updateAssistCtx();
+  window.scrollTo({ top: 0 });
+  if (window.parent !== window) window.parent.postMessage({ type: 'screen', screen: id }, '*');
+}
+
+
+/* 首页工作清单筛选 */
+$$('#workSeg button').forEach(b => b.onclick = () => {
+  $$('#workSeg button').forEach(x => x.classList.toggle('on', x === b));
+  const k = b.dataset.wkind;
+  $$('#workRows .ov-row').forEach(r => { r.style.display = (k === 'all' || r.dataset.kind === k) ? '' : 'none'; });
+});
+
+/* ---------- 任务列表 / 详情 ---------- */
+$$('#taskSeg button').forEach(b => b.onclick = () => {
+  $$('#taskSeg button').forEach(x => x.classList.toggle('on', x === b));
+  const f = b.dataset.tfilter;
+  $$('.trow').forEach(r => r.style.display = (f === 'all' || r.dataset.tstatus === f) ? '' : 'none');
+});
+$$('#taskNav button').forEach(b => b.onclick = () => {
+  $$('#taskNav button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.taskpane').forEach(p => p.classList.toggle('on', p.dataset.tp === b.dataset.tpane));
+});
+
+/* ---------- 文档筛选 ---------- */
+let docCat = 'all';
+function filterDocs() {
+  const q = ($('#docSearch').value || '').trim().toLowerCase();
+  const read = $('#docRead').value, area = $('#docArea').value, pinned = $('#docPinned').checked;
+  let visible = 0;
+  $$('.docrow').forEach(r => {
+    const text = r.textContent.toLowerCase();
+    const ok = (docCat === 'all' || r.dataset.cat === docCat)
+      && (!q || text.includes(q))
+      && (!read || r.dataset.read === read)
+      && (!area || r.dataset.area === area)
+      && (!pinned || r.dataset.pin === '1');
+    r.classList.toggle('hidden', !ok);
+    if (ok) visible++;
+  });
+  $('#docCount').textContent = visible + ' 篇';
+  $('#docEmpty').style.display = visible ? 'none' : 'block';
+  $$('.dgroup').forEach(g => {
+    const any = $$('.docrow', g).some(r => !r.classList.contains('hidden'));
+    g.style.display = any ? '' : 'none';
+  });
+}
+$$('#docChips button').forEach(b => b.onclick = () => {
+  $$('#docChips button').forEach(x => x.classList.toggle('on', x === b));
+  docCat = b.dataset.dcat; filterDocs();
+});
+['docSearch','docRead','docArea','docPinned'].forEach(id => $('#' + id).addEventListener('input', filterDocs));
+$('#docClear').onclick = () => {
+  $('#docSearch').value = ''; $('#docRead').value = ''; $('#docArea').value = ''; $('#docPinned').checked = false;
+  docCat = 'all'; $$('#docChips button').forEach((x, i) => x.classList.toggle('on', i === 0)); filterDocs();
+};
+
+/* ---------- 回顾 / 日程 ---------- */
+function setReviewMode(mode, silent) {
+  $$('#revSeg button').forEach(x => x.classList.toggle('on', x.dataset.rmode === mode));
+  $$('.revpane').forEach(p => {
+    const on = p.dataset.rp === mode;
+    p.classList.toggle('on', on);
+    p.style.display = on ? '' : 'none';
+  });
+  if (!silent && location.hash.startsWith('#review')) {
+    history.replaceState(null, '', mode === 'schedule' ? '#review?tab=schedule' : '#review');
+  }
+}
+$$('#revSeg button').forEach(b => b.onclick = () => setReviewMode(b.dataset.rmode));
+
+/* ---------- 每日详情 ---------- */
+$$('#daySeg button').forEach(b => b.onclick = () => {
+  $$('#daySeg button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.daypane').forEach(p => {
+    const on = p.dataset.dp === b.dataset.dmode;
+    p.classList.toggle('on', on); p.style.display = on ? '' : 'none';
+  });
+});
+$('#flowFilter').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  let n = 0;
+  $$('.flowrow').forEach(r => {
+    const ok = !q || r.textContent.toLowerCase().includes(q);
+    r.style.display = ok ? '' : 'none'; if (ok) n++;
+  });
+});
+
+/* ---------- 邮件 ---------- */
+let mailMode = 'all';
+function filterMail() {
+  const q = ($('#mailSearch').value || '').trim().toLowerCase();
+  let visible = 0;
+  $$('.m-item').forEach(r => {
+    const ok = (!q || r.dataset.text.toLowerCase().includes(q))
+      && (mailMode === 'all' || (mailMode === 'todo' && r.dataset.todo === '1') || (mailMode === 'unread' && r.dataset.unread === '1'));
+    r.classList.toggle('hide', !ok); if (ok) visible++;
+  });
+  $('.mail-empty').style.display = visible ? 'none' : 'block';
+  $$('.mday').forEach(d => {
+    let n = 0, el = d.nextElementSibling;
+    while (el && !el.classList.contains('mday')) {
+      if (el.classList.contains('m-item') && !el.classList.contains('hide')) n++;
+      el = el.nextElementSibling;
+    }
+    d.style.display = n ? '' : 'none';
+  });
+}
+$$('#mailFilter button').forEach(b => b.onclick = () => {
+  $$('#mailFilter button').forEach(x => x.classList.toggle('on', x === b));
+  mailMode = b.dataset.mfilter; filterMail();
+});
+$('#mailSearch').addEventListener('input', filterMail);
+$$('.m-item').forEach(r => r.addEventListener('click', e => {
+  if (e.target.closest('.mtodo')) return;
+  $$('.m-item').forEach(x => x.classList.remove('on')); r.classList.add('on');
+  const u = r.querySelector('.u'); if (u) u.remove();
+  r.dataset.unread = '0';
+  const tag = r.querySelector('.mail-read-tag'); if (tag) tag.remove();
+}));
+$$('.mtodo').forEach(t => t.addEventListener('click', e => {
+  e.stopPropagation();
+  const on = t.classList.toggle('done');
+  t.setAttribute('aria-checked', String(on));
+  const row = t.closest('.m-item'); row.dataset.todo = on ? '0' : '1';
+  toast(on ? '已标记待办完成（可撤销）' : '已恢复为待办');
+}));
+$('#ccToggle').onclick = e => {
+  const btn = e.currentTarget;
+  const open = btn.textContent.startsWith('展开');
+  btn.textContent = open ? '收起' : '展开全部 12 人';
+  toast(open ? '收件人：苏桐渤、坤鹏、学通 等 3 人' : '已显示 12 位收件人');
+};
+$('#mailReadBtn').onclick = e => { e.currentTarget.textContent = '已读'; e.currentTarget.classList.add('ghost'); toast('已标记为已读'); };
+$('#mailTodoBtn').onclick = e => { e.currentTarget.textContent = '已办'; e.currentTarget.classList.add('ghost'); toast('待办已完成'); };
+$('#mailSchedBtn').onclick = () => { location.hash = '#review?tab=schedule'; };
+$('#mailRefresh').onclick = () => toast('已是最新 · 11:57');
+
+/* ---------- 阅读 ---------- */
+function setReadState(done) {
+  const s = $('#readState');
+  s.textContent = done ? '已读' : '未读'; s.className = 'tag' + (done ? '' : ' unread');
+  $('#markRead').textContent = done ? '取消已读' : '标记已读';
+  $('#markRead2').textContent = done ? '已读完 · 点击取消' : '标记阅读完成';
+  toast(done ? '已标记为已读' : '已恢复为未读');
+}
+$('#markRead').onclick = () => setReadState($('#readState').textContent !== '已读');
+$('#markRead2').onclick = () => setReadState($('#readState').textContent !== '已读');
+$('#copyLink').onclick = () => { navigator.clipboard?.writeText(location.href).catch(() => {}); toast('已复制链接'); };
+const annotDrawer = $('#annotDrawer');
+$('#openAnnots').onclick = () => annotDrawer.classList.toggle('on');
+$('#annotClose').onclick = () => annotDrawer.classList.remove('on');
+$$('.fn').forEach(f => f.onclick = e => { e.preventDefault(); annotDrawer.classList.add('on'); });
+
+/* 复制按钮 */
+$$('[data-copy]').forEach(el => el.addEventListener('click', e => {
+  e.preventDefault(); e.stopPropagation();
+  const text = el.dataset.copy;
+  navigator.clipboard?.writeText(text).catch(() => {});
+  const old = el.textContent; el.textContent = '已复制';
+  toast(text.length > 24 ? '已复制' : '已复制 ' + text);
+  setTimeout(() => { el.textContent = old; }, 1200);
+}));
+
+/* ---------- 浮层 ---------- */
+const paletteOverlay = $('#paletteOverlay'), helpOverlay = $('#helpOverlay');
+function openPalette() { paletteOverlay.classList.add('on'); const i = $('#paletteInput'); i.value = ''; filterPalette(); i.focus(); }
+function closeOverlays() { paletteOverlay.classList.remove('on'); helpOverlay.classList.remove('on'); annotDrawer.classList.remove('on'); }
+$('#paletteBtn').onclick = openPalette;
+$('#helpBtn').onclick = () => helpOverlay.classList.add('on');
+$('#helpClose').onclick = closeOverlays;
+[paletteOverlay, helpOverlay].forEach(o => o.addEventListener('mousedown', e => { if (e.target === o) closeOverlays(); }));
+function filterPalette() {
+  const q = ($('#paletteInput').value || '').trim().toLowerCase();
+  $$('#paletteRes .pitem').forEach(it => {
+    const ok = !q || it.textContent.toLowerCase().includes(q);
+    it.style.display = ok ? '' : 'none';
+  });
+  $$('#paletteRes .pgroup').forEach(g => { g.style.display = q ? 'none' : ''; });
+}
+$('#paletteInput').addEventListener('input', filterPalette);
+$('#paletteInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const first = $$('#paletteRes .pitem').find(it => it.style.display !== 'none');
+    if (first) { location.hash = '#' + first.dataset.go; closeOverlays(); }
+  }
+});
+$$('#paletteRes .pitem').forEach(it => it.onclick = () => { location.hash = '#' + it.dataset.go; closeOverlays(); });
+
+/* ---------- 助手 ---------- */
+const assistDrawer = $('#assistDrawer'), assistInput = $('#assistInput'), msgs = $('#assistMsgs');
+let assistOpen = false;
+function updateAssistCtx() {
+  const screen = $$('.screen.on')[0]?.dataset.screen;
+  $('#assistCtx').classList.toggle('on', screen === 'read');
+}
+function setAssist(open) {
+  assistOpen = open; assistDrawer.classList.toggle('on', open); document.body.classList.toggle('assist-open', open);
+  if (open) setTimeout(() => msgs.scrollTop = msgs.scrollHeight, 60);
+}
+$('#assistBtn').onclick = () => setAssist(!assistOpen);
+$('#assistClose').onclick = () => setAssist(false);
+$('#assistCtxClose').onclick = () => $('#assistCtx').classList.remove('on');
+function pushUser(text) {
+  const u = document.createElement('div'); u.className = 'msg user'; u.textContent = text; msgs.appendChild(u);
+}
+function pushBot(text, withThink, doc) {
+  const b = document.createElement('div'); b.className = 'msg bot';
+  const think = withThink ? '<div class="think"><summary>思考与执行 · 2 步</summary><div class="steps">读取当前页上下文 → 检索相关记录 → 生成回答</div></div>' : '';
+  const chips = doc ? '<div><span class="filechip">' + doc + '</span><span class="filechip">引用 3 条</span></div>' : '';
+  b.innerHTML = '<div class="who"><i>A</i>助手</div>' + think + text + chips;
+  msgs.appendChild(b);
+}
+function ask(text, presetDoc) {
+  if (!text.trim()) return;
+  pushUser(text);
+  setAssist(true);
+  setTimeout(() => {
+    const screen = $$('.screen.on')[0]?.dataset.screen;
+    let reply = '收到。我可以基于当前页面继续处理。';
+    let doc = '当前页 · ' + screen;
+    if (screen === 'read' || presetDoc) {
+      reply = '这段的关键是区分观察和猜测：连接被关闭是观察，缺少 SASL 认证是猜测。要验证，先确认客户端实际连到的地址、端口用途和第一条失败请求。';
+      doc = '12 月 21 日开发实践';
+    } else if (screen === 'day') {
+      reply = '12 月 28 日共 163 条：主线是采集器接口 v2 联调收尾，Kafka 已通、MySQL 等学通 API；另外 Almanac 文档入口合并、邮件已读状态上线。';
+      doc = 'daily/2026/2026-12-28.md';
+    } else if (screen === 'task') {
+      reply = 'T-001 当前 32 / 41 项（78%），距离 12-31 还剩 2 天。下一个节点是 12-30 在预发跑通入口与数据库六项审计，目前 4 项待决会阻塞验收。';
+      doc = 'tasks/audit-collection.md';
+    } else if (screen === 'mail') {
+      reply = '这封是元旦停机通知：1 月 1 日 AD 域控 17:00–23:30、虚拟桌面 22:00–次日 02:00 停服。已经识别为待办，可以标记已办或加入日程。';
+      doc = 'mail · Hiknotice';
+    }
+    pushBot(reply, true, doc);
+    msgs.scrollTop = msgs.scrollHeight;
+  }, 260);
+}
+$('#assistBar').addEventListener('submit', e => {
+  e.preventDefault(); const t = assistInput.value; assistInput.value = ''; ask(t);
+});
+$('#openAssistRead').onclick = () => ask('解释这段：为什么先查连到了谁？', true);
+
+/* ---------- 快捷键 ---------- */
+const isTyping = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+let gPending = false, gTimer;
+window.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
+  if (e.key === 'Escape') { closeOverlays(); if (isTyping()) document.activeElement.blur(); return; }
+  if (isTyping()) return;
+  if (e.key === '?') { e.preventDefault(); helpOverlay.classList.add('on'); return; }
+  if (e.altKey && e.key.toLowerCase() === 'j') { e.preventDefault(); setAssist(!assistOpen); return; }
+  if (e.key === '/') {
+    const scr = $$('.screen.on')[0]?.dataset.screen;
+    if (scr === 'day') { e.preventDefault(); $('#flowFilter').focus(); }
+    return;
+  }
+  if (gPending) {
+    gPending = false; clearTimeout(gTimer);
+    const map = { h: 'home', w: 'tasks', d: 'docs', r: 'review', m: 'mail' };
+    if (map[e.key]) { e.preventDefault(); location.hash = '#' + map[e.key]; }
+    return;
+  }
+  if (e.key === 'g') { gPending = true; gTimer = setTimeout(() => { gPending = false; }, 900); }
+});
+
+/* ---------- hash 路由 ---------- */
+const sync = () => render(location.hash.replace(/^#/, '') || 'home');
+window.addEventListener('hashchange', sync);
+window.addEventListener('message', e => { if (e.data && e.data.type === 'goto') location.hash = e.data.screen; });
+sync();
+</script>
+</body>
+</html>

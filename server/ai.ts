@@ -1,4 +1,5 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import readline from 'node:readline';
 import type {
@@ -9,6 +10,7 @@ import type {
   AiModel,
   AiPermissionMode,
   AiQuote,
+  AiQuoteImage,
   AiStatus,
   AiTool,
 } from '../core/ai.ts';
@@ -19,18 +21,30 @@ import type {
  */
 export interface AiProvider {
   readonly name: string;
-  status(): Promise<AiStatus>;
-  create(input: { title?: string; model?: string; permissions: AiPermissionMode }): Promise<string>;
+  status(agent?: string): Promise<AiStatus>;
+  create(input: {
+    title?: string;
+    model?: string;
+    permissions: AiPermissionMode;
+    agent?: string;
+  }): Promise<string>;
   configure?(
     sessionID: string,
     input: { model?: string; permissions?: AiPermissionMode },
   ): Promise<void>;
-  prompt(sessionID: string, text: string, context?: AiContext, quote?: AiQuote): Promise<void>;
+  prompt(sessionID: string, text: string, context?: AiContext, quotes?: AiQuote[]): Promise<void>;
   interrupt(sessionID: string): Promise<void>;
   replyPermission(sessionID: string, requestID: string, decision: AiDecision): Promise<void>;
   messages(sessionID: string): Promise<AiMessage[]>;
-  /** provider 进程里是否还留着这个会话（重启后历史会话只能看不能继续） */
+  /** provider 进程里是否还留着这个会话（重启后历史会话需要 resume 才能继续） */
   hasSession?(sessionID: string): boolean;
+  /** 把历史会话重新接回 provider 进程；seed 是已落盘的消息，用于补全上下文展示 */
+  resume?(
+    sessionID: string,
+    seedMessages?: AiMessage[],
+    model?: string,
+    agent?: string,
+  ): Promise<void>;
   /** 订阅归一化事件；返回取消订阅函数 */
   subscribe(listener: (event: AiEvent) => void): () => void;
   closeSession?(sessionID: string): Promise<void>;
@@ -47,8 +61,8 @@ export function parseModelKey(key: string): { id: string; providerID: string } |
   return { providerID: key.slice(0, i), id: key.slice(i + 1) };
 }
 
-/** 把当前页面的路径、标题、选中原文拼进问题，所有 agent 共用 */
-export function formatPrompt(text: string, context?: AiContext): string {
+/** 把当前页面的路径、标题、选中原文和引用图片拼进问题，所有 agent 共用 */
+export function formatPrompt(text: string, context?: AiContext, quotes?: AiQuote[]): string {
   const lines: string[] = [];
   if (context?.path) {
     lines.push(
@@ -58,11 +72,64 @@ export function formatPrompt(text: string, context?: AiContext): string {
     lines.push(`- 当前页面：${context.route}`);
   }
   if (context?.selection?.trim()) {
-    const quote = context.selection.trim();
-    lines.push(`- 选中的原文：\n> ${quote.replace(/\n/g, '\n> ')}`);
+    const quoteText = context.selection.trim();
+    lines.push(`- 选中的原文：\n> ${quoteText.replace(/\n/g, '\n> ')}`);
+  }
+  for (const quote of quotes ?? []) {
+    if (!quote.image) continue;
+    const where = quote.image.path ?? quote.image.src;
+    lines.push(`- 用户引用的图片：${where}${quote.image.alt ? `（${quote.image.alt}）` : ''}`);
+  }
+  const quotedTexts = (quotes ?? []).map((q) => q.text.trim()).filter(Boolean);
+  if (quotedTexts.length && !context?.selection?.trim()) {
+    lines.push(`- 用户引用的原文：\n${quotedTexts.map((t) => `> ${t.replace(/\n/g, '\n> ')}`).join('\n>\n')}`);
   }
   if (!lines.length) return text;
   return `【用户从 Almanac 页面提问，页面上下文如下】\n${lines.join('\n')}\n\n${text}`;
+}
+
+const IMAGE_MIME: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+};
+
+/** 把引用的本地图片读成 ACP image 内容块；读不到就只保留文字里的图片路径 */
+async function quoteImageBlock(
+  cwd: string,
+  image: AiQuoteImage,
+): Promise<{ type: 'image'; data: string; mimeType: string } | null> {
+  if (image.src.startsWith('data:image/')) {
+    const match = image.src.match(/^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i);
+    if (match) return { type: 'image', mimeType: match[1], data: match[2] };
+  }
+  if (!image.path) return null;
+  const abs = path.resolve(cwd, image.path);
+  const inside = path.relative(cwd, abs);
+  if (inside.startsWith('..') || path.isAbsolute(inside)) return null;
+  const mimeType = IMAGE_MIME[path.extname(abs).toLowerCase()];
+  if (!mimeType) return null;
+  try {
+    const data = (await readFile(abs)).toString('base64');
+    return { type: 'image', data, mimeType };
+  } catch {
+    return null;
+  }
+}
+
+async function quoteImageBlocks(
+  cwd: string,
+  quotes?: AiQuote[],
+): Promise<Array<{ type: 'image'; data: string; mimeType: string }>> {
+  const blocks: Array<{ type: 'image'; data: string; mimeType: string }> = [];
+  for (const quote of quotes ?? []) {
+    if (!quote.image) continue;
+    const block = await quoteImageBlock(cwd, quote.image);
+    if (block) blocks.push(block);
+  }
+  return blocks;
 }
 
 /** 把 `opencode acp` 这类命令行拆成 argv，支持单双引号 */
@@ -161,8 +228,18 @@ interface AcpSession {
   stallTimer: ReturnType<typeof setTimeout> | null;
 }
 
+/** 从启动命令推断 agent 标识（ACP 只是协议名，不是 agent 名） */
+export function agentIdFromCommand(command: string): string {
+  const argv = parseCommand(command);
+  const bin = path.basename(argv[0] ?? '').replace(/\.exe$/i, '');
+  const id = bin.replace(/-agent-acp$|-acp$/, '');
+  return id || 'agent';
+}
+
 export interface AcpOptions {
   cwd: string;
+  /** agent 标识，如 opencode / codex / claude；不填则从命令推断 */
+  name?: string;
   /** agent 启动命令，默认 `opencode acp`；接别的 agent 换成它的 ACP 适配器命令 */
   command?: string;
   /** 默认模型（就是 ACP `session/new` 返回的 configOptions 里的 model 值） */
@@ -232,7 +309,7 @@ const NO_TIMEOUT = 0;
  * 一个 provider 管一个 agent 进程，进程里可以开多个会话；agent 退出后下次请求会自动重启。
  */
 export class AcpProvider implements AiProvider {
-  readonly name = 'acp';
+  readonly name: string;
   readonly cwd: string;
   private command: string[];
   private commandLabel: string;
@@ -262,6 +339,7 @@ export class AcpProvider implements AiProvider {
       this.command = ['opencode', 'acp'];
       this.commandLabel = 'opencode acp';
     }
+    this.name = options.name || agentIdFromCommand(this.commandLabel);
     this.env = options.env ?? {};
     this.configuredModel = options.model ?? '';
     const envStall = Number(process.env.AI_STALL_MS);
@@ -331,7 +409,7 @@ export class AcpProvider implements AiProvider {
         });
       } catch (err) {
         reject(
-          new Error(`启动 ACP agent 失败：${err instanceof Error ? err.message : String(err)}`),
+          new Error(`启动 agent 失败：${err instanceof Error ? err.message : String(err)}`),
         );
         return;
       }
@@ -347,14 +425,14 @@ export class AcpProvider implements AiProvider {
       child.on('error', (err) => {
         fail(
           new Error(
-            `启动 ACP agent 失败：${err.message}（命令：${this.commandLabel}，可用 AI_ACP_CMD 指定）`,
+            `启动 agent 失败：${err.message}（命令：${this.commandLabel}，可用 AI_ACP_CMD 指定）`,
           ),
         );
-        this.handleExit(child, `ACP agent 启动失败：${err.message}`);
+        this.handleExit(child, `agent 启动失败：${err.message}`);
       });
       child.on('exit', (code, signal) => {
         const detail = this.stderrTail.trim();
-        const reason = `ACP agent 已退出（${signal ?? `code ${code}`}）${detail ? `：${detail.slice(0, 300)}` : ''}`;
+        const reason = `agent 已退出（${signal ?? `code ${code}`}）${detail ? `：${detail.slice(0, 300)}` : ''}`;
         fail(new Error(reason));
         this.handleExit(child, reason);
       });
@@ -412,7 +490,7 @@ export class AcpProvider implements AiProvider {
 
   private write(message: Record<string, unknown>): void {
     const child = this.child;
-    if (!child || !child.stdin.writable) throw new Error('ACP agent 未运行');
+    if (!child || !child.stdin.writable) throw new Error('agent 未运行');
     child.stdin.write(`${JSON.stringify(message)}\n`);
   }
 
@@ -539,7 +617,7 @@ export class AcpProvider implements AiProvider {
     if (probeID) await this.endAgentSession(probeID).catch(() => {});
   }
 
-  async status(): Promise<AiStatus> {
+  async status(_agent?: string): Promise<AiStatus> {
     const base: AiStatus = {
       available: false,
       provider: this.name,
@@ -570,7 +648,7 @@ export class AcpProvider implements AiProvider {
       configOptions?: AcpConfigOption[];
     }>('session/new', { cwd: this.cwd, mcpServers: [] });
     const sid = created?.sessionId;
-    if (!sid) throw new Error('ACP agent 没有返回 session id');
+    if (!sid) throw new Error('agent 没有返回 session id');
     const session: AcpSession = {
       id: sid,
       title: input.title || 'Almanac 会话',
@@ -588,6 +666,39 @@ export class AcpProvider implements AiProvider {
     const model = input.model || this.configuredModel || session.model;
     if (model) await this.setModel(sid, model);
     return sid;
+  }
+
+  async resume(sessionID: string, seedMessages: AiMessage[] = [], model?: string): Promise<void> {
+    await this.ensureStarted();
+    const result = await this.request<{ configOptions?: AcpConfigOption[] }>(
+      'session/load',
+      { sessionId: sessionID, cwd: this.cwd, mcpServers: [] },
+      30000,
+    );
+    if (this.sessions.has(sessionID)) return;
+    const session: AcpSession = {
+      id: sessionID,
+      title: 'Almanac 会话',
+      permissions: 'ask',
+      model: '',
+      messages: structuredClone(seedMessages),
+      turn: null,
+      active: false,
+      cancelled: false,
+      cancelTimer: null,
+      stallTimer: null,
+    };
+    // 恢复的旧消息带 u-N / a-N 编号，新进程的 seq 要越过它们，否则新轮次会复用旧 id、
+    // 前端会把流式内容更新到旧的助手消息上，新一轮只剩「正在思考」
+    for (const message of session.messages) {
+      const match = /^[ua]-(\d+)$/.exec(message.id);
+      if (match) this.seq = Math.max(this.seq, Number(match[1]));
+    }
+    this.sessions.set(sessionID, session);
+    this.applyConfigOptions(session, result?.configOptions);
+    if (model && model !== session.model) {
+      await this.setModel(sessionID, model).catch(() => {});
+    }
   }
 
   async configure(
@@ -771,15 +882,21 @@ export class AcpProvider implements AiProvider {
     sessionID: string,
     text: string,
     context?: AiContext,
-    quote?: AiQuote,
+    quotes?: AiQuote[],
   ): Promise<void> {
     const session = this.sessions.get(sessionID);
     if (!session) throw new Error('会话不存在');
     if (session.active) throw new Error('上一条消息还在回答，先停止或等它结束');
     await this.ensureStarted();
-    const userText = formatPrompt(text, context);
+    const userText = formatPrompt(text, context, quotes);
+    const imageBlocks = await quoteImageBlocks(this.cwd, quotes);
     const userID = `u-${++this.seq}`;
-    session.messages.push({ id: userID, role: 'user', text, quote });
+    session.messages.push({
+      id: userID,
+      role: 'user',
+      text,
+      quotes: quotes?.length ? quotes : undefined,
+    });
     const turn: Turn = { id: `a-${++this.seq}`, created: false };
     session.turn = turn;
     session.active = true;
@@ -787,9 +904,11 @@ export class AcpProvider implements AiProvider {
     this.emit({ type: 'execution', sessionID, state: 'started' });
     this.armStall(session);
     // session/prompt 一直到这一轮结束才返回（可能几分钟），所以不 await
+    const promptBlocks: Array<Record<string, unknown>> = [{ type: 'text', text: userText }];
+    promptBlocks.push(...imageBlocks);
     void this.request<{ stopReason?: string }>(
       'session/prompt',
-      { sessionId: sessionID, prompt: [{ type: 'text', text: userText }] },
+      { sessionId: sessionID, prompt: promptBlocks },
       NO_TIMEOUT,
     )
       .then((result) => {

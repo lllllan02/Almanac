@@ -6,10 +6,13 @@ export function ReadToggle({
   path,
   read,
   disabled,
+  floating,
 }: {
   path: string;
   read: boolean;
   disabled?: boolean;
+  /** 固定在页面右下角，不随正文滚走，长文档读到最下面也能直接点 */
+  floating?: boolean;
 }) {
   const [marked, setMarked] = useState(read);
   const [saving, setSaving] = useState(false);
@@ -32,7 +35,7 @@ export function ReadToggle({
   };
 
   return (
-    <span class="read-toggle-wrap">
+    <span class={`read-toggle-wrap${floating ? ' is-floating' : ''}`}>
       <button
         type="button"
         class={`read-toggle${marked ? ' is-read' : ''}`}

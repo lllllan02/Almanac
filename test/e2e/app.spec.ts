@@ -390,6 +390,23 @@ test('文档页：宽屏目录在正文右侧，窄屏收起', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test('文档页：阅读完成按钮固定在视口右下，滚到最下面也能直接点', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#/doc/learning%2Fnotes%2Fcmdb-boundary.md');
+  const toggle = page.locator('.read-toggle-wrap.is-floating .read-toggle');
+  await expect(toggle).toBeVisible();
+  const before = await toggle.getAttribute('aria-pressed');
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight }));
+  await expect(toggle).toBeInViewport();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', before === 'true' ? 'false' : 'true');
+  // 恢复原状态，避免污染夹具
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', before === 'true' ? 'true' : 'false');
+  expect(errors).toEqual([]);
+});
+
 test('搜索面板和快捷键', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/#/');

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../core/config.ts';
 import { AcpProvider, type AiProvider } from './ai.ts';
+import { AgentPool, resolveAgentSpecs } from './ai-agents.ts';
 import { FakeAiProvider } from './ai-fake.ts';
 import { AiHistory } from './ai-history.ts';
 import { handle } from './api.ts';
@@ -181,11 +182,16 @@ export async function startViewer(options: ViewerOptions = {}): Promise<Viewer> 
   } else if (process.env.ALMANAC_AI_FAKE === '1') {
     ai = new FakeAiProvider({ cwd: root, model: defaultModel });
   } else {
-    ai = new AcpProvider({
-      cwd: process.env.AI_CWD || root,
-      command: process.env.AI_ACP_CMD || undefined,
-      model: defaultModel,
-    });
+    const cwd = process.env.AI_CWD || root;
+    const specs = resolveAgentSpecs();
+    const make = (spec: { id: string; command: string }) =>
+      new AcpProvider({
+        cwd,
+        name: spec.id,
+        command: spec.command,
+        model: spec.id === specs[0].id ? defaultModel : undefined,
+      });
+    ai = new AgentPool(specs, make);
   }
 
   let historyPath: string | false;
@@ -211,6 +217,11 @@ export async function startViewer(options: ViewerOptions = {}): Promise<Viewer> 
     }
   });
 
+  // 默认 5 秒太短：浏览器侧复用空闲连接发 POST 时可能撞上服务端刚关连接，
+  // 在代理/内嵌浏览器里表现为 Failed to fetch。
+  server.keepAliveTimeout = 120000;
+  server.headersTimeout = 125000;
+
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, host, () => {
@@ -232,6 +243,7 @@ export async function startViewer(options: ViewerOptions = {}): Promise<Viewer> 
       if (ai && history) history.detach(ai);
       await ai?.close();
       await history?.close();
+      server.closeAllConnections?.();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };

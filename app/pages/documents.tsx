@@ -212,30 +212,32 @@ export function DocumentsPage() {
           {filtered.length} 篇文档 · 已读 {readCount} · 未读 {entries.length - readCount}
         </small>
         {pinnedOnly.value ? <small class="knowledge-count">仅看置顶资料</small> : null}
-        {filtered.map((entry) => (
-          <a
-            class={`knowledge-item${entry.read ? ' is-read' : ''}`}
-            key={entry.path}
-            href={entry.href}
-          >
-            <span class="knowledge-item-title">
-              <span
-                class={`doc-read-mark${entry.read ? ' is-read' : ''}`}
-                aria-label={entry.read ? '已读' : '未读'}
-                title={entry.read ? '已读' : '未读'}
-              >
-                {entry.read ? '✓' : '○'}
+        <div class="knowledge-rows">
+          {filtered.map((entry) => (
+            <a
+              class={`knowledge-item${entry.read ? ' is-read' : ''}`}
+              key={entry.path}
+              href={entry.href}
+            >
+              <span class="knowledge-item-title">
+                <span
+                  class={`doc-read-mark${entry.read ? ' is-read' : ''}`}
+                  aria-label={entry.read ? '已读' : '未读'}
+                  title={entry.read ? '已读' : '未读'}
+                >
+                  {entry.read ? '✓' : '○'}
+                </span>
+                <span class={`doc-kind kind-${entry.kind}`}>{entry.category}</span>
+                {entry.title}
               </span>
-              <span class={`doc-kind kind-${entry.kind}`}>{entry.category}</span>
-              {entry.title}
-            </span>
-            {entry.excerpt ? <span class="knowledge-item-excerpt">{entry.excerpt}</span> : null}
-            <span class="knowledge-item-meta">
-              {entry.projects[0] ? <span>{entry.projects[0]}</span> : null}
-              {entry.updated ? <span>{entry.updated.slice(0, 10)}</span> : null}
-            </span>
-          </a>
-        ))}
+              {entry.excerpt ? <span class="knowledge-item-excerpt">{entry.excerpt}</span> : null}
+              <span class="knowledge-item-meta">
+                {entry.projects[0] ? <span>{entry.projects[0]}</span> : null}
+                {entry.updated ? <span>{entry.updated.slice(0, 10)}</span> : null}
+              </span>
+            </a>
+          ))}
+        </div>
         {!filtered.length ? (
           <p class="ws-empty">
             没有符合条件的文档。{' '}

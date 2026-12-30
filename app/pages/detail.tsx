@@ -112,13 +112,12 @@ export function DayPage({ date }: { date: string }) {
             {date} <span class="weekday">{day?.weekday ?? ''}</span>
           </h1>
           <p class="sub">
-            {day ? `${day.flat.length} 条记录${filtering ? ' · 已筛选' : ''}` : '没有记录'}
+            {day ? `${day.entries.length} 条记录${filtering ? ' · 已筛选' : ''}` : '没有记录'}
           </p>
         </div>
-        <ReadToggle path={summaryPath} read={dayDoc?.meta?.read === true} />
       </>
     ),
-    [date, day?.flat.length, filtering, summaryPath, dayDoc?.meta?.read],
+    [date, day?.entries.length, filtering],
   );
 
   if (!day) return <Empty>没有 {date} 的记录</Empty>;
@@ -189,7 +188,7 @@ export function DayPage({ date }: { date: string }) {
             <div>
               <dt>记录</dt>
               <dd>
-                {day.flat.length}
+                {day.entries.length}
                 <small>条</small>
               </dd>
             </div>
@@ -250,6 +249,12 @@ export function DayPage({ date }: { date: string }) {
         </section>
         <Toc inline />
       </aside>
+      <ReadToggle
+        key={summaryPath}
+        floating
+        path={summaryPath}
+        read={dayDoc?.meta?.read === true}
+      />
     </div>
   );
 }
@@ -268,13 +273,13 @@ export function TaskPage({ path }: { path: string }) {
   const shown = payload ?? lastPayload;
   const task = shown?.data as Task | undefined;
   const [tab, setTab] = useState<TaskTrackTab>('subtasks');
+  const [savingLine, setSavingLine] = useState(0);
+  const [saveError, setSaveError] = useState('');
   usePageHead(
     () => (
       <>
         <h1>{task?.title ?? payload?.title ?? '任务'}</h1>
       </>
-  const [savingLine, setSavingLine] = useState(0);
-  const [saveError, setSaveError] = useState('');
     ),
     [task?.title, payload?.title],
   );
@@ -299,11 +304,6 @@ export function TaskPage({ path }: { path: string }) {
   const events = summaryTask?.events ?? [];
   const related = (index.value?.issues ?? []).filter((i) => i.task === task.id);
 
-  const tabs = [
-    ['subtasks', `子任务 ${task.progress.done}/${task.progress.total}`],
-    ['nodes', `节点 ${task.nodes.length}`],
-    ['pending', `待决 ${task.pending.length}`],
-    ['notes', '资料'],
   const toggleSubtask = async (line: number, done: boolean) => {
     if (savingLine) return;
     setSavingLine(line);
@@ -318,6 +318,11 @@ export function TaskPage({ path }: { path: string }) {
     }
   };
 
+  const tabs = [
+    ['subtasks', `子任务 ${task.progress.done}/${task.progress.total}`],
+    ['nodes', `节点 ${task.nodes.length}`],
+    ['pending', `待决 ${task.pending.length}`],
+    ['notes', '资料'],
     ['flow', `流水 ${events.length}`],
     ['issues', `相关问题 ${related.length}`],
   ] as const;
@@ -552,20 +557,9 @@ function GenericDocPage({ path }: { path: string }) {
           <h1>{payload?.title ?? path}</h1>
           {payload?.meta ? <MetaBar meta={payload.meta} /> : null}
         </div>
-        {payload?.exists && payload.kind !== 'task' ? (
-          <ReadToggle path={path} read={payload.meta?.read === true} disabled={payload.foreign} />
-        ) : null}
       </>
     ),
-    [
-      payload?.title,
-      payload?.meta,
-      path,
-      payload?.exists,
-      payload?.kind,
-      payload?.foreign,
-      payload?.meta?.read,
-    ],
+    [payload?.title, payload?.meta, path],
   );
 
   if (error) return <Empty>{error}</Empty>;
@@ -580,6 +574,13 @@ function GenericDocPage({ path }: { path: string }) {
         path={path}
         html={payload.html ?? ''}
         writable={!payload.foreign && path.startsWith('learning/')}
+      />
+      <ReadToggle
+        key={path}
+        floating
+        path={path}
+        read={payload.meta?.read === true}
+        disabled={payload.foreign}
       />
       {payload.backlinks?.length ? (
         <section class="doc-group backlinks">

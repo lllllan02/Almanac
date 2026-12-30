@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type {
   AiContext,
+  AiQuoteImage,
   AiDecision,
   AiEvent,
   AiMessage,
@@ -12,11 +13,53 @@ import type {
 } from '../../core/ai.ts';
 import { route } from '../router.ts';
 
-/** 助手抽屉开关；顶栏按钮和快捷键都改这里 */
-export const aiOpen = signal(false);
+const OPEN_STORAGE_KEY = 'almanac.ai.open';
 
-/** 正文里显式「引用」的一段原文；发送时优先于默认选区 */
-export const aiQuote = signal<{ text: string; path?: string; title?: string } | null>(null);
+function loadAiOpen(): boolean {
+  try {
+    return localStorage.getItem(OPEN_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveAiOpen(open: boolean): void {
+  try {
+    if (open) localStorage.setItem(OPEN_STORAGE_KEY, '1');
+    else localStorage.setItem(OPEN_STORAGE_KEY, '0');
+  } catch {
+    // 隐私模式等读不到 localStorage
+  }
+}
+
+/** 助手抽屉开关；顶栏按钮和快捷键都改这里，状态记在本地，刷新后沿用 */
+export const aiOpen = signal(loadAiOpen());
+aiOpen.subscribe(saveAiOpen);
+
+/** 显式「引用」的一段原文；发送时优先于默认选区。source=chat 表示引用自助手对话 */
+export type QuoteSource = {
+  text: string;
+  path?: string;
+  title?: string;
+  source?: 'content' | 'chat';
+  image?: AiQuoteImage;
+};
+
+export const aiQuote = signal<QuoteSource[]>([]);
+
+/** 追加一条引用；完全相同的引用不重复添加，最多保留 20 条 */
+export function addAiQuote(item: QuoteSource): void {
+  const quotes = aiQuote.value;
+  const same = (a: QuoteSource, b: QuoteSource) =>
+    a.text === b.text &&
+    a.path === b.path &&
+    a.title === b.title &&
+    a.source === b.source &&
+    a.image?.src === b.image?.src &&
+    a.image?.alt === b.image?.alt;
+  if (quotes.some((q) => same(q, item))) return;
+  aiQuote.value = [...quotes, item].slice(-20);
+}
 
 const DEFAULT_WIDTH = 520;
 const MIN_WIDTH = 400;
@@ -31,6 +74,7 @@ interface AiSessionSummary {
   title: string;
   updated: string;
   messageCount: number;
+  archived?: boolean;
 }
 
 function loadStoredSession(): string {
@@ -59,6 +103,174 @@ function formatHistoryTime(iso: string): string {
 
 const modelKey = (m: { providerID: string; id: string; value?: string }) =>
   m.value ?? `${m.providerID}/${m.id}`;
+
+function AiPicker({
+  agent,
+  agents,
+  model,
+  models,
+  permission,
+  onAgent,
+  onModel,
+  onPermission,
+  disabled,
+  agentDisabled,
+}: {
+  agent: string;
+  agents: { id: string; name: string }[];
+  model: string;
+  models: { value: string; label: string; group?: string }[];
+  permission: AiPermissionMode;
+  onAgent: (next: string) => void;
+  onModel: (next: string) => void;
+  onPermission: (next: AiPermissionMode) => void;
+  disabled?: boolean;
+  agentDisabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setQuery('');
+      return;
+    }
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    searchRef.current?.focus();
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const agentName =
+    agents.find((a) => a.id === agent)?.name || (agent ? agent[0].toUpperCase() + agent.slice(1) : '');
+  const current = models.find((m) => m.value === model);
+  const fullLabel = current?.label || model || '选择模型';
+  const shortLabel = (() => {
+    const i = fullLabel.indexOf(' / ');
+    return i > 0 ? fullLabel.slice(i + 3) : fullLabel;
+  })();
+  const permLabel = permission === 'allow' ? '全部允许' : '改动前询问';
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? models.filter((m) => `${m.group ?? ''} ${m.label} ${m.value}`.toLowerCase().includes(q))
+    : models;
+
+  return (
+    <div class="ai-picker" ref={rootRef}>
+      <button
+        type="button"
+        class="ai-picker-btn"
+        disabled={disabled}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`助手配置：${agentName}，${shortLabel}，${permLabel}`}
+        title={`${agentName} · ${fullLabel} · ${permLabel}`}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span class="ai-picker-sum">
+          {agentName ? <span class="ai-picker-agent">{agentName}</span> : null}
+          {agentName ? <span class="ai-picker-dot" aria-hidden="true" /> : null}
+          <span class="ai-picker-model">{shortLabel}</span>
+          <span class="ai-picker-perm">{permLabel}</span>
+        </span>
+      </button>
+      {open ? (
+        <div class="ai-picker-panel" role="dialog" aria-label="助手配置">
+          <div class="ai-picker-body">
+            <div class="ai-picker-agents" role="group" aria-label="Agent">
+              {agents.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  class={`ai-picker-agent-item${a.id === agent ? ' selected' : ''}`}
+                  disabled={agentDisabled}
+                  aria-pressed={a.id === agent}
+                  onClick={() => {
+                    if (a.id !== agent) onAgent(a.id);
+                  }}
+                >
+                  {a.name}
+                </button>
+              ))}
+            </div>
+            <div class="ai-picker-models">
+              <div class="ai-picker-search">
+                <input
+                  ref={searchRef}
+                  type="search"
+                  value={query}
+                  placeholder="搜索模型…"
+                  aria-label="搜索模型"
+                  onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
+                />
+              </div>
+              <div class="ai-picker-list" role="listbox" aria-label="模型">
+                {filtered.length ? (
+                  filtered.map((m) => {
+                    const selected = m.value === model;
+                    const i = m.label.indexOf(' / ');
+                    const group = m.group ?? (i > 0 ? m.label.slice(0, i) : '');
+                    const name = i > 0 ? m.label.slice(i + 3) : m.label;
+                    return (
+                      <button
+                        key={m.value}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        class={`ai-picker-opt${selected ? ' selected' : ''}`}
+                        onClick={() => {
+                          setOpen(false);
+                          if (!selected) onModel(m.value);
+                        }}
+                      >
+                        <span class="ai-picker-opt-name">{name}</span>
+                        {group ? <span class="ai-picker-opt-group">{group}</span> : null}
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div class="ai-picker-empty">没有匹配的模型</div>
+                )}
+              </div>
+            </div>
+          </div>
+          <div class="ai-picker-foot">
+            <span class="ai-picker-foot-label">权限</span>
+            <div class="ai-picker-perms" role="group" aria-label="权限">
+              <button
+                type="button"
+                class={`ai-picker-chip${permission === 'ask' ? ' selected' : ''}`}
+                aria-pressed={permission === 'ask'}
+                onClick={() => onPermission('ask')}
+              >
+                改动前询问
+              </button>
+              <button
+                type="button"
+                class={`ai-picker-chip${permission === 'allow' ? ' selected' : ''}`}
+                aria-pressed={permission === 'allow'}
+                onClick={() => onPermission('allow')}
+              >
+                全部允许
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function loadWidth(): number {
   try {
@@ -223,12 +435,13 @@ function ProcessBlock({
     summary = streaming ? '正在思考…' : '完成';
   }
   return (
-    <details
-      class={`ai-process${streaming ? ' running' : ''}`}
-      open={open}
-      onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
-    >
-      <summary>
+    <div class={`ai-process${streaming ? ' running' : ''}${open ? ' open' : ''}`}>
+      <button
+        type="button"
+        class="ai-process-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
         <span class="ai-tool-dot" aria-hidden="true" />
         <span class="ai-process-label">思考与执行</span>
         <span class="ai-process-brief" title={summary}>
@@ -237,14 +450,16 @@ function ProcessBlock({
         <span class="ai-process-chevron" aria-hidden="true">
           ▸
         </span>
-      </summary>
-      <div class="ai-process-body">
-        {reasoning ? <div class="ai-reasoning-text">{reasoning}</div> : null}
-        {tos.map((tool) => (
-          <ToolCard key={tool.id} tool={tool} />
-        ))}
+      </button>
+      <div class="ai-process-collapse" aria-hidden={!open}>
+        <div class="ai-process-body">
+          {reasoning ? <div class="ai-reasoning-text">{reasoning}</div> : null}
+          {tos.map((tool) => (
+            <ToolCard key={tool.id} tool={tool} />
+          ))}
+        </div>
       </div>
-    </details>
+    </div>
   );
 }
 
@@ -252,32 +467,75 @@ function MessageView({
   sessionID,
   message,
   streaming,
+  onQuote,
 }: {
   sessionID: string;
   message: AiMessage;
   streaming: boolean;
+  onQuote: (text: string) => void;
 }) {
   const [copied, setCopied] = useState(false);
-  if (message.role === 'user') {
-    return (
-      <div class="ai-msg user">
-        <div class="ai-bubble">
-          {message.quote ? (
-            <div class="ai-msg-quote" title={message.quote.title || message.quote.path}>
-              <span class="ai-quote-tag">引用</span>
-              <span class="ai-msg-quote-text">{message.quote.text}</span>
-            </div>
-          ) : null}
-          {message.text}
-        </div>
-      </div>
-    );
-  }
   const copy = async () => {
     await copyText(message.text);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
+  const userActions = message.text ? (
+    <div class="ai-msg-actions">
+      <button type="button" class="ai-msg-act" onClick={() => onQuote(message.text)}>
+        引用
+      </button>
+      <button type="button" class="ai-msg-act" onClick={() => void copy()}>
+        {copied ? '已复制' : '复制'}
+      </button>
+    </div>
+  ) : null;
+  if (message.role === 'user') {
+    return (
+      <div class="ai-msg user">
+        <div class="ai-bubble">
+          {message.quotes?.length ? (
+            <div class="ai-msg-quotes">
+              {message.quotes.map((item, index) => (
+                <div
+                  class="ai-msg-quote"
+                  key={`${item.path ?? ''}-${item.image?.src ?? ''}-${index}`}
+                  title={item.title || item.path}
+                >
+                  <span class="ai-quote-tag">引用</span>
+                  {item.image ? (
+                    <span class="ai-quote-image">
+                      <img
+                        src={item.image.src}
+                        alt={item.image.alt || '引用图片'}
+                        loading="lazy"
+                      />
+                      {item.image.alt ? (
+                        <span class="ai-quote-image-alt">{item.image.alt}</span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                  {item.text ? <span class="ai-msg-quote-text">{item.text}</span> : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {message.text}
+        </div>
+        {userActions}
+      </div>
+    );
+  }
+  const actions = message.text ? (
+    <div class="ai-msg-actions">
+      <button type="button" class="ai-msg-act" onClick={() => onQuote(message.text)}>
+        引用
+      </button>
+      <button type="button" class="ai-msg-act" onClick={() => void copy()}>
+        {copied ? '已复制' : '复制'}
+      </button>
+    </div>
+  ) : null;
   return (
     <div class="ai-msg assistant">
       {message.reasoning || message.tools?.length ? (
@@ -291,13 +549,7 @@ function MessageView({
           <span />
         </div>
       ) : null}
-      {message.text && !streaming ? (
-        <div class="ai-msg-actions">
-          <button type="button" class="ai-msg-act" onClick={() => void copy()}>
-            {copied ? '已复制' : '复制'}
-          </button>
-        </div>
-      ) : null}
+      {!streaming ? actions : null}
     </div>
   );
 }
@@ -341,39 +593,61 @@ function PermissionCard({
   );
 }
 
-/** 正文选区旁的「引用到助手」：点一下把选中原文带进输入框，打开助手 */
+/** 正文或助手对话选区旁的「引用到助手」：点一下把选中原文带进输入框，打开助手 */
 export function QuotePicker() {
-  const [pick, setPick] = useState<{ text: string; rect: DOMRect } | null>(null);
+  const [pick, setPick] = useState<{
+    text: string;
+    rect: DOMRect;
+    source: 'content' | 'chat';
+    title?: string;
+  } | null>(null);
 
   useEffect(() => {
-    const onSelection = () => {
+    /** 选区落在正文里，或助手对话的消息气泡里 */
+    const locateSelection = (): {
+      source: 'content' | 'chat';
+      title?: string;
+      rect: DOMRect;
+      text: string;
+    } | null => {
       const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.rangeCount) {
-        setPick(null);
-        return;
-      }
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
       const range = sel.getRangeAt(0);
-      const content = document.getElementById('content');
-      if (!content || !content.contains(range.commonAncestorContainer)) {
-        setPick(null);
-        return;
-      }
+      const container =
+        range.commonAncestorContainer.nodeType === 1
+          ? (range.commonAncestorContainer as Element)
+          : range.commonAncestorContainer.parentElement;
+      if (!container) return null;
       const text = sel.toString().trim();
-      if (!text) {
+      if (!text) return null;
+      const content = document.getElementById('content');
+      if (content?.contains(range.commonAncestorContainer)) {
+        return { source: 'content', rect: range.getBoundingClientRect(), text };
+      }
+      const msg = container.closest('.ai-panel .ai-msg');
+      if (msg) {
+        return {
+          source: 'chat',
+          title: msg.classList.contains('user') ? '我的提问' : '助手回复',
+          rect: range.getBoundingClientRect(),
+          text,
+        };
+      }
+      return null;
+    };
+    const onSelection = () => {
+      const found = locateSelection();
+      if (!found) {
         setPick(null);
         return;
       }
-      setPick({ text: text.slice(0, 4000), rect: range.getBoundingClientRect() });
+      setPick({ ...found, text: found.text.slice(0, 4000) });
     };
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest('.ai-quote-pick')) return;
       // 拖选 / 双击选词后浏览器还会补一个 click，别马上把刚出现的按钮清掉
-      const sel = window.getSelection();
-      if (sel && !sel.isCollapsed && sel.rangeCount) {
-        const content = document.getElementById('content');
-        if (content?.contains(sel.getRangeAt(0).commonAncestorContainer)) return;
-      }
+      if (locateSelection()) return;
       setPick(null);
     };
     const onKey = (event: KeyboardEvent) => {
@@ -398,10 +672,14 @@ export function QuotePicker() {
   const left = Math.max(60, Math.min(pick.rect.left + pick.rect.width / 2, window.innerWidth - 60));
   const top = Math.min(pick.rect.bottom + 10, window.innerHeight - 44);
   const quote = () => {
-    const ctx = currentContext();
     const text = pick.text;
     setPick(null);
-    aiQuote.value = { text, path: ctx.path, title: ctx.title };
+    if (pick.source === 'chat') {
+      addAiQuote({ text, title: pick.title, source: 'chat' });
+    } else {
+      const ctx = currentContext();
+      addAiQuote({ text, path: ctx.path, title: ctx.title, source: 'content' });
+    }
     aiOpen.value = true;
     window.setTimeout(() => {
       document
@@ -435,6 +713,7 @@ export function Assistant() {
   const [sending, setSending] = useState(false);
   const [permissionMode, setPermissionMode] = useState<AiPermissionMode>('ask');
   const [model, setModel] = useState('');
+  const [agent, setAgent] = useState('');
   const [context, setContext] = useState<AiContext | null>(null);
   const [contextDismissed, setContextDismissed] = useState(false);
   const [width, setWidth] = useState(loadWidth);
@@ -443,8 +722,10 @@ export function Assistant() {
   const [elapsed, setElapsed] = useState(0);
   const [history, setHistory] = useState<AiSessionSummary[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [liveSession, setLiveSession] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const sessionRef = useRef('');
   const runningSessionRef = useRef('');
@@ -478,6 +759,21 @@ export function Assistant() {
     return () => window.removeEventListener('resize', onResize);
   }, [open]);
 
+  // 把底部输入框（含引用/上下文卡片）的实际高度暴露给 CSS，正文留出等量空白避免被压住
+  useEffect(() => {
+    const dock = dockRef.current;
+    const rootEl = document.documentElement;
+    if (!dock) return;
+    const update = () => rootEl.style.setProperty('--ai-dock-h', `${dock.getBoundingClientRect().height}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(dock);
+    return () => {
+      observer.disconnect();
+      rootEl.style.removeProperty('--ai-dock-h');
+    };
+  }, []);
+
   // 页面加载时就取一次服务状态，底部输入框无需先打开助手
   useEffect(() => {
     if (status) return;
@@ -487,6 +783,7 @@ export function Assistant() {
       .then((st) => {
         if (!alive) return;
         setStatus(st);
+        setAgent(st.agent || st.provider);
         setModel((prev) => prev || st.model);
         setPermissionMode(st.permissions);
       })
@@ -533,7 +830,6 @@ export function Assistant() {
         setMessages(msgs);
         setLiveSession(out.live !== false);
         forceScrollRef.current = true;
-        aiOpen.value = true;
       })
       .catch(() => {
         // 读不到就保持空对话
@@ -627,11 +923,12 @@ export function Assistant() {
     return () => source.close();
   }, []);
 
-  // 自动滚到底部：只在用户本来就在底部或刚发送时跟随；往上翻时不打扰
+  // 自动滚到底部：只在用户本来就在底部或刚发送时跟随；展开执行记录或往上翻时不打扰
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;
-    if (forceScrollRef.current || atBottomRef.current) {
+    const readingProcess = Boolean(el.querySelector('.ai-process.open'));
+    if (forceScrollRef.current || (atBottomRef.current && !readingProcess)) {
       el.scrollTop = el.scrollHeight;
       forceScrollRef.current = false;
     }
@@ -747,6 +1044,7 @@ export function Assistant() {
     if (sessionRef.current) return sessionRef.current;
     const out = await postJson<{ id: string }>('/api/ai/session', {
       title: 'Almanac 助手',
+      agent: agent || undefined,
       model,
       permissions: permissionMode,
     });
@@ -760,41 +1058,66 @@ export function Assistant() {
   const send = async (text: string) => {
     const question = text.trim();
     if (!question || sending || running) return;
-    if (!status?.available || !liveSession) return;
+    if (!status?.available) return;
     setSending(true);
     setError('');
     try {
       const sid = await ensureSession();
       // 发送时现取一次上下文，避免页面刚渲染时缓存的标题/选区还没跟上
       const base = currentContext();
-      const ctx = quote
+      const quotes = aiQuote.value;
+      const contentRef = quotes.find((item) => item.source !== 'chat');
+      const combinedText = quotes
+        .map((item) => item.text.trim())
+        .filter(Boolean)
+        .join('\n\n');
+      const ctx = quotes.length
         ? {
             ...base,
-            path: quote.path ?? base.path,
-            title: quote.title ?? base.title,
-            selection: quote.text,
+            path: contentRef ? (contentRef.path ?? base.path) : undefined,
+            title: contentRef
+              ? (contentRef.title ?? base.title)
+              : (quotes[0]?.title ?? '助手回复'),
+            selection: combinedText || undefined,
           }
         : contextDismissed
           ? undefined
           : base;
       forceScrollRef.current = true;
       aiOpen.value = true;
-      const sentQuote = quote ? { ...quote } : undefined;
+      const sentQuotes = quotes.length ? quotes.map((item) => ({ ...item })) : undefined;
+      const optimisticID = `user-${Date.now()}`;
       setMessages((prev) => [
         ...prev,
-        { id: `user-${Date.now()}`, role: 'user', text: question, quote: sentQuote },
+        { id: optimisticID, role: 'user', text: question, quotes: sentQuotes },
       ]);
       setInput('');
-      aiQuote.value = null;
-      await postJson(`/api/ai/session/${encodeURIComponent(sid)}/prompt`, {
-        text: question,
-        context: ctx ?? {},
-        quote: sentQuote,
-      });
+      aiQuote.value = [];
+      try {
+        await postJson(`/api/ai/session/${encodeURIComponent(sid)}/prompt`, {
+          text: question,
+          context: ctx ?? {},
+          quotes: sentQuotes,
+        });
+      } catch (err) {
+        // 服务重启或瞬时断连时请求可能根本没到后端：撤回乐观消息，把问题放回输入框方便直接重发
+        setMessages((prev) => prev.filter((m) => m.id !== optimisticID));
+        setInput((prev) => prev || question);
+        if (sentQuotes) {
+          for (const item of sentQuotes.slice().reverse()) addAiQuote(item);
+        }
+        throw err;
+      }
       setRunning(true);
+      setLiveSession(true);
       inputRef.current?.focus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setError(
+        /failed to fetch|network/i.test(message)
+          ? '连不上 Almanac 服务（可能正在重启），问题已放回输入框，稍后重发即可'
+          : message,
+      );
     } finally {
       setSending(false);
     }
@@ -830,7 +1153,7 @@ export function Assistant() {
     setError('');
     setLiveSession(true);
     setShowHistory(false);
-    aiQuote.value = null;
+    aiQuote.value = [];
     storeSession('');
     atBottomRef.current = true;
     setAtBottom(true);
@@ -867,6 +1190,42 @@ export function Assistant() {
     if (next) void loadHistory();
   };
 
+  const setArchived = async (id: string, archived: boolean) => {
+    try {
+      await postJson(`/api/ai/session/${encodeURIComponent(id)}`, { archived }, 'PATCH');
+      await loadHistory();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const deleteSession = async (id: string, title: string) => {
+    if (!window.confirm(`删除历史对话「${title}」？删除后不能恢复。`)) return;
+    try {
+      await postJson(`/api/ai/session/${encodeURIComponent(id)}`, {}, 'DELETE');
+      if (id === sessionRef.current) await newSession();
+      await loadHistory();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const changeAgent = async (next: string) => {
+    if (next === agent || running || sending) return;
+    try {
+      // 每个 agent 各自维护会话和模型列表；换 agent 就从新对话开始
+      if (sessionRef.current) await newSession();
+      const res = await fetch(`/api/ai/status?agent=${encodeURIComponent(next)}`);
+      const st = (await res.json()) as AiStatus;
+      setAgent(next);
+      setStatus(st);
+      setModel(st.model);
+      setPermissionMode(st.permissions);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const changeModel = async (next: string) => {
     setModel(next);
     if (sessionID) {
@@ -901,199 +1260,272 @@ export function Assistant() {
   const ctxLabel = context?.title || ctxPath || context?.route || '当前页面';
   const ctxTitle = context?.title && ctxPath ? `${context.title} · ${ctxPath}` : ctxLabel;
   const lastMessage = messages[messages.length - 1];
+  const visibleHistory = history.filter((item) => Boolean(item.archived) === showArchived);
+  const quoteMessage = (text: string) => {
+    const trimmed = text.trim().slice(0, 4000);
+    if (!trimmed) return;
+    addAiQuote({ text: trimmed, title: '助手回复', source: 'chat' });
+    aiOpen.value = true;
+    window.setTimeout(() => inputRef.current?.focus(), 0);
+  };
   // 右侧对话面板保持原布局；底部输入框单独固定常驻，不打开面板也能直接提问
   return (
     <>
-      {open ? (
-        <aside class={`ai-panel${expanded ? ' expanded' : ''}`} aria-label="Almanac 助手">
-          <hr
-            class="ai-resize"
-            aria-orientation="vertical"
-            aria-label="调整助手宽度"
-            aria-valuenow={width}
-            aria-valuemin={MIN_WIDTH}
-            aria-valuemax={MAX_WIDTH}
-            tabIndex={0}
-            title="拖动调整宽度，双击还原"
-            onPointerDown={(e) => startResize(e)}
-            onDblClick={resetWidth}
-            onKeyDown={(e) => onResizeKey(e)}
-          />
-          <header class="ai-head">
-            <div class="ai-title">
-              <span class="ai-mark" aria-hidden="true" />
-              <h2>Almanac 助手</h2>
-            </div>
-            <div class="ai-head-actions">
-              <button
-                type="button"
-                class={`ai-icon-btn${showHistory ? ' active' : ''}`}
-                title="历史对话"
-                aria-pressed={showHistory}
-                onClick={toggleHistory}
-              >
-                历史
-              </button>
-              <button
-                type="button"
-                class="ai-icon-btn"
-                title="新对话"
-                onClick={() => void newSession()}
-              >
-                新对话
-              </button>
-              <button
-                type="button"
-                class={`ai-icon-btn${expanded ? ' active' : ''}`}
-                title={expanded ? '还原到侧栏' : '放大到整页'}
-                aria-label={expanded ? '还原助手' : '放大助手'}
-                aria-pressed={expanded}
-                onClick={() => setExpanded((v) => !v)}
-              >
-                {expanded ? '还原' : '放大'}
-              </button>
-              <button
-                type="button"
-                class="ai-icon-btn ai-close"
-                title="收起对话（输入框常驻底部，Esc）"
-                aria-label="收起助手对话"
-                onClick={() => {
-                  aiOpen.value = false;
-                  setExpanded(false);
-                  setShowHistory(false);
-                }}
-              >
-                ×
-              </button>
-            </div>
-          </header>
-
-          {status && !status.available ? (
-            <div class="ai-offline">
-              <strong>助手暂时不可用</strong>
-              <p>{status.reason || '没有连上 ACP agent'}</p>
-              <p class="ai-offline-hint">
-                确认 `opencode acp` 可用，或用 AI_ACP_CMD 指定别的 ACP agent 后重试。
-              </p>
-            </div>
-          ) : null}
-
-          <div class="ai-list-wrap">
-            {showHistory ? (
-              <section class="ai-history" aria-label="历史对话">
-                {history.length ? (
-                  history.map((item) => (
-                    <button
-                      type="button"
-                      key={item.id}
-                      class={`ai-history-item${item.id === sessionID ? ' active' : ''}`}
-                      onClick={() => void openSession(item.id)}
-                    >
-                      <span class="ai-history-title">{item.title}</span>
-                      <span class="ai-history-meta">
-                        {formatHistoryTime(item.updated)} · {item.messageCount} 条消息
-                      </span>
-                    </button>
-                  ))
-                ) : (
-                  <p class="ai-history-empty">还没有历史对话。</p>
-                )}
-              </section>
-            ) : (
-              <div class="ai-list" ref={listRef} onScroll={onListScroll}>
-                <div
-                  class={`ai-stream${!messages.length && status?.available ? ' empty' : ''}`}
-                  aria-live="polite"
-                >
-                  {!messages.length && status?.available ? (
-                    <div class="ai-empty">
-                      <span class="ai-empty-mark" aria-hidden="true" />
-                      <h3>有什么可以帮你？</h3>
-                      <p>
-                        我可以读这个仓库里的日志、任务和文档；需要改动文件或执行命令时会先问你。
-                      </p>
-                      <div class="ai-sugs">
-                        {SUGGESTIONS.map((s) => (
-                          <button
-                            type="button"
-                            key={s}
-                            class="ai-sug"
-                            disabled={running || sending}
-                            onClick={() => void send(s)}
-                          >
-                            <span>{s}</span>
-                            <span class="ai-sug-arrow" aria-hidden="true">
-                              →
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                  {messages.map((msg) => (
-                    <MessageView
-                      key={msg.id}
-                      sessionID={sessionID}
-                      message={msg}
-                      streaming={running && msg.role === 'assistant' && msg === lastMessage}
-                    />
-                  ))}
-                  {running && lastMessage?.role !== 'assistant' ? (
-                    <div class="ai-msg assistant">
-                      <div class="ai-wait" role="status">
-                        <span class="ai-typing" aria-hidden="true">
-                          <span />
-                          <span />
-                          <span />
-                        </span>
-                        正在思考{elapsed > 0 ? `… ${elapsed}s` : '…'}
-                      </div>
-                    </div>
-                  ) : null}
-                  {permissions.map((permission) => (
-                    <PermissionCard
-                      key={permission.id}
-                      permission={permission}
-                      onDecide={(decision) => void decide(permission, decision)}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            {!showHistory && !atBottom && messages.length ? (
-              <button type="button" class="ai-jump" onClick={scrollToBottom}>
-                回到底部 ↓
-              </button>
-            ) : null}
+      <aside
+        class={`ai-panel${open ? ' open' : ''}${expanded ? ' expanded' : ''}`}
+        aria-label="Almanac 助手"
+        aria-hidden={!open}
+      >
+        <hr
+          class="ai-resize"
+          aria-orientation="vertical"
+          aria-label="调整助手宽度"
+          aria-valuenow={width}
+          aria-valuemin={MIN_WIDTH}
+          aria-valuemax={MAX_WIDTH}
+          tabIndex={0}
+          title="拖动调整宽度，双击还原"
+          onPointerDown={(e) => startResize(e)}
+          onDblClick={resetWidth}
+          onKeyDown={(e) => onResizeKey(e)}
+        />
+        <header class="ai-head">
+          <div class="ai-title">
+            <span class="ai-mark" aria-hidden="true" />
+            <h2>Almanac 助手</h2>
           </div>
+          <div class="ai-head-actions">
+            <button
+              type="button"
+              class={`ai-icon-btn${showHistory ? ' active' : ''}`}
+              title="历史对话"
+              aria-pressed={showHistory}
+              onClick={toggleHistory}
+            >
+              历史
+            </button>
+            <button
+              type="button"
+              class="ai-icon-btn"
+              title="新对话"
+              onClick={() => void newSession()}
+            >
+              新对话
+            </button>
+            <button
+              type="button"
+              class={`ai-icon-btn${expanded ? ' active' : ''}`}
+              title={expanded ? '还原到侧栏' : '放大到整页'}
+              aria-label={expanded ? '还原助手' : '放大助手'}
+              aria-pressed={expanded}
+              onClick={() => setExpanded((v) => !v)}
+            >
+              {expanded ? '还原' : '放大'}
+            </button>
+            <button
+              type="button"
+              class="ai-icon-btn ai-close"
+              title="收起对话（输入框常驻底部，Esc）"
+              aria-label="收起助手对话"
+              onClick={() => {
+                aiOpen.value = false;
+                setExpanded(false);
+                setShowHistory(false);
+              }}
+            >
+              ×
+            </button>
+          </div>
+        </header>
 
-          {!liveSession ? (
-            <div class="ai-archived" role="status">
-              这是历史记录，仅可查看；点「新对话」继续提问。
-            </div>
-          ) : null}
-          {error ? <div class="ai-error">{error}</div> : null}
-        </aside>
-      ) : null}
+        {status && !status.available ? (
+          <div class="ai-offline">
+            <strong>助手暂时不可用</strong>
+            <p>{status.reason || `没有连上 ${agent || 'agent'}`}</p>
+            <p class="ai-offline-hint">
+              确认 {agent || 'opencode'} 的 ACP 适配器可用后重试，或用 AI_ACP_AGENTS 指定 agent。
+            </p>
+          </div>
+        ) : null}
 
-      <div class="ai-compose-dock">
-        <footer class="ai-foot">
-          <div class="ai-foot-in">
-            {quote ? (
-              <div class="ai-quote">
-                <span class="ai-quote-tag">引用</span>
-                <span class="ai-quote-text" title={quote.text}>
-                  {quote.text.replace(/\s+/g, ' ')}
-                </span>
+        <div class="ai-list-wrap">
+          {showHistory ? (
+            <section class="ai-history" aria-label="历史对话">
+              <div class="ai-history-tabs">
                 <button
                   type="button"
-                  class="ai-quote-x"
-                  aria-label="移除引用"
-                  title="移除引用"
-                  onClick={() => (aiQuote.value = null)}
+                  class={`ai-history-tab${!showArchived ? ' active' : ''}`}
+                  onClick={() => setShowArchived(false)}
                 >
-                  ×
+                  对话
                 </button>
+                <button
+                  type="button"
+                  class={`ai-history-tab${showArchived ? ' active' : ''}`}
+                  onClick={() => setShowArchived(true)}
+                >
+                  已归档（{history.filter((h) => h.archived).length}）
+                </button>
+              </div>
+              {visibleHistory.length ? (
+                visibleHistory.map((item) => (
+                  <div
+                    key={item.id}
+                    class={`ai-history-item${item.id === sessionID ? ' active' : ''}`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => void openSession(item.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void openSession(item.id);
+                    }}
+                  >
+                    <span class="ai-history-title">{item.title}</span>
+                    <span class="ai-history-meta">
+                      {formatHistoryTime(item.updated)} · {item.messageCount} 条消息
+                    </span>
+                    <span class="ai-history-actions">
+                      <button
+                        type="button"
+                        class="ai-history-act"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void setArchived(item.id, !item.archived);
+                        }}
+                      >
+                        {item.archived ? '取消归档' : '归档'}
+                      </button>
+                      <button
+                        type="button"
+                        class="ai-history-act danger"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void deleteSession(item.id, item.title);
+                        }}
+                      >
+                        删除
+                      </button>
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p class="ai-history-empty">
+                  {showArchived ? '没有已归档的对话。' : '还没有历史对话。'}
+                </p>
+              )}
+            </section>
+          ) : (
+            <div class="ai-list" ref={listRef} onScroll={onListScroll}>
+              <div
+                class={`ai-stream${!messages.length && status?.available ? ' empty' : ''}`}
+                aria-live="polite"
+              >
+                {!messages.length && status?.available ? (
+                  <div class="ai-empty">
+                    <span class="ai-empty-mark" aria-hidden="true" />
+                    <h3>有什么可以帮你？</h3>
+                    <p>我可以读这个仓库里的日志、任务和文档；需要改动文件或执行命令时会先问你。</p>
+                    <div class="ai-sugs">
+                      {SUGGESTIONS.map((s) => (
+                        <button
+                          type="button"
+                          key={s}
+                          class="ai-sug"
+                          disabled={running || sending}
+                          onClick={() => void send(s)}
+                        >
+                          <span>{s}</span>
+                          <span class="ai-sug-arrow" aria-hidden="true">
+                            →
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {messages.map((msg) => (
+                  <MessageView
+                    key={msg.id}
+                    sessionID={sessionID}
+                    message={msg}
+                    streaming={running && msg.role === 'assistant' && msg === lastMessage}
+                    onQuote={quoteMessage}
+                  />
+                ))}
+                {running && lastMessage?.role !== 'assistant' ? (
+                  <div class="ai-msg assistant">
+                    <div class="ai-wait" role="status">
+                      <span class="ai-typing" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                      正在思考{elapsed > 0 ? `… ${elapsed}s` : '…'}
+                    </div>
+                  </div>
+                ) : null}
+                {permissions.map((permission) => (
+                  <PermissionCard
+                    key={permission.id}
+                    permission={permission}
+                    onDecide={(decision) => void decide(permission, decision)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+          {!showHistory && !atBottom && messages.length ? (
+            <button type="button" class="ai-jump" onClick={scrollToBottom}>
+              回到底部 ↓
+            </button>
+          ) : null}
+        </div>
+
+        {!liveSession ? (
+          <div class="ai-archived" role="status">
+            这是历史记录，服务重启后旧会话不能继续；直接输入问题会开启新对话。
+          </div>
+        ) : null}
+        {error ? <div class="ai-error">{error}</div> : null}
+      </aside>
+
+      <div class="ai-compose-dock" ref={dockRef}>
+        <footer class="ai-foot">
+          <div class="ai-foot-in">
+            {quote.length ? (
+              <div class="ai-quotes">
+                {quote.map((item, index) => (
+                  <div
+                    class="ai-quote"
+                    key={`${item.path ?? ''}-${item.image?.src ?? ''}-${index}`}
+                    title={item.title || item.path}
+                  >
+                    <span class="ai-quote-tag">引用</span>
+                    {item.image ? (
+                      <span class="ai-quote-image">
+                        <img src={item.image.src} alt={item.image.alt || '引用图片'} />
+                        <span class="ai-quote-image-alt">
+                          图片{item.image.alt ? ` · ${item.image.alt}` : ''}
+                        </span>
+                      </span>
+                    ) : null}
+                    {item.text ? (
+                      <span class="ai-quote-text" title={item.text}>
+                        {item.text.replace(/\s+/g, ' ')}
+                      </span>
+                    ) : null}
+                    <button
+                      type="button"
+                      class="ai-quote-x"
+                      aria-label="移除引用"
+                      title="移除引用"
+                      onClick={() =>
+                        (aiQuote.value = aiQuote.value.filter((_, i) => i !== index))
+                      }
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
               </div>
             ) : null}
             {context && !contextDismissed ? (
@@ -1119,38 +1551,30 @@ export function Assistant() {
               <div class="ai-compose-row">
                 <div class="ai-compose-left">
                   <div class="ai-controls">
-                    <label class="ai-control">
-                      <span>模型</span>
-                      <select
-                        value={model}
-                        disabled={!status?.available || !status.models.length}
-                        onChange={(e) => void changeModel((e.target as HTMLSelectElement).value)}
-                      >
-                        {!status?.models.some((m) => modelKey(m) === model) && model ? (
-                          <option value={model}>{model}</option>
-                        ) : null}
-                        {(status?.models ?? []).map((m) => (
-                          <option key={modelKey(m)} value={modelKey(m)}>
-                            {m.name || modelKey(m)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label class="ai-control">
-                      <span>权限</span>
-                      <select
-                        value={permissionMode}
-                        disabled={!status?.available}
-                        onChange={(e) =>
-                          void changePermissionMode(
-                            (e.target as HTMLSelectElement).value as AiPermissionMode,
-                          )
-                        }
-                      >
-                        <option value="ask">改动前询问</option>
-                        <option value="allow">全部允许</option>
-                      </select>
-                    </label>
+                    <AiPicker
+                      agent={agent}
+                      agents={
+                        status?.agents?.length
+                          ? status.agents
+                          : [{ id: agent || status?.provider || '', name: agent || status?.provider || '' }]
+                      }
+                      model={model}
+                      models={[
+                        ...(!status?.models.some((m) => modelKey(m) === model) && model
+                          ? [{ value: model, label: model }]
+                          : []),
+                        ...(status?.models ?? []).map((m) => ({
+                          value: modelKey(m),
+                          label: m.name || modelKey(m),
+                        })),
+                      ]}
+                      permission={permissionMode}
+                      disabled={!status?.available}
+                      agentDisabled={running || sending}
+                      onAgent={(next) => void changeAgent(next)}
+                      onModel={(next) => void changeModel(next)}
+                      onPermission={(next) => void changePermissionMode(next)}
+                    />
                   </div>
                 </div>
                 <textarea
@@ -1158,13 +1582,13 @@ export function Assistant() {
                   rows={1}
                   value={input}
                   placeholder={
-                    !liveSession
-                      ? '历史记录仅可查看'
-                      : status?.available
+                    status?.available
+                      ? liveSession
                         ? '问点什么…（Enter 发送，Shift+Enter 换行）'
-                        : '助手未连接'
+                        : '问点什么…（发送继续这次对话）'
+                      : '助手未连接'
                   }
-                  disabled={!status?.available || !liveSession}
+                  disabled={!status?.available}
                   onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -1182,7 +1606,7 @@ export function Assistant() {
                     <button
                       type="button"
                       class="ai-btn primary ai-send"
-                      disabled={!liveSession || !input.trim() || sending || !status?.available}
+                      disabled={!input.trim() || sending || !status?.available}
                       onClick={() => void send(input)}
                     >
                       {sending ? '发送中…' : '发送'}
@@ -1194,7 +1618,7 @@ export function Assistant() {
             <div class="ai-foot-note">
               {status?.available
                 ? `工作目录：${status.cwd}`
-                : '助手默认通过 ACP 启 `opencode acp`，工作目录是内容仓库'}
+                : '助手默认使用 OpenCode（`opencode acp`），工作目录是内容仓库'}
             </div>
           </div>
         </footer>

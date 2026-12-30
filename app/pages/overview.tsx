@@ -75,7 +75,7 @@ function KindIcon({ kind }: { kind: WorkKind }) {
   return <Icon name="issues" size={15} />;
 }
 
-/** 14 天记录足迹：每格一个有记录的深浅，今天赤陶描边，点击去当天 */
+/** 14 天记录足迹：柱高表示当天条数，今天描边，点击去当天 */
 function Footprint({ today, dayCounts }: { today: string; dayCounts: Map<string, number> }) {
   const days: { date: string; count: number | null }[] = [];
   for (let i = 13; i >= 0; i--) {
@@ -92,15 +92,17 @@ function Footprint({ today, dayCounts }: { today: string; dayCounts: Map<string,
       <div class="led-foot-grid">
         {days.map((d, i) => {
           const count = d.count ?? 0;
-          const level = count === 0 ? 0 : Math.min(4, 1 + Math.floor(((count - 1) / max) * 3.99));
-          const cls = `led-cell l${level}${d.date === today ? ' today' : ''}`;
+          const cls = `led-cell${count ? ' has' : ''}${d.date === today ? ' today' : ''}`;
+          const height = count ? Math.max(5, Math.round((count / max) * 32)) : 3;
           const title = `${cnDate(d.date)} ${weekdayOf(d.date)} · ${d.count === null ? '无记录' : `${d.count} 条`}`;
           const inner = (
             <>
-              <i />
+              <i style={{ height: `${height}px` }} />
               {i === 13 || d.date === today || i === 0 ? (
                 <small>{Number(d.date.slice(8))}</small>
-              ) : null}
+              ) : (
+                <small aria-hidden="true">&nbsp;</small>
+              )}
             </>
           );
           return d.count !== null ? (

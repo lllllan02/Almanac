@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
-import type { AiContext, AiDecision, AiPermissionMode, AiQuote } from '../core/ai.ts';
+import type { AiContext, AiDecision, AiEvent, AiPermissionMode, AiQuote } from '../core/ai.ts';
 import {
   AnnotationError,
   addAnnotation,
@@ -134,7 +134,7 @@ async function handleAi(
   const method = req.method ?? 'GET';
 
   if (p === '/api/ai/status' && method === 'GET') {
-    return json(res, 200, await ai.status());
+    return json(res, 200, await ai.status(url.searchParams.get('agent') || undefined));
   }
   if (p === '/api/ai/sessions' && method === 'GET') {
     return json(res, 200, { sessions: history?.list() ?? [] });
@@ -147,9 +147,16 @@ async function handleAi(
       'x-accel-buffering': 'no',
     });
     res.write('retry: 1000\n\n');
-    const unsubscribe = ai.subscribe((event) => {
+    let unsubscribe = () => {};
+    const send = (event: AiEvent) => {
+      if (res.writableEnded || res.destroyed) {
+        unsubscribe();
+        return;
+      }
       res.write(`event: ai\ndata: ${JSON.stringify(event)}\n\n`);
-    });
+    };
+    unsubscribe = ai.subscribe(send);
+    res.on('error', unsubscribe);
     req.on('close', unsubscribe);
     return;
   }
@@ -159,8 +166,9 @@ async function handleAi(
     const title = str(body.title).slice(0, 80);
     const model = str(body.model);
     try {
-      const id = await ai.create({ title, model, permissions });
-      history?.ensure(id, { title, model, permissions });
+      const agent = str(body.agent) || undefined;
+    const id = await ai.create({ title, model, permissions, agent });
+      history?.ensure(id, { title, model, agent, permissions });
       return json(res, 200, { id });
     } catch (err) {
       return json(res, 502, { error: err instanceof Error ? err.message : String(err) });
@@ -172,20 +180,39 @@ async function handleAi(
   if (!m) return json(res, 404, { error: 'unknown api' });
   const sessionID = decodeURIComponent(m[1]);
   const action = m[2] ?? '';
+  // 服务重启后 provider 里没有旧会话：从落盘历史恢复后再继续提问或改配置
+  const ensureLive = async (): Promise<void> => {
+    if (!ai.hasSession || ai.hasSession(sessionID)) return;
+    if (!ai.resume || !history?.has(sessionID)) throw new Error('这个历史会话无法继续，请开始新对话');
+    await ai.resume(
+      sessionID,
+      history.messages(sessionID),
+      history.model(sessionID),
+      history.agent(sessionID),
+    );
+  };
   try {
     if (!action && method === 'DELETE') {
       await ai.closeSession?.(sessionID);
+      history?.remove(sessionID);
       return json(res, 200, { ok: true });
     }
     if (!action && method === 'PATCH') {
       // 会话中途改模型或权限模式
       const body = await readJson(req);
+      if (typeof body.archived === 'boolean') {
+        if (!history?.setArchived(sessionID, body.archived)) {
+          return json(res, 404, { error: '会话不存在' });
+        }
+        return json(res, 200, { ok: true });
+      }
       const input: { model?: string; permissions?: AiPermissionMode } = {};
       if (typeof body.model === 'string' && body.model) input.model = body.model;
       if (body.permissions === 'ask' || body.permissions === 'allow') {
         input.permissions = body.permissions;
       }
       if (!ai.configure) return json(res, 501, { error: '当前助手不支持修改配置' });
+      await ensureLive();
       await ai.configure(sessionID, input);
       history?.configure(sessionID, input);
       return json(res, 200, { ok: true });
@@ -208,17 +235,49 @@ async function handleAi(
         selection: str(rawContext.selection).slice(0, 4000) || undefined,
         route: str(rawContext.route).slice(0, 200) || undefined,
       };
-      const rawQuote = (body.quote ?? null) as Record<string, unknown> | null;
-      const quoteText =
-        rawQuote && typeof rawQuote === 'object' ? str(rawQuote.text).slice(0, 4000) : '';
-      const quote: AiQuote | undefined = quoteText
-        ? {
-            text: quoteText,
-            path: str(rawQuote?.path).slice(0, 300) || undefined,
-            title: str(rawQuote?.title).slice(0, 200) || undefined,
+      const rawList = Array.isArray(body.quotes)
+        ? body.quotes
+        : body.quote
+          ? [body.quote]
+          : [];
+      const quotes: AiQuote[] = [];
+      for (const item of rawList.slice(0, 20)) {
+        if (!item || typeof item !== 'object') continue;
+        const rawQuote = item as Record<string, unknown>;
+        const quoteText = str(rawQuote.text).slice(0, 4000);
+        const rawImage =
+          rawQuote.image && typeof rawQuote.image === 'object'
+            ? (rawQuote.image as Record<string, unknown>)
+            : null;
+        const imageSrc = rawImage ? str(rawImage.src).slice(0, 2000) : '';
+        let imagePath = rawImage ? str(rawImage.path).slice(0, 300) : '';
+        if (!imagePath && imageSrc.startsWith('/attachments/')) {
+          try {
+            imagePath = `attachments/${decodeURIComponent(imageSrc.slice('/attachments/'.length))}`;
+          } catch {
+            imagePath = '';
           }
-        : undefined;
-      await ai.prompt(sessionID, text, context, quote);
+        }
+        if (imagePath && (path.isAbsolute(imagePath) || imagePath.split(/[\\/]/).includes('..'))) {
+          imagePath = '';
+        }
+        const quoteImage = imageSrc
+          ? {
+              src: imageSrc,
+              alt: rawImage ? str(rawImage.alt).slice(0, 300) || undefined : undefined,
+              path: imagePath || undefined,
+            }
+          : undefined;
+        if (!quoteText && !quoteImage) continue;
+        quotes.push({
+          text: quoteText,
+          path: str(rawQuote.path).slice(0, 300) || undefined,
+          title: str(rawQuote.title).slice(0, 200) || undefined,
+          image: quoteImage,
+        });
+      }
+      await ensureLive();
+      await ai.prompt(sessionID, text, context, quotes);
       history?.retitle(sessionID, text);
       return json(res, 200, { ok: true });
     }
@@ -327,6 +386,40 @@ async function saveReadMark(
   }
 }
 
+/** 任务子任务勾选：写回复选框、完成日期、父项和任务状态，只接受 tasks/ 下的 .md */
+async function saveTaskSubtask(
+  req: IncomingMessage,
+  res: ServerResponse,
+  store: Store,
+  events: EventHub,
+): Promise<void> {
+  try {
+    const body = await readJson(req);
+    const rel = str(body.path).replace(/^\.?\//, '');
+    if (!rel.startsWith('tasks/') || !rel.endsWith('.md')) {
+      return json(res, 400, { error: '只支持 tasks/ 下的 Markdown 任务' });
+    }
+    const line = Number(body.line);
+    if (!Number.isInteger(line) || line < 1) return json(res, 400, { error: '子任务行号不对' });
+    const abs = await store.repo.safePath(rel);
+    if (!abs) return json(res, 404, { error: '任务不存在' });
+    const text = await readFile(abs, 'utf8');
+    const out = toggleSubtaskDone(text, line, body.done === true, localDate(), stamp());
+    await writeFile(abs, out.text, 'utf8');
+    await store.rebuildFile(rel);
+    events.broadcast({ file: rel });
+    return json(res, 200, {
+      ok: true,
+      done: body.done === true,
+      status: out.status,
+      progress: { done: out.done, total: out.total },
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return json(res, err instanceof TaskWriteError ? 400 : 500, { error: message });
+  }
+}
+
 /** 文档接口：本仓库或 repos 里登记的仓库，路径检查在 Store / Repo 里做 */
 async function docPayload(
   store: Store,
@@ -384,40 +477,6 @@ async function docPayload(
       foreign: false,
     },
   };
-}
-
-/** 任务子任务勾选：写回复选框、完成日期、父项和任务状态，只接受 tasks/ 下的 .md */
-async function saveTaskSubtask(
-  req: IncomingMessage,
-  res: ServerResponse,
-  store: Store,
-  events: EventHub,
-): Promise<void> {
-  try {
-    const body = await readJson(req);
-    const rel = str(body.path).replace(/^\.?\//, '');
-    if (!rel.startsWith('tasks/') || !rel.endsWith('.md')) {
-      return json(res, 400, { error: '只支持 tasks/ 下的 Markdown 任务' });
-    }
-    const line = Number(body.line);
-    if (!Number.isInteger(line) || line < 1) return json(res, 400, { error: '子任务行号不对' });
-    const abs = await store.repo.safePath(rel);
-    if (!abs) return json(res, 404, { error: '任务不存在' });
-    const text = await readFile(abs, 'utf8');
-    const out = toggleSubtaskDone(text, line, body.done === true, localDate(), stamp());
-    await writeFile(abs, out.text, 'utf8');
-    await store.rebuildFile(rel);
-    events.broadcast({ file: rel });
-    return json(res, 200, {
-      ok: true,
-      done: body.done === true,
-      status: out.status,
-      progress: { done: out.done, total: out.total },
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return json(res, err instanceof TaskWriteError ? 400 : 500, { error: message });
-  }
 }
 
 export async function handle(
@@ -492,6 +551,9 @@ export async function handle(
   if (p === '/api/read' && req.method === 'POST') {
     return saveReadMark(req, res, store, opts.events);
   }
+  if (p === '/api/task/subtask' && req.method === 'POST') {
+    return saveTaskSubtask(req, res, store, opts.events);
+  }
 
   if (p.startsWith('/api/')) return json(res, 404, { error: 'unknown api' });
   if (p.startsWith('/attachments/')) {
@@ -499,6 +561,3 @@ export async function handle(
   }
   return serveStatic(res, opts.publicDir, p);
 }
-  if (p === '/api/task/subtask' && req.method === 'POST') {
-    return saveTaskSubtask(req, res, store, opts.events);
-  }

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almanac 全面原型 · 圆润版</title>
+<style>
+:root{--ink:#23303b;--ink2:#475866;--muted:#7c8d9b;--line:rgba(35,48,59,.09);--panel:#f7f9fb;--card:#fff;--primary:#6f9bc4;--primary2:#4f7ea8;
+  --sans:"Inter","PingFang SC","Noto Sans SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#e6ecf1;color:var(--ink);font:13px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+h1,h2,h3,p{margin:0}:focus-visible{outline:2px solid var(--primary2);outline-offset:2px}
+.shell{display:grid;grid-template-columns:330px minmax(0,1fr);height:100vh}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:24px 22px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:18px}
+.brandline{display:flex;align-items:center;gap:10px;font:700 16.5px/1 var(--sans);letter-spacing:-.02em}
+.brandline .m{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(140deg,#a9cbe8,#6f9bc4 55%,#4f7ea8)}
+.brandline .m svg{width:16px;height:16px}
+.side h1{font-size:19px;line-height:1.4;letter-spacing:-.02em;margin-top:-4px}
+.side .intro{font-size:12px;color:var(--muted);line-height:1.85;margin-top:-10px}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.badges span{font-size:11px;padding:4px 10px;border-radius:999px;background:#eaf3fb;color:var(--primary2);font-weight:600}
+.lab{font:10.5px var(--mono);letter-spacing:.08em;color:#9aa8b4;text-transform:uppercase;margin-bottom:8px}
+.screens{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.screens button{height:34px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--ink2);font-weight:600;text-align:left;padding:0 13px;display:flex;align-items:center;gap:7px}
+.screens button small{font:10px var(--mono);color:var(--faint,#a9b7c2);margin-left:auto}
+.screens button:hover{border-color:#b9cfe2;color:var(--ink)}
+.screens button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.screens button.on small{color:rgba(255,255,255,.7)}
+.notes{font-size:11.5px;line-height:1.85;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+.notes b{display:block;color:var(--ink);font-size:12px;margin-bottom:3px}
+.notes p+p{margin-top:8px}
+.checklist{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--muted);line-height:1.6}
+.checklist span{display:flex;gap:7px;align-items:flex-start}
+.checklist i{width:15px;height:15px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;font-style:normal;font-size:9px;flex:none;margin-top:2px}
+.sidefoot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:4px}
+.sidefoot a{text-align:center;height:36px;line-height:34px;border-radius:999px;background:var(--primary);color:#fff;font-size:11.5px;font-weight:650}
+.sidefoot a.alt{background:#fff;color:var(--primary2);border:1px solid var(--line)}
+.stage{position:relative;background:#dfe8ef;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0;background-image:radial-gradient(600px 400px at 10% 0%,rgba(111,155,196,.22),transparent 70%),radial-gradient(600px 420px at 100% 10%,rgba(240,220,200,.28),transparent 70%)}
+.stagebar{display:flex;align-items:center;gap:10px;height:30px;padding:0 6px}
+.stagebar .dot{width:8px;height:8px;border-radius:50%;background:var(--primary)}
+.stagebar .name{font-size:12px;font-weight:600;color:#394651}
+.stagebar .hint{margin-left:auto;font:11px var(--mono);color:#6f7b86}
+.frame{flex:1;min-height:0;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px -28px rgba(20,40,60,.5),0 0 0 1px rgba(20,40,60,.08);background:#fff}
+iframe{width:100%;height:100%;border:0;display:block}
+@media(max-width:900px){.shell{grid-template-columns:1fr;height:auto}.side{overflow:visible;border-right:0;border-bottom:1px solid var(--line);order:2}.stage{order:1;padding:10px;height:78vh}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brandline"><span class="m"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.2a6.8 6.8 0 0 1 6.8 6.8H3.2A6.8 6.8 0 0 1 10 3.2Z"/><path d="M2.8 13h14.4M5.8 16.4h8.4"/></svg></span>Almanac 风格重设计</div>
+    <h1>圆润全面版：把原来的好用留在新皮肤里</h1>
+    <p class="intro">沿用在上一轮选定的「近白 + 天青蓝」圆润风格，按现有 Almanac 的功能逐个补齐：10 个页面和浮层，全部可点可操作。没有改动现有查看器代码。</p>
+    <div class="badges"><span>原有功能全保留</span><span>10 个页面</span><span>可交互原型</span><span>尺寸自适应</span></div>
+
+    <div>
+      <div class="lab">页面</div>
+      <div class="screens" id="screens">
+        <button class="on" data-screen="home">首页<small>概况</small></button>
+        <button data-screen="tasks">任务列表<small>1</small></button>
+        <button data-screen="task">任务详情<small>T-001</small></button>
+        <button data-screen="issues">问题<small>2</small></button>
+        <button data-screen="checks">内容检查<small>213</small></button>
+        <button data-screen="docs">文档<small>筛选</small></button>
+        <button data-screen="review">回顾 · 日志<small>日历</small></button>
+        <button data-screen="day">每日详情<small>整理</small></button>
+        <button data-screen="read">阅读<small>批注</small></button>
+        <button data-screen="mail">邮件<small>待办</small></button>
+      </div>
+    </div>
+
+    <div class="notes">
+      <div class="lab" style="margin-bottom:6px">从现有实现里保留的设计</div>
+      <div class="checklist">
+        <span><i>✓</i>首页 5 项概况 + 工作日清单筛选/展开 + 14 天足迹 + 日程 + 资料与正在读</span>
+        <span><i>✓</i>任务按状态分组、子任务树与进度、节点、待决、资料、相关流水、相关问题</span>
+        <span><i>✓</i>文档按置顶/最近分组，搜索 + 阅读状态 + 领域 + 仅置顶；问题页与内容检查页</span>
+        <span><i>✓</i>回顾按周排版、每行右侧周报入口、日历强度 + 领域小圆点，可切「日程」</span>
+        <span><i>✓</i>每日详情：整理 / 流水切换、按 / 筛选条目、当天统计与归属分布</span>
+        <span><i>✓</i>阅读页：目录、批注弹出与批注栏、标记已读、代码复制、反向链接、上一篇/下一篇</span>
+        <span><i>✓</i>邮件：搜索、全部/待办/未读筛选、收件人展开、标记已读/已办、去日程</span>
+        <span><i>✓</i>助手：底部常驻输入条（带当前文档 chip）、右侧对话面板、模型选择、Alt+J</span>
+        <span><i>✓</i>命令面板 Ctrl+K、快捷键 ?、任务编号复制、返回顶部</span>
+      </div>
+    </div>
+
+    <div class="sidefoot">
+      <a id="openFull" href="soft-full.html#home" target="_blank" rel="noopener">新窗口打开当前页 ↗</a>
+      <a class="alt" href="index.html">← 回到配色总览</a>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <div class="stagebar"><span class="dot"></span><span class="name" id="stageName">圆润全面版 / 首页</span><span class="hint">原型内的导航、按钮都可以点</span></div>
+    <div class="frame"><iframe id="frame" src="soft-full.html#home" title="全面原型预览"></iframe></div>
+  </main>
+</div>
+<script>
+const LABELS={home:'首页',tasks:'任务列表',task:'任务详情',issues:'问题',checks:'内容检查',docs:'文档',review:'回顾 · 日志',day:'每日详情',read:'阅读',mail:'邮件'};
+let screen='home';
+const frame=document.getElementById('frame'),stageName=document.getElementById('stageName'),openFull=document.getElementById('openFull');
+const btns=[...document.querySelectorAll('#screens button')];
+function apply(){
+  btns.forEach(b=>b.classList.toggle('on',b.dataset.screen===screen));
+  frame.src='soft-full.html#'+screen;
+  openFull.href='soft-full.html#'+screen;
+  stageName.textContent='圆润全面版 / '+LABELS[screen];
+}
+btns.forEach(b=>b.onclick=()=>{screen=b.dataset.screen;apply();});
+window.addEventListener('message',e=>{
+  if(e.data&&e.data.type==='screen'&&LABELS[e.data.screen]){
+    screen=e.data.screen;
+    btns.forEach(b=>b.classList.toggle('on',b.dataset.screen===screen));
+    stageName.textContent='圆润全面版 / '+LABELS[screen];
+    openFull.href='soft-full.html#'+screen;
+  }
+});
+apply();
+</script>
+</body>
+</html>

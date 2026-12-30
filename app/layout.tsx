@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from './api.ts';
-import { Assistant, aiOpen, QuotePicker } from './components/Assistant.tsx';
+import { addAiQuote, Assistant, aiOpen, currentContext, QuotePicker } from './components/Assistant.tsx';
 import {
   isFiltering,
   query,
@@ -559,7 +559,7 @@ export function Toc({ inline = false }: { inline?: boolean }) {
 }
 
 function Lightbox() {
-  const [src, setSrc] = useState('');
+  const [image, setImage] = useState<{ src: string; alt: string } | null>(null);
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
@@ -567,34 +567,51 @@ function Lightbox() {
         target instanceof HTMLImageElement &&
         (target.dataset.zoom || target.classList.contains('thumb'))
       ) {
-        setSrc(target.dataset.zoom || target.src);
+        setImage({ src: target.dataset.zoom || target.src, alt: target.alt || '' });
       }
     };
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
   }, []);
   useEffect(() => {
-    if (!src) return;
+    if (!image) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSrc('');
+      if (e.key === 'Escape') setImage(null);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [src]);
-  if (!src) return null;
+  }, [image]);
+  if (!image) return null;
+  const close = () => setImage(null);
+  const quoteImage = () => {
+    const ctx = currentContext();
+    const alt = image.alt.trim();
+    addAiQuote({
+      text: '',
+      image: { src: image.src, alt: alt || undefined },
+      path: ctx.path,
+      title: ctx.title,
+      source: 'content',
+    });
+    aiOpen.value = true;
+    close();
+    window.setTimeout(() => {
+      document
+        .querySelector<HTMLTextAreaElement>('.ai-panel textarea, .ai-compose-dock textarea')
+        ?.focus();
+    }, 0);
+  };
   return (
     <div class="lightbox" role="dialog" aria-modal="true">
-      <button class="lightbox-bg" type="button" aria-label="关闭图片" onClick={() => setSrc('')} />
-      <button
-        class="lightbox-close"
-        type="button"
-        aria-label="关闭（Esc）"
-        onClick={() => setSrc('')}
-      >
+      <button class="lightbox-bg" type="button" aria-label="关闭图片" onClick={close} />
+      <button class="lightbox-close" type="button" aria-label="关闭（Esc）" onClick={close}>
         ×
       </button>
-      <button class="lightbox-img" type="button" aria-label="关闭图片" onClick={() => setSrc('')}>
-        <img alt="" src={src} />
+      <button class="lightbox-img" type="button" aria-label="关闭图片" onClick={close}>
+        <img alt={image.alt} src={image.src} />
+      </button>
+      <button type="button" class="lightbox-quote" onClick={quoteImage}>
+        引用图片到助手
       </button>
     </div>
   );

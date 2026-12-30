@@ -101,7 +101,7 @@ export function ReviewPage({ date }: { date?: string } = {}) {
   const counts = new Map(
     mode === 'schedule'
       ? [...eventsByDate].map(([date, list]) => [date, list.length])
-      : days.value.map((d) => [d.date, d.flat.length]),
+      : days.value.map((d) => [d.date, d.entries.length]),
   );
   const rows = calendarRows(month, counts);
   // 等级按这个月实际出现的条数分布切档，不写死阈值
@@ -128,7 +128,7 @@ export function ReviewPage({ date }: { date?: string } = {}) {
             <>{monthEvents.length} 个日程</>
           ) : (
             <>
-              {monthDays.length} 天 · {monthDays.reduce((n, d) => n + d.flat.length, 0)} 条
+              {monthDays.length} 天 · {monthDays.reduce((n, d) => n + d.entries.length, 0)} 条
             </>
           )}
         </p>
@@ -201,7 +201,7 @@ export function ReviewPage({ date }: { date?: string } = {}) {
           <span>
             {mode === 'schedule'
               ? `${monthEvents.length} 个日程`
-              : `${monthDays.length} 天 · ${monthDays.reduce((n, d) => n + d.flat.length, 0)} 条`}
+              : `${monthDays.length} 天 · ${monthDays.reduce((n, d) => n + d.entries.length, 0)} 条`}
           </span>
           {monthReport ? (
             <a class="cal-sum" href={docHref(monthReport.path)} title={monthReport.title}>
