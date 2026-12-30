@@ -260,7 +260,13 @@ export function TaskPage({ path }: { path: string }) {
   }, []);
   const full = path.endsWith('.md') ? path : `${path}.md`;
   const { payload, error } = useDoc(full);
-  const task = payload?.data as Task | undefined;
+  // revision 变化时重新拉取期间保留上一次的文档，避免整页闪回「加载中」把滚动位置顶回顶部
+  const [lastPayload, setLastPayload] = useState<DocPayload | null>(null);
+  useEffect(() => {
+    if (payload) setLastPayload(payload);
+  }, [payload]);
+  const shown = payload ?? lastPayload;
+  const task = shown?.data as Task | undefined;
   const [tab, setTab] = useState<TaskTrackTab>('subtasks');
   usePageHead(
     () => (
@@ -273,12 +279,12 @@ export function TaskPage({ path }: { path: string }) {
     [task?.title, payload?.title],
   );
   if (error) return <Empty>{error}</Empty>;
-  if (!payload) return <Empty>加载中…</Empty>;
-  if (!payload.exists || !task) return <Empty>任务不存在</Empty>;
+  if (!shown) return <Empty>加载中…</Empty>;
+  if (!shown.exists || !task) return <Empty>任务不存在</Empty>;
 
   const notesHtml =
-    payload?.sections?.find((section) => section.head === '资料' || section.head === '备注')
-      ?.html ?? '';
+    shown.sections?.find((section) => section.head === '资料' || section.head === '备注')?.html ??
+    '';
   const overdue = Boolean(task.due && task.due < todayKey() && task.status !== '已完成');
   const dueLeft = task.due ? daysBetween(todayKey(), task.due) : null;
   const dueText =
