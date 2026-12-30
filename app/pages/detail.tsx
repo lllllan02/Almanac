@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Subtask, Task } from '../../core/model.ts';
 import { isDailyNotePath } from '../../core/paths.ts';
-import type { DocPayload } from '../api.ts';
+import { saveSubtaskDone, type DocPayload } from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
 import { EntryList } from '../components/EntryList.tsx';
 import { ReadToggle } from '../components/ReadToggle.tsx';
 import { isFiltering, matchesEntry } from '../filters.ts';
 import { canFilter, Toc, usePageHead } from '../layout.tsx';
 import { dayHref, docHref } from '../router.ts';
-import { days, getDoc, index, revision } from '../store.ts';
+import { clearDocCache, days, getDoc, index, revision } from '../store.ts';
 import type { TaskTrackTab } from '../utils.tsx';
 import {
   domainLabel,
@@ -267,6 +267,8 @@ export function TaskPage({ path }: { path: string }) {
       <>
         <h1>{task?.title ?? payload?.title ?? '任务'}</h1>
       </>
+  const [savingLine, setSavingLine] = useState(0);
+  const [saveError, setSaveError] = useState('');
     ),
     [task?.title, payload?.title],
   );
@@ -296,6 +298,20 @@ export function TaskPage({ path }: { path: string }) {
     ['nodes', `节点 ${task.nodes.length}`],
     ['pending', `待决 ${task.pending.length}`],
     ['notes', '资料'],
+  const toggleSubtask = async (line: number, done: boolean) => {
+    if (savingLine) return;
+    setSavingLine(line);
+    setSaveError('');
+    try {
+      await saveSubtaskDone({ path: task.path, line, done });
+      clearDocCache();
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingLine(0);
+    }
+  };
+
     ['flow', `流水 ${events.length}`],
     ['issues', `相关问题 ${related.length}`],
   ] as const;
@@ -359,9 +375,12 @@ export function TaskPage({ path }: { path: string }) {
       </div>
       {tab === 'subtasks' ? (
         task.subtasks.length ? (
-          <article class="md task-doc">
-            <SubtaskTree nodes={task.subtasks} />
-          </article>
+          <>
+            {saveError ? <p class="subtask-error">{saveError}</p> : null}
+            <article class="md task-doc">
+              <SubtaskTree nodes={task.subtasks} savingLine={savingLine} onToggle={toggleSubtask} />
+            </article>
+          </>
         ) : (
           <Empty>还没有拆子任务</Empty>
         )
@@ -437,7 +456,15 @@ export function TaskPage({ path }: { path: string }) {
   );
 }
 
-function SubtaskTree({ nodes }: { nodes: Subtask[] }) {
+function SubtaskTree({
+  nodes,
+  savingLine,
+  onToggle,
+}: {
+  nodes: Subtask[];
+  savingLine: number;
+  onToggle: (line: number, done: boolean) => void;
+}) {
   return (
     <ul class="subtasks">
       {nodes.map((node) => {
@@ -446,9 +473,27 @@ function SubtaskTree({ nodes }: { nodes: Subtask[] }) {
         return (
           <li key={node.line} class={`st${done ? ' done' : ''}${parent ? ' parent' : ''}`}>
             <div class="st-line">
-              <span class="st-box" />
+              {parent ? (
+                <span class="st-box" aria-hidden="true" />
+              ) : (
+                <button
+                  type="button"
+                  class="st-box"
+                  aria-pressed={done}
+                  aria-label={done ? `取消完成：${node.text}` : `标记完成：${node.text}`}
+                  title={
+                    done ? `点击取消完成${node.doneAt ? `（${node.doneAt}）` : ''}` : '点击标记完成'
+                  }
+                  disabled={savingLine > 0}
+                  onClick={() => onToggle(node.line, !done)}
+                />
+              )}
               <span class="st-text" dangerouslySetInnerHTML={{ __html: inlineHtml(node.text) }} />
-              {node.doneAt ? <span class="st-date">{node.doneAt.slice(5, 10)}</span> : null}
+              {node.doneAt ? (
+                <span class="st-date" title={`完成于 ${node.doneAt}`}>
+                  {node.doneAt.slice(5, 10)}
+                </span>
+              ) : null}
               {parent ? (
                 <span class="st-prog">
                   <Meter done={node.done} total={node.total} />
@@ -465,7 +510,9 @@ function SubtaskTree({ nodes }: { nodes: Subtask[] }) {
                 dangerouslySetInnerHTML={{ __html: inlineHtml(note) }}
               />
             ))}
-            {node.children.length ? <SubtaskTree nodes={node.children} /> : null}
+            {node.children.length ? (
+              <SubtaskTree nodes={node.children} savingLine={savingLine} onToggle={onToggle} />
+            ) : null}
           </li>
         );
       })}

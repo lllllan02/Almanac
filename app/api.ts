@@ -171,6 +171,21 @@ export async function saveAnnotation(input: AnnotationSave): Promise<{ id: strin
   return { id: data.id ?? input.id ?? '' };
 }
 
+/** 任务子任务勾选：写回任务文件并记录完成日期 */
+export async function saveSubtaskDone(input: {
+  path: string;
+  line: number;
+  done: boolean;
+}): Promise<void> {
+  const res = await fetch('/api/task/subtask', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(data.error || `保存失败（${res.status}）`);
+}
+
 /** 阅读标识：用户显式标记本地文档已读 / 未读 */
 export async function saveReadMark(input: { path: string; read: boolean }): Promise<void> {
   const res = await fetch('/api/read', {

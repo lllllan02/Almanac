@@ -134,6 +134,61 @@ test('api：标记阅读完成后写入 frontmatter，可筛选且可取消', as
   });
 });
 
+test('api：勾选任务子任务写回完成日期、父项和状态', async () => {
+  await withViewer(async (viewer, root) => {
+    const rel = 'tasks/audit.md';
+    const file = path.join(root, rel);
+    const before = await (await doc(viewer, rel)).json();
+    const leaf = before.data.subtasks[2].children[1];
+    assert.equal(leaf.text, '导出接口');
+    const res = await fetch(`${viewer.url}/api/task/subtask`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: rel, line: leaf.line, done: true }),
+    });
+    assert.equal(res.status, 200);
+    const out = await res.json();
+    assert.equal(out.status, '已完成');
+    assert.deepEqual(out.progress, { done: 4, total: 4 });
+    const text = await readFile(file, 'utf8');
+    assert.match(text, /- \[x\] 接口开发\n/);
+    assert.match(text, /- \[x\] 导出接口 @\d{4}-\d{2}-\d{2}\n/);
+    assert.match(text, /^status: 已完成$/m);
+    assert.doesNotMatch(text, /^updated: 2026-12-03 11:00:00$/m);
+
+    const after = await (await doc(viewer, rel)).json();
+    assert.equal(after.data.progress.done, 4);
+    assert.equal(after.data.status, '已完成');
+
+    // 取消勾选会去掉日期、退回父项和状态
+    const undo = await fetch(`${viewer.url}/api/task/subtask`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: rel, line: leaf.line, done: false }),
+    });
+    assert.equal(undo.status, 200);
+    const undoneText = await readFile(file, 'utf8');
+    assert.match(undoneText, /- \[ \] 接口开发\n/);
+    assert.match(undoneText, /- \[ \] 导出接口\n/);
+    assert.match(undoneText, /^status: 进行中$/m);
+
+    // 非任务路径和父项都拒绝
+    const wrongPath = await fetch(`${viewer.url}/api/task/subtask`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: 'daily/2026/2026-12-01.md', line: 1, done: true }),
+    });
+    assert.equal(wrongPath.status, 400);
+    const parentLine = before.data.subtasks[2].line;
+    const parent = await fetch(`${viewer.url}/api/task/subtask`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: rel, line: parentLine, done: true }),
+    });
+    assert.equal(parent.status, 400);
+  });
+});
+
 test('api：附件图片和静态文件', async () => {
   await withViewer(async (viewer) => {
     const image = await fetch(`${viewer.url}/attachments/2026-11-25-flow.png`);

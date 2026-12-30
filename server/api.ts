@@ -10,6 +10,7 @@ import {
 } from '../core/annotations.ts';
 import { renderMarkdown } from '../core/markdown/render.ts';
 import { setReadMark } from '../core/read.ts';
+import { TaskWriteError, toggleSubtaskDone } from '../core/task-write.ts';
 import type { AiProvider } from './ai.ts';
 import type { AiHistory } from './ai-history.ts';
 import type { Store } from './index.ts';
@@ -111,6 +112,12 @@ function stamp(): string {
 
 function str(value: unknown) {
   return typeof value === 'string' ? value : '';
+}
+
+function localDate(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 /** 助手接口：/api/ai/* 全部走注入的 AiProvider，不直接碰具体 agent */
@@ -379,6 +386,40 @@ async function docPayload(
   };
 }
 
+/** 任务子任务勾选：写回复选框、完成日期、父项和任务状态，只接受 tasks/ 下的 .md */
+async function saveTaskSubtask(
+  req: IncomingMessage,
+  res: ServerResponse,
+  store: Store,
+  events: EventHub,
+): Promise<void> {
+  try {
+    const body = await readJson(req);
+    const rel = str(body.path).replace(/^\.?\//, '');
+    if (!rel.startsWith('tasks/') || !rel.endsWith('.md')) {
+      return json(res, 400, { error: '只支持 tasks/ 下的 Markdown 任务' });
+    }
+    const line = Number(body.line);
+    if (!Number.isInteger(line) || line < 1) return json(res, 400, { error: '子任务行号不对' });
+    const abs = await store.repo.safePath(rel);
+    if (!abs) return json(res, 404, { error: '任务不存在' });
+    const text = await readFile(abs, 'utf8');
+    const out = toggleSubtaskDone(text, line, body.done === true, localDate(), stamp());
+    await writeFile(abs, out.text, 'utf8');
+    await store.rebuildFile(rel);
+    events.broadcast({ file: rel });
+    return json(res, 200, {
+      ok: true,
+      done: body.done === true,
+      status: out.status,
+      progress: { done: out.done, total: out.total },
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return json(res, err instanceof TaskWriteError ? 400 : 500, { error: message });
+  }
+}
+
 export async function handle(
   req: IncomingMessage,
   res: ServerResponse,
@@ -458,3 +499,6 @@ export async function handle(
   }
   return serveStatic(res, opts.publicDir, p);
 }
+  if (p === '/api/task/subtask' && req.method === 'POST') {
+    return saveTaskSubtask(req, res, store, opts.events);
+  }
