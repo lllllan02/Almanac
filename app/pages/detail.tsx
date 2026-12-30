@@ -266,14 +266,9 @@ export function TaskPage({ path }: { path: string }) {
     () => (
       <>
         <h1>{task?.title ?? payload?.title ?? '任务'}</h1>
-        <ReadToggle
-          path={full}
-          read={payload?.meta?.read === true}
-          disabled={payload?.foreign === true}
-        />
       </>
     ),
-    [task?.title, payload?.title, full, payload?.meta?.read, payload?.foreign],
+    [task?.title, payload?.title],
   );
   if (error) return <Empty>{error}</Empty>;
   if (!payload) return <Empty>加载中…</Empty>;
