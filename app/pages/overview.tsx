@@ -162,7 +162,7 @@ export function OverviewPage() {
   const todayCount = dayCounts.get(today) ?? 0;
   const yesterdayCount = dayCounts.get(yesterday) ?? 0;
   const tasks = idx?.tasks ?? [];
-  const activeTasks = tasks.filter((t) => t.status === '进行中');
+  const activeTasks = tasks.filter((t) => t.status === '进行中' && !t.deleted);
   const activeIssues = (idx?.issues ?? []).filter((i) => i.status === '进行中');
   const nearestTask = [...activeTasks]
     .filter((t) => t.due)

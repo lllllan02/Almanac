@@ -104,6 +104,9 @@ export interface Task {
   updated: string;
   tags: string[];
   source: string;
+  deleted: boolean;
+  deletedReason: string;
+  deletedAt: string;
   background: string;
   nodes: TaskNode[];
   pending: Pending[];

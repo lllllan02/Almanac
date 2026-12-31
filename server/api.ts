@@ -1,4 +1,5 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { AiContext, AiDecision, AiEvent, AiPermissionMode, AiQuote } from '../core/ai.ts';
@@ -10,7 +11,19 @@ import {
 } from '../core/annotations.ts';
 import { renderMarkdown } from '../core/markdown/render.ts';
 import { setReadMark } from '../core/read.ts';
-import { TaskWriteError, toggleSubtaskDone } from '../core/task-write.ts';
+import {
+  addSubtask,
+  createTaskMarkdown,
+  deleteSubtask,
+  editSubtask,
+  isValidSlug,
+  restoreTask,
+  softDeleteTask,
+  type TaskPatch,
+  TaskWriteError,
+  toggleSubtaskDone,
+  updateTask,
+} from '../core/task-write.ts';
 import type { AiProvider } from './ai.ts';
 import type { AiHistory } from './ai-history.ts';
 import type { Store } from './index.ts';
@@ -167,7 +180,7 @@ async function handleAi(
     const model = str(body.model);
     try {
       const agent = str(body.agent) || undefined;
-    const id = await ai.create({ title, model, permissions, agent });
+      const id = await ai.create({ title, model, permissions, agent });
       history?.ensure(id, { title, model, agent, permissions });
       return json(res, 200, { id });
     } catch (err) {
@@ -183,7 +196,8 @@ async function handleAi(
   // 服务重启后 provider 里没有旧会话：从落盘历史恢复后再继续提问或改配置
   const ensureLive = async (): Promise<void> => {
     if (!ai.hasSession || ai.hasSession(sessionID)) return;
-    if (!ai.resume || !history?.has(sessionID)) throw new Error('这个历史会话无法继续，请开始新对话');
+    if (!ai.resume || !history?.has(sessionID))
+      throw new Error('这个历史会话无法继续，请开始新对话');
     await ai.resume(
       sessionID,
       history.messages(sessionID),
@@ -235,11 +249,7 @@ async function handleAi(
         selection: str(rawContext.selection).slice(0, 4000) || undefined,
         route: str(rawContext.route).slice(0, 200) || undefined,
       };
-      const rawList = Array.isArray(body.quotes)
-        ? body.quotes
-        : body.quote
-          ? [body.quote]
-          : [];
+      const rawList = Array.isArray(body.quotes) ? body.quotes : body.quote ? [body.quote] : [];
       const quotes: AiQuote[] = [];
       for (const item of rawList.slice(0, 20)) {
         if (!item || typeof item !== 'object') continue;
@@ -386,7 +396,169 @@ async function saveReadMark(
   }
 }
 
-/** 任务子任务勾选：写回复选框、完成日期、父项和任务状态，只接受 tasks/ 下的 .md */
+class TaskConflictError extends Error {}
+
+function contentHash(text: string): string {
+  return createHash('sha256').update(text).digest('hex').slice(0, 16);
+}
+
+const fileLocks = new Map<string, Promise<unknown>>();
+
+/** 同一个文件的读改写串行排队，避免页面和 agent 同时写时互相覆盖 */
+function withFileLock<T>(abs: string, fn: () => Promise<T>): Promise<T> {
+  const prev = fileLocks.get(abs) ?? Promise.resolve();
+  const run = prev.then(fn, fn);
+  fileLocks.set(
+    abs,
+    run.then(
+      () => undefined,
+      () => undefined,
+    ),
+  );
+  return run;
+}
+
+async function atomicWrite(abs: string, text: string): Promise<void> {
+  const tmp = `${abs}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  await writeFile(tmp, text, 'utf8');
+  await rename(tmp, abs);
+}
+
+function taskRel(value: unknown): string {
+  const rel = str(value).replace(/^\.?\//, '');
+  if (!rel.startsWith('tasks/') || !rel.endsWith('.md') || rel.includes('..')) return '';
+  return rel;
+}
+
+async function writeTask(
+  res: ServerResponse,
+  store: Store,
+  events: EventHub,
+  rel: string,
+  base: unknown,
+  mutate: (text: string) => string,
+  extra: (text: string) => Record<string, unknown> = () => ({}),
+): Promise<void> {
+  const abs = await store.repo.safePath(rel);
+  if (!abs) return json(res, 404, { error: '任务不存在' });
+  await withFileLock(abs, async () => {
+    const text = await readFile(abs, 'utf8');
+    if (typeof base === 'string' && base && base !== contentHash(text)) {
+      throw new TaskConflictError('文件已被其他修改更新，请刷新页面后重试');
+    }
+    const next = mutate(text);
+    await atomicWrite(abs, next);
+    await store.rebuildFile(rel);
+    events.broadcast({ file: rel });
+  });
+  const after = await readFile(abs, 'utf8');
+  return json(res, 200, { ok: true, hash: contentHash(after), ...extra(after) });
+}
+
+function postTaskError(res: ServerResponse, err: unknown): void {
+  const message = err instanceof Error ? err.message : String(err);
+  if (err instanceof TaskConflictError) json(res, 409, { error: message });
+  else if (err instanceof TaskWriteError) json(res, 400, { error: message });
+  else json(res, 500, { error: message });
+}
+
+/** 任务新建 / 改字段 / 软删除 / 恢复 */
+async function saveTask(
+  req: IncomingMessage,
+  res: ServerResponse,
+  store: Store,
+  events: EventHub,
+): Promise<void> {
+  try {
+    const body = await readJson(req);
+    const op = str(body.op);
+    const now = stamp();
+    if (op === 'create') {
+      const title = str(body.title).trim();
+      if (!title) return json(res, 400, { error: '标题不能为空' });
+      const tasks = store.tasks();
+      let maxId = 0;
+      for (const t of tasks) {
+        const m = t.id.match(/^T-0*(\d+)$/);
+        if (m) maxId = Math.max(maxId, Number(m[1]));
+      }
+      const id = `T-${String(maxId + 1).padStart(3, '0')}`;
+      let slug = str(body.slug).trim();
+      if (slug) {
+        if (!isValidSlug(slug)) {
+          return json(res, 400, { error: '文件名只能用小写字母、数字和 -' });
+        }
+      } else {
+        const ascii = title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 40);
+        slug = ascii || `task-${localDate().replace(/-/g, '')}-${now.slice(11).replace(/:/g, '')}`;
+      }
+      const rel = `tasks/${slug}.md`;
+      const abs = await store.repo.safePath(rel);
+      if (abs) return json(res, 409, { error: '同名任务文件已存在，换个文件名' });
+      const target = path.join(store.repo.root, rel);
+      const status = str(body.status).trim() || '未开始';
+      const md = createTaskMarkdown({
+        title,
+        id,
+        date: localDate(),
+        now,
+        project: str(body.project),
+        due: str(body.due),
+        background: str(body.background),
+        status,
+      });
+      await mkdir(path.dirname(target), { recursive: true });
+      const created = await withFileLock(target, async () => {
+        try {
+          await readFile(target, 'utf8');
+          return false;
+        } catch {
+          await atomicWrite(target, md);
+          return true;
+        }
+      });
+      if (!created) return json(res, 409, { error: '同名任务文件已存在，换个文件名' });
+      await store.rebuildFile(rel);
+      events.broadcast({ file: rel });
+      return json(res, 200, { ok: true, path: rel, id, hash: contentHash(md) });
+    }
+    const rel = taskRel(body.path);
+    if (!rel) return json(res, 400, { error: '只支持 tasks/ 下的 Markdown 任务' });
+    const base = body.base;
+    if (op === 'update') {
+      const patch: TaskPatch = {};
+      const fields = body.fields;
+      if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
+        return json(res, 400, { error: '缺少要修改的字段' });
+      }
+      const f = fields as Record<string, unknown>;
+      for (const key of ['title', 'status', 'project', 'due', 'source', 'background'] as const) {
+        if (typeof f[key] === 'string') patch[key] = f[key] as string;
+      }
+      if (Array.isArray(f.tags)) patch.tags = f.tags.map((x) => String(x));
+      return await writeTask(res, store, events, rel, base, (text) => updateTask(text, patch, now));
+    }
+    if (op === 'delete') {
+      const reason = str(body.reason).trim();
+      if (!reason) return json(res, 400, { error: '删除原因不能为空' });
+      return await writeTask(res, store, events, rel, base, (text) =>
+        softDeleteTask(text, reason, now),
+      );
+    }
+    if (op === 'restore') {
+      return await writeTask(res, store, events, rel, base, (text) => restoreTask(text, now));
+    }
+    return json(res, 400, { error: '不认识的任务操作' });
+  } catch (err) {
+    return postTaskError(res, err);
+  }
+}
+
+/** 任务子任务：勾选、新增、改文字、删除 */
 async function saveTaskSubtask(
   req: IncomingMessage,
   res: ServerResponse,
@@ -395,28 +567,65 @@ async function saveTaskSubtask(
 ): Promise<void> {
   try {
     const body = await readJson(req);
-    const rel = str(body.path).replace(/^\.?\//, '');
-    if (!rel.startsWith('tasks/') || !rel.endsWith('.md')) {
-      return json(res, 400, { error: '只支持 tasks/ 下的 Markdown 任务' });
+    const rel = taskRel(body.path);
+    if (!rel) return json(res, 400, { error: '只支持 tasks/ 下的 Markdown 任务' });
+    const now = stamp();
+    const action = str(body.action) || 'toggle';
+    if (action === 'toggle') {
+      const line = Number(body.line);
+      if (!Number.isInteger(line) || line < 1) {
+        return json(res, 400, { error: '子任务行号不对' });
+      }
+      const abs = await store.repo.safePath(rel);
+      if (!abs) return json(res, 404, { error: '任务不存在' });
+      const result = await withFileLock(abs, async () => {
+        const text = await readFile(abs, 'utf8');
+        if (typeof body.base === 'string' && body.base && body.base !== contentHash(text)) {
+          throw new TaskConflictError('文件已被其他修改更新，请刷新页面后重试');
+        }
+        const out = toggleSubtaskDone(text, line, body.done === true, localDate(), now);
+        await atomicWrite(abs, out.text);
+        await store.rebuildFile(rel);
+        events.broadcast({ file: rel });
+        return out;
+      });
+      const after = await readFile(abs, 'utf8');
+      return json(res, 200, {
+        ok: true,
+        done: body.done === true,
+        hash: contentHash(after),
+        status: result.status,
+        progress: { done: result.done, total: result.total },
+      });
     }
-    const line = Number(body.line);
-    if (!Number.isInteger(line) || line < 1) return json(res, 400, { error: '子任务行号不对' });
-    const abs = await store.repo.safePath(rel);
-    if (!abs) return json(res, 404, { error: '任务不存在' });
-    const text = await readFile(abs, 'utf8');
-    const out = toggleSubtaskDone(text, line, body.done === true, localDate(), stamp());
-    await writeFile(abs, out.text, 'utf8');
-    await store.rebuildFile(rel);
-    events.broadcast({ file: rel });
-    return json(res, 200, {
-      ok: true,
-      done: body.done === true,
-      status: out.status,
-      progress: { done: out.done, total: out.total },
-    });
+    if (action === 'add') {
+      const parentLine = Number(body.parentLine);
+      const hasParent = Number.isInteger(parentLine) && parentLine > 0;
+      return await writeTask(res, store, events, rel, body.base, (text) =>
+        addSubtask(text, hasParent ? parentLine : null, str(body.text), now),
+      );
+    }
+    if (action === 'edit') {
+      const line = Number(body.line);
+      if (!Number.isInteger(line) || line < 1) {
+        return json(res, 400, { error: '子任务行号不对' });
+      }
+      return await writeTask(res, store, events, rel, body.base, (text) =>
+        editSubtask(text, line, str(body.text), now),
+      );
+    }
+    if (action === 'delete') {
+      const line = Number(body.line);
+      if (!Number.isInteger(line) || line < 1) {
+        return json(res, 400, { error: '子任务行号不对' });
+      }
+      return await writeTask(res, store, events, rel, body.base, (text) =>
+        deleteSubtask(text, line, now),
+      );
+    }
+    return json(res, 400, { error: '不认识的子任务操作' });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return json(res, err instanceof TaskWriteError ? 400 : 500, { error: message });
+    return postTaskError(res, err);
   }
 }
 
@@ -459,11 +668,13 @@ async function docPayload(
   if (!safe) return { status: 200, body: { exists: false, path: requested } };
   const doc = store.docs.get(requested);
   if (!doc) return { status: 200, body: { exists: false, path: requested } };
+  const raw = await readFile(safe, 'utf8').catch(() => '');
   return {
     status: 200,
     body: {
       exists: true,
       path: doc.path,
+      hash: contentHash(raw),
       kind: doc.kind,
       title: doc.title,
       meta: 'frontmatter' in doc ? doc.frontmatter : {},
@@ -550,6 +761,9 @@ export async function handle(
   }
   if (p === '/api/read' && req.method === 'POST') {
     return saveReadMark(req, res, store, opts.events);
+  }
+  if (p === '/api/task' && req.method === 'POST') {
+    return saveTask(req, res, store, opts.events);
   }
   if (p === '/api/task/subtask' && req.method === 'POST') {
     return saveTaskSubtask(req, res, store, opts.events);

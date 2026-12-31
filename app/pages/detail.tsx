@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Subtask, Task } from '../../core/model.ts';
 import { isDailyNotePath } from '../../core/paths.ts';
-import { type DocPayload, saveSubtaskDone } from '../api.ts';
+import {
+  addSubtask,
+  type DocPayload,
+  deleteSubtask,
+  deleteTask,
+  editSubtask,
+  restoreTask,
+  saveSubtaskDone,
+  updateTask,
+} from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
 import { EntryList } from '../components/EntryList.tsx';
 import { ReadToggle } from '../components/ReadToggle.tsx';
 import { isFiltering, matchesEntry } from '../filters.ts';
 import { canFilter, Toc, usePageHead } from '../layout.tsx';
-import { dayHref, docHref } from '../router.ts';
+import { dayHref, docHref, navigate } from '../router.ts';
 import { clearDocCache, days, getDoc, index, revision } from '../store.ts';
 import type { TaskTrackTab } from '../utils.tsx';
 import {
@@ -275,6 +284,17 @@ export function TaskPage({ path }: { path: string }) {
   const [tab, setTab] = useState<TaskTrackTab>('subtasks');
   const [savingLine, setSavingLine] = useState(0);
   const [saveError, setSaveError] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [formTitle, setFormTitle] = useState('');
+  const [formStatus, setFormStatus] = useState('');
+  const [formProject, setFormProject] = useState('');
+  const [formDue, setFormDue] = useState('');
+  const [formBackground, setFormBackground] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [addingRoot, setAddingRoot] = useState(false);
+  const [newRootText, setNewRootText] = useState('');
   usePageHead(
     () => (
       <>
@@ -318,6 +338,65 @@ export function TaskPage({ path }: { path: string }) {
     }
   };
 
+  const base = shown.hash;
+  const runAction = async (fn: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    setSaveError('');
+    try {
+      await fn();
+      clearDocCache();
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const startEdit = () => {
+    setFormTitle(task.title);
+    setFormStatus(task.status || '未开始');
+    setFormProject(task.project);
+    setFormDue(task.due);
+    setFormBackground(task.background);
+    setSaveError('');
+    setEditing(true);
+  };
+  const saveFields = () =>
+    runAction(async () => {
+      if (!formTitle.trim()) throw new Error('标题不能为空');
+      await updateTask({
+        path: task.path,
+        base,
+        fields: {
+          title: formTitle,
+          status: formStatus,
+          project: formProject,
+          due: formDue,
+          background: formBackground,
+        },
+      });
+      setEditing(false);
+    });
+  const doDelete = () =>
+    runAction(async () => {
+      if (!deleteReason.trim()) throw new Error('请填写删除原因');
+      await deleteTask({ path: task.path, base, reason: deleteReason });
+      setDeleteOpen(false);
+      setDeleteReason('');
+      navigate('#/tasks');
+    });
+  const statusOptions = index.value?.config.status.task ?? ['未开始', '进行中', '已完成', '搁置'];
+  const projectOptions = index.value?.config.projects ?? [];
+  const addRoot = () =>
+    runAction(async () => {
+      await addSubtask({ path: task.path, base, text: newRootText });
+      setNewRootText('');
+      setAddingRoot(false);
+    });
+  const subtaskOp = async (fn: () => Promise<unknown>) => {
+    await runAction(fn);
+  };
+
   const tabs = [
     ['subtasks', `子任务 ${task.progress.done}/${task.progress.total}`],
     ['nodes', `节点 ${task.nodes.length}`],
@@ -329,6 +408,22 @@ export function TaskPage({ path }: { path: string }) {
 
   return (
     <div>
+      {task.deleted ? (
+        <div class="task-deleted-banner">
+          <span>
+            已删除{task.deletedAt ? ` · ${task.deletedAt}` : ''}
+            {task.deletedReason ? ` · 原因：${task.deletedReason}` : ''}
+          </span>
+          <button
+            type="button"
+            class="task-btn"
+            disabled={busy}
+            onClick={() => void runAction(() => restoreTask({ path: task.path, base }))}
+          >
+            恢复任务
+          </button>
+        </div>
+      ) : null}
       <div class="task-progress">
         <div class="tp-line">
           <span class={`status-pill ${task.status === '进行中' ? 's-open' : 's-done'}`}>
@@ -374,6 +469,127 @@ export function TaskPage({ path }: { path: string }) {
             {pct(task.progress.done, task.progress.total)}%
           </span>
         </div>
+        <div class="task-actions">
+          {!task.deleted ? (
+            <>
+              <button
+                type="button"
+                class="task-btn"
+                onClick={editing ? () => setEditing(false) : startEdit}
+              >
+                {editing ? '取消编辑' : '编辑'}
+              </button>
+              <button
+                type="button"
+                class="task-btn danger"
+                onClick={() => {
+                  setDeleteOpen((v) => !v);
+                  setEditing(false);
+                  setSaveError('');
+                }}
+              >
+                删除
+              </button>
+            </>
+          ) : null}
+        </div>
+        {deleteOpen && !task.deleted ? (
+          <div class="task-delete-form">
+            <input
+              class="task-input"
+              value={deleteReason}
+              onInput={(e) => setDeleteReason((e.target as HTMLInputElement).value)}
+              placeholder="删除原因（必填，会写进任务文件）"
+            />
+            <button
+              type="button"
+              class="task-btn danger"
+              disabled={busy}
+              onClick={() => void doDelete()}
+            >
+              确认删除
+            </button>
+            <button type="button" class="task-btn" onClick={() => setDeleteOpen(false)}>
+              取消
+            </button>
+          </div>
+        ) : null}
+        {editing && !task.deleted ? (
+          <form
+            class="task-edit-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveFields();
+            }}
+          >
+            <label>
+              标题
+              <input
+                class="task-input"
+                value={formTitle}
+                onInput={(e) => setFormTitle((e.target as HTMLInputElement).value)}
+              />
+            </label>
+            <div class="task-form-row">
+              <label>
+                状态
+                <select
+                  class="task-input"
+                  value={formStatus}
+                  onChange={(e) => setFormStatus((e.target as HTMLSelectElement).value)}
+                >
+                  {statusOptions.map((st) => (
+                    <option value={st} key={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                项目
+                <select
+                  class="task-input"
+                  value={formProject}
+                  onChange={(e) => setFormProject((e.target as HTMLSelectElement).value)}
+                >
+                  <option value="">（无）</option>
+                  {projectOptions.map((pr) => (
+                    <option value={pr} key={pr}>
+                      {pr}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                截止日期
+                <input
+                  class="task-input"
+                  type="date"
+                  value={formDue}
+                  onInput={(e) => setFormDue((e.target as HTMLInputElement).value)}
+                />
+              </label>
+            </div>
+            <label>
+              背景 / 目标
+              <textarea
+                class="task-input task-textarea"
+                rows={2}
+                value={formBackground}
+                onInput={(e) => setFormBackground((e.target as HTMLTextAreaElement).value)}
+              />
+            </label>
+            {saveError ? <p class="subtask-error">{saveError}</p> : null}
+            <div class="task-form-actions">
+              <button type="submit" class="task-btn primary" disabled={busy || !formTitle.trim()}>
+                {busy ? '保存中…' : '保存'}
+              </button>
+              <button type="button" class="task-btn" onClick={() => setEditing(false)}>
+                取消
+              </button>
+            </div>
+          </form>
+        ) : null}
         <TaskTimeline task={task} tab={tab} today={todayKey()} />
       </div>
       {task.background ? (
@@ -395,16 +611,83 @@ export function TaskPage({ path }: { path: string }) {
         ))}
       </div>
       {tab === 'subtasks' ? (
-        task.subtasks.length ? (
-          <>
-            {saveError ? <p class="subtask-error">{saveError}</p> : null}
+        <>
+          {saveError && !editing ? <p class="subtask-error">{saveError}</p> : null}
+          {task.subtasks.length ? (
             <article class="md task-doc">
-              <SubtaskTree nodes={task.subtasks} savingLine={savingLine} onToggle={toggleSubtask} />
+              <SubtaskTree
+                nodes={task.subtasks}
+                savingLine={savingLine}
+                onToggle={toggleSubtask}
+                busy={busy}
+                onAdd={(parentLine, text) =>
+                  subtaskOp(async () => {
+                    await addSubtask({ path: task.path, base, parentLine, text });
+                  })
+                }
+                onEdit={(line, text) =>
+                  subtaskOp(async () => {
+                    await editSubtask({ path: task.path, base, line, text });
+                  })
+                }
+                onDelete={(line) =>
+                  subtaskOp(async () => {
+                    await deleteSubtask({ path: task.path, base, line });
+                  })
+                }
+              />
             </article>
-          </>
-        ) : (
-          <Empty>还没有拆子任务</Empty>
-        )
+          ) : !addingRoot ? (
+            <Empty>还没有拆子任务</Empty>
+          ) : null}
+          {!task.deleted ? (
+            <div class="subtask-add-root">
+              {addingRoot ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (newRootText.trim()) void addRoot();
+                  }}
+                >
+                  <input
+                    class="task-input"
+                    value={newRootText}
+                    onInput={(e) => setNewRootText((e.target as HTMLInputElement).value)}
+                    placeholder="新子任务内容，回车保存"
+                  />
+                  <button
+                    type="submit"
+                    class="task-btn primary"
+                    disabled={busy || !newRootText.trim()}
+                  >
+                    添加
+                  </button>
+                  <button
+                    type="button"
+                    class="task-btn"
+                    onClick={() => {
+                      setAddingRoot(false);
+                      setNewRootText('');
+                    }}
+                  >
+                    取消
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  class="task-btn"
+                  onClick={() => {
+                    setAddingRoot(true);
+                    setSaveError('');
+                  }}
+                >
+                  ＋ 添加子任务
+                </button>
+              )}
+            </div>
+          ) : null}
+        </>
       ) : null}
       {tab === 'nodes' ? (
         task.nodes.length ? (
@@ -477,22 +760,47 @@ export function TaskPage({ path }: { path: string }) {
   );
 }
 
+interface SubtaskActions {
+  busy: boolean;
+  onAdd: (parentLine: number, text: string) => Promise<void>;
+  onEdit: (line: number, text: string) => Promise<void>;
+  onDelete: (line: number) => Promise<void>;
+}
+
 function SubtaskNode({
   node,
   savingLine,
   onToggle,
+  busy,
+  onAdd,
+  onEdit,
+  onDelete,
 }: {
   node: Subtask;
   savingLine: number;
   onToggle: (line: number, done: boolean) => void;
-}) {
+} & SubtaskActions) {
   const parent = node.children.length > 0;
   const done = parent ? node.complete : node.checkbox;
   // 子任务全部完成的父项默认收起；完成状态变化时跟随展开/收起
   const [collapsed, setCollapsed] = useState(node.complete);
+  const [mode, setMode] = useState<'view' | 'edit' | 'add' | 'delete'>('view');
+  const [draft, setDraft] = useState('');
+  const [pending, setPending] = useState(false);
   useEffect(() => {
     setCollapsed(node.complete);
   }, [node.complete]);
+  const submit = async (fn: () => Promise<void>) => {
+    if (pending || busy) return;
+    setPending(true);
+    try {
+      await fn();
+      setMode('view');
+      setDraft('');
+    } finally {
+      setPending(false);
+    }
+  };
   return (
     <li
       key={node.line}
@@ -514,33 +822,148 @@ function SubtaskNode({
             class="st-box"
             aria-pressed={done}
             aria-label={done ? `取消完成：${node.text}` : `标记完成：${node.text}`}
-            title={
-              done ? `点击取消完成${node.doneAt ? `（${node.doneAt}）` : ''}` : '点击标记完成'
-            }
-            disabled={savingLine > 0}
+            title={done ? `点击取消完成${node.doneAt ? `（${node.doneAt}）` : ''}` : '点击标记完成'}
+            disabled={savingLine > 0 || busy}
             onClick={() => onToggle(node.line, !done)}
           />
         )}
-        <span class="st-text" dangerouslySetInnerHTML={{ __html: inlineHtml(node.text) }} />
-        {node.doneAt ? (
-          <span class="st-date" title={`完成于 ${node.doneAt}`}>
-            {node.doneAt.slice(5, 10)}
-          </span>
-        ) : null}
-        {parent ? (
-          <span class="st-prog">
-            <Meter done={node.done} total={node.total} />
-            <span class="meter-num">
-              {node.done}/{node.total}
+        {mode === 'edit' ? (
+          <form
+            class="st-inline-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (draft.trim()) void submit(() => onEdit(node.line, draft));
+            }}
+          >
+            <input
+              class="task-input"
+              value={draft}
+              onInput={(e) => setDraft((e.target as HTMLInputElement).value)}
+            />
+            <button type="submit" class="task-btn primary" disabled={pending || !draft.trim()}>
+              保存
+            </button>
+            <button type="button" class="task-btn" onClick={() => setMode('view')}>
+              取消
+            </button>
+          </form>
+        ) : (
+          <>
+            <span class="st-text" dangerouslySetInnerHTML={{ __html: inlineHtml(node.text) }} />
+            {node.doneAt ? (
+              <span class="st-date" title={`完成于 ${node.doneAt}`}>
+                {node.doneAt.slice(5, 10)}
+              </span>
+            ) : null}
+            {parent ? (
+              <span class="st-prog">
+                <Meter done={node.done} total={node.total} />
+                <span class="meter-num">
+                  {node.done}/{node.total}
+                </span>
+              </span>
+            ) : null}
+            <span class="st-actions">
+              <button
+                type="button"
+                class="st-act"
+                title="编辑子任务"
+                aria-label={`编辑子任务：${node.text}`}
+                onClick={() => {
+                  setDraft(node.text);
+                  setMode('edit');
+                }}
+              >
+                改
+              </button>
+              <button
+                type="button"
+                class="st-act"
+                title="添加子任务"
+                aria-label={`添加到子任务：${node.text}`}
+                onClick={() => {
+                  setDraft('');
+                  setMode('add');
+                }}
+              >
+                ＋
+              </button>
+              <button
+                type="button"
+                class="st-act danger"
+                title="删除子任务"
+                aria-label={`删除子任务：${node.text}`}
+                onClick={() => {
+                  if (
+                    parent &&
+                    !window.confirm(
+                      `删除父任务「${node.text}」会同时删除它下面的所有子任务，确定吗？`,
+                    )
+                  ) {
+                    return;
+                  }
+                  setMode('delete');
+                }}
+              >
+                删
+              </button>
             </span>
-          </span>
-        ) : null}
+          </>
+        )}
       </div>
+      {mode === 'add' ? (
+        <form
+          class="st-inline-form st-child-add"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (draft.trim()) void submit(() => onAdd(node.line, draft));
+          }}
+        >
+          <input
+            class="task-input"
+            value={draft}
+            onInput={(e) => setDraft((e.target as HTMLInputElement).value)}
+            placeholder="新子任务内容，回车保存"
+          />
+          <button type="submit" class="task-btn primary" disabled={pending || !draft.trim()}>
+            添加
+          </button>
+          <button type="button" class="task-btn" onClick={() => setMode('view')}>
+            取消
+          </button>
+        </form>
+      ) : null}
+      {mode === 'delete' ? (
+        <div class="st-inline-form st-delete-confirm">
+          <span>
+            确定删除「{node.text}」{parent ? '及其所有子任务' : ''}？
+          </span>
+          <button
+            type="button"
+            class="task-btn danger"
+            disabled={pending}
+            onClick={() => void submit(() => onDelete(node.line))}
+          >
+            确认删除
+          </button>
+          <button type="button" class="task-btn" onClick={() => setMode('view')}>
+            取消
+          </button>
+        </div>
+      ) : null}
       {node.notes.map((note) => (
         <div class="st-note" key={note} dangerouslySetInnerHTML={{ __html: inlineHtml(note) }} />
       ))}
       {node.children.length && !collapsed ? (
-        <SubtaskTree nodes={node.children} savingLine={savingLine} onToggle={onToggle} />
+        <SubtaskTree
+          nodes={node.children}
+          savingLine={savingLine}
+          onToggle={onToggle}
+          busy={busy}
+          onAdd={onAdd}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
       ) : null}
     </li>
   );
@@ -550,15 +973,28 @@ function SubtaskTree({
   nodes,
   savingLine,
   onToggle,
+  busy,
+  onAdd,
+  onEdit,
+  onDelete,
 }: {
   nodes: Subtask[];
   savingLine: number;
   onToggle: (line: number, done: boolean) => void;
-}) {
+} & SubtaskActions) {
   return (
     <ul class="subtasks">
       {nodes.map((node) => (
-        <SubtaskNode key={node.line} node={node} savingLine={savingLine} onToggle={onToggle} />
+        <SubtaskNode
+          key={node.line}
+          node={node}
+          savingLine={savingLine}
+          onToggle={onToggle}
+          busy={busy}
+          onAdd={onAdd}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
       ))}
     </ul>
   );

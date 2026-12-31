@@ -19,6 +19,9 @@ export interface TaskSummary {
   created: string;
   updated: string;
   progress: { done: number; total: number };
+  deleted: boolean;
+  deletedReason: string;
+  deletedAt: string;
   start: string;
   deadlines: { date: string; text: string }[];
   subtasks: { text: string; complete: boolean; done: number; total: number }[];
@@ -79,6 +82,7 @@ export interface DocPayload {
   data?: ParsedDoc | Task;
   html?: string;
   summaryHtml?: string[];
+  hash?: string;
   sections?: { head: string; html: string }[];
   lead?: string;
   links?: { href: string; kind: string; path: string; repo?: string; exists?: boolean }[];
@@ -171,19 +175,91 @@ export async function saveAnnotation(input: AnnotationSave): Promise<{ id: strin
   return { id: data.id ?? input.id ?? '' };
 }
 
-/** 任务子任务勾选：写回任务文件并记录完成日期 */
-export async function saveSubtaskDone(input: {
-  path: string;
-  line: number;
-  done: boolean;
-}): Promise<void> {
-  const res = await fetch('/api/task/subtask', {
+async function postTask<T = Record<string, unknown>>(url: string, input: unknown): Promise<T> {
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(input),
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new Error(data.error || `保存失败（${res.status}）`);
+  return data as T;
+}
+
+export interface TaskFields {
+  title?: string;
+  status?: string;
+  project?: string;
+  due?: string;
+  source?: string;
+  background?: string;
+  tags?: string[];
+}
+
+/** 新建任务 */
+export function createTask(input: {
+  title: string;
+  slug?: string;
+  project?: string;
+  due?: string;
+  background?: string;
+  status?: string;
+}): Promise<{ path: string; id: string; hash: string }> {
+  return postTask('/api/task', { op: 'create', ...input });
+}
+
+/** 修改任务字段（带 base 做乐观并发校验） */
+export function updateTask(input: {
+  path: string;
+  base?: string;
+  fields: TaskFields;
+}): Promise<{ hash: string }> {
+  return postTask('/api/task', { op: 'update', ...input });
+}
+
+/** 软删除任务并备注原因 */
+export function deleteTask(input: {
+  path: string;
+  base?: string;
+  reason: string;
+}): Promise<{ hash: string }> {
+  return postTask('/api/task', { op: 'delete', ...input });
+}
+
+export function restoreTask(input: { path: string; base?: string }): Promise<{ hash: string }> {
+  return postTask('/api/task', { op: 'restore', ...input });
+}
+
+/** 任务子任务勾选：写回任务文件并记录完成日期 */
+export function saveSubtaskDone(input: {
+  path: string;
+  line: number;
+  done: boolean;
+  base?: string;
+}): Promise<void> {
+  return postTask('/api/task/subtask', { action: 'toggle', ...input });
+}
+
+export function addSubtask(input: {
+  path: string;
+  base?: string;
+  parentLine?: number;
+  text: string;
+}): Promise<void> {
+  return postTask('/api/task/subtask', { action: 'add', ...input });
+}
+
+export function editSubtask(input: {
+  path: string;
+  base?: string;
+  line: number;
+  text: string;
+}): Promise<void> {
+  return postTask('/api/task/subtask', { action: 'edit', ...input });
+}
+
+export function deleteSubtask(input: { path: string; base?: string; line: number }): Promise<void> {
+  return postTask('/api/task/subtask', { action: 'delete', ...input });
 }
 
 /** 阅读标识：用户显式标记本地文档已读 / 未读 */

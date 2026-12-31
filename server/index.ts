@@ -436,6 +436,9 @@ export class Store {
         created: t.created,
         updated: t.updated,
         progress: t.progress,
+        deleted: t.deleted,
+        deletedReason: t.deletedReason,
+        deletedAt: t.deletedAt,
         start:
           [
             String(t.created).slice(0, 10),

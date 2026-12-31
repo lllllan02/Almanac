@@ -305,4 +305,13 @@ function lintTask(task: Task, config: Config, add: Add): void {
       `project「${task.project}」不在 log.config.yaml 的 projects 里`,
     );
   }
+  if (task.deleted && !task.deletedReason) {
+    add(
+      task.path,
+      1,
+      'task-deleted-reason',
+      LEVEL.error,
+      '软删除的任务必须在 frontmatter 写 deletedReason',
+    );
+  }
 }

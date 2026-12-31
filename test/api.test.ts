@@ -348,3 +348,120 @@ test('api：批注只写 learning/ 下的文档', async () => {
     assert.equal(res.status, 403);
   });
 });
+
+test('api：网页新建、改字段、子任务增删改、软删除与并发冲突', async () => {
+  await withViewer(async (viewer, root) => {
+    const post = (url: string, body: unknown) =>
+      fetch(`${viewer.url}${url}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    // 新建
+    const created = await post('/api/task', {
+      op: 'create',
+      title: '网页新任务',
+      project: '培训',
+      due: '2027-01-20',
+      background: '测试背景',
+    });
+    assert.equal(created.status, 200);
+    const createdOut = await created.json();
+    assert.equal(createdOut.id, 'T-002');
+    assert.equal(createdOut.path.startsWith('tasks/'), true);
+    const rel = createdOut.path;
+    const file = path.join(root, rel);
+    assert.match(await readFile(file, 'utf8'), /^id: T-002$/m);
+    assert.match(await readFile(file, 'utf8'), /^title: 网页新任务$/m);
+
+    const before = await (await doc(viewer, rel)).json();
+    assert.ok(before.hash);
+
+    // 改字段，带正确 base
+    const updated = await post('/api/task', {
+      op: 'update',
+      path: rel,
+      base: before.hash,
+      fields: { title: '改名任务', status: '进行中', background: '新背景' },
+    });
+    assert.equal(updated.status, 200);
+    assert.match(await readFile(file, 'utf8'), /^title: 改名任务$/m);
+    assert.match(await readFile(file, 'utf8'), /^status: 进行中$/m);
+
+    // 拿旧 base 再写：409
+    const stale = await post('/api/task', {
+      op: 'update',
+      path: rel,
+      base: before.hash,
+      fields: { status: '已完成' },
+    });
+    assert.equal(stale.status, 409);
+
+    // 加子任务、再加子项、改名、删除
+    let cur = await (await doc(viewer, rel)).json();
+    let res = await post('/api/task/subtask', {
+      action: 'add',
+      path: rel,
+      base: cur.hash,
+      text: '第一项',
+    });
+    assert.equal(res.status, 200);
+    cur = await (await doc(viewer, rel)).json();
+    const rootLine = cur.data.subtasks[0].line;
+    res = await post('/api/task/subtask', {
+      action: 'add',
+      path: rel,
+      base: cur.hash,
+      parentLine: rootLine,
+      text: '子项',
+    });
+    assert.equal(res.status, 200);
+    cur = await (await doc(viewer, rel)).json();
+    assert.equal(cur.data.subtasks[0].children[0].text, '子项');
+    const childLine = cur.data.subtasks[0].children[0].line;
+    res = await post('/api/task/subtask', {
+      action: 'edit',
+      path: rel,
+      base: cur.hash,
+      line: childLine,
+      text: '子项改名',
+    });
+    assert.equal(res.status, 200);
+    cur = await (await doc(viewer, rel)).json();
+    res = await post('/api/task/subtask', {
+      action: 'delete',
+      path: rel,
+      base: cur.hash,
+      line: cur.data.subtasks[0].children[0].line,
+    });
+    assert.equal(res.status, 200);
+    cur = await (await doc(viewer, rel)).json();
+    assert.equal(cur.data.subtasks[0].children.length, 0);
+
+    // 软删除必须写原因，然后可从索引和文档读到 deleted
+    const noReason = await post('/api/task', {
+      op: 'delete',
+      path: rel,
+      base: cur.hash,
+      reason: '',
+    });
+    assert.equal(noReason.status, 400);
+    res = await post('/api/task', {
+      op: 'delete',
+      path: rel,
+      base: cur.hash,
+      reason: '不再需要',
+    });
+    assert.equal(res.status, 200);
+    const deletedOut = await res.json();
+    const index = await (await fetch(`${viewer.url}/api/index`)).json();
+    const summary = index.tasks.find((t: { path: string }) => t.path === rel);
+    assert.equal(summary.deleted, true);
+    assert.equal(summary.deletedReason, '不再需要');
+
+    res = await post('/api/task', { op: 'restore', path: rel, base: deletedOut.hash });
+    assert.equal(res.status, 200);
+    const restored = await (await doc(viewer, rel)).json();
+    assert.equal(restored.data.deleted, false);
+  });
+});

@@ -1,7 +1,8 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import { createTask } from '../api.ts';
 import { canFilter, usePageHead } from '../layout.tsx';
-import { docHref, taskHref } from '../router.ts';
+import { docHref, navigate, taskHref } from '../router.ts';
 import { index, problems } from '../store.ts';
 import { Empty, Meter, pct, todayKey } from '../utils.tsx';
 
@@ -49,29 +50,165 @@ export function TaskListPage() {
   useEffect(() => {
     canFilter.value = false;
   }, []);
-  const tasks = index.value?.tasks ?? [];
+  const allTasks = index.value?.tasks ?? [];
+  const [showDeleted, setShowDeleted] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [title, setTitle] = useState('');
+  const [slug, setSlug] = useState('');
+  const [project, setProject] = useState('');
+  const [due, setDue] = useState('');
+  const [background, setBackground] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const deletedCount = allTasks.filter((t) => t.deleted).length;
+  const tasks = allTasks.filter((t) => (showDeleted ? true : !t.deleted));
   const statuses = index.value?.config.status.task ?? ['未开始', '进行中', '已完成', '搁置'];
+  const projects = index.value?.config.projects ?? [];
   const groups = statuses
     .map((status) => [status, tasks.filter((t) => t.status === status)] as const)
     .filter(([, list]) => list.length);
   const other = tasks.filter((t) => !statuses.includes(t.status));
   if (other.length) groups.push(['其他', other] as unknown as (typeof groups)[number]);
-  const active = tasks.filter((t) => t.status === '进行中').length;
+  const active = allTasks.filter((t) => t.status === '进行中' && !t.deleted).length;
+  const submitCreate = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const out = await createTask({ title, slug, project, due, background });
+      setCreating(false);
+      setTitle('');
+      setSlug('');
+      setProject('');
+      setDue('');
+      setBackground('');
+      navigate(taskHref(out.path));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   usePageHead(
     () => (
       <>
         <h1>任务</h1>
         <p class="sub">
-          {tasks.length ? `${active} 个进行中 · 共 ${tasks.length} 个` : '还没有任务'}
+          {allTasks.length
+            ? `${active} 个进行中 · 共 ${allTasks.length - deletedCount} 个`
+            : '还没有任务'}
         </p>
       </>
     ),
-    [active, tasks.length],
+    [active, allTasks.length, deletedCount],
   );
-  if (!tasks.length)
-    return <Empty>还没有任务。跟 Claude 说「新建一个任务：xxx，拆成 a、b、c」就行</Empty>;
+  const toolbar = (
+    <div class="task-toolbar">
+      <button
+        type="button"
+        class="task-new-btn"
+        onClick={() => {
+          setCreating((v) => !v);
+          setError('');
+        }}
+      >
+        {creating ? '取消' : '＋ 新建任务'}
+      </button>
+      {deletedCount ? (
+        <button type="button" class="task-deleted-toggle" onClick={() => setShowDeleted((v) => !v)}>
+          {showDeleted ? `隐藏已删除（${deletedCount}）` : `显示已删除（${deletedCount}）`}
+        </button>
+      ) : null}
+    </div>
+  );
+  const createForm = creating ? (
+    <form
+      class="task-create-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submitCreate();
+      }}
+    >
+      <label>
+        标题
+        <input
+          class="task-input"
+          value={title}
+          onInput={(e) => setTitle((e.target as HTMLInputElement).value)}
+          placeholder="任务标题"
+          required
+        />
+      </label>
+      <div class="task-form-row">
+        <label>
+          项目
+          <select
+            class="task-input"
+            value={project}
+            onChange={(e) => setProject((e.target as HTMLSelectElement).value)}
+          >
+            <option value="">（无）</option>
+            {projects.map((p) => (
+              <option value={p} key={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          截止日期
+          <input
+            class="task-input"
+            type="date"
+            value={due}
+            onInput={(e) => setDue((e.target as HTMLInputElement).value)}
+          />
+        </label>
+        <label>
+          文件名（可选）
+          <input
+            class="task-input"
+            value={slug}
+            onInput={(e) => setSlug((e.target as HTMLInputElement).value)}
+            placeholder="留空自动生成"
+          />
+        </label>
+      </div>
+      <label>
+        背景 / 目标
+        <textarea
+          class="task-input task-textarea"
+          value={background}
+          onInput={(e) => setBackground((e.target as HTMLTextAreaElement).value)}
+          placeholder="一两句背景或目标"
+          rows={2}
+        />
+      </label>
+      {error ? <p class="subtask-error">{error}</p> : null}
+      <div class="task-form-actions">
+        <button type="submit" class="task-btn primary" disabled={busy || !title.trim()}>
+          {busy ? '创建中…' : '创建任务'}
+        </button>
+        <button type="button" class="task-btn" onClick={() => setCreating(false)}>
+          取消
+        </button>
+      </div>
+    </form>
+  ) : null;
+  if (!allTasks.length)
+    return (
+      <div>
+        {toolbar}
+        {createForm}
+        {!creating ? (
+          <Empty>还没有任务。可以点上面的「新建任务」，或者跟 Claude 说「新建一个任务：xxx」</Empty>
+        ) : null}
+      </div>
+    );
   return (
     <div>
+      {toolbar}
+      {createForm}
       {groups.map(([status, list]) => (
         <section class="task-group" key={status}>
           <div class="task-group-head">
@@ -86,7 +223,11 @@ export function TaskListPage() {
                 .sort((a, b) => a.date.localeCompare(b.date))[0];
               const percent = t.progress.total ? pct(t.progress.done, t.progress.total) : 0;
               return (
-                <a class="task-row" href={taskHref(t.path)} key={t.path}>
+                <a
+                  class={`task-row${t.deleted ? ' deleted' : ''}`}
+                  href={taskHref(t.path)}
+                  key={t.path}
+                >
                   <span class="task-row-main">
                     <span class="task-head-main">
                       <span class="task-title">{t.title}</span>
@@ -100,6 +241,11 @@ export function TaskListPage() {
                           title={`点击复制 ${t.id}`}
                         >
                           {t.id}
+                        </span>
+                      ) : null}
+                      {t.deleted ? (
+                        <span class="task-deleted-pill" title={t.deletedReason}>
+                          已删除{t.deletedReason ? ` · ${t.deletedReason}` : ''}
                         </span>
                       ) : null}
                     </span>
