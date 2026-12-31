@@ -2315,6 +2315,24 @@ button.st-box:disabled {
   font-size: 10px;
   line-height: 1;
 }
+/* 父项：折叠开关用箭头，已完成父项沿用对勾底色 */
+.st-box.st-fold::after {
+  content: "▾";
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+  transition: transform 0.16s var(--ease);
+}
+.st-box.st-fold[aria-expanded="false"]::after {
+  transform: rotate(-90deg);
+}
+.st.parent:not(.done) > .st-line .st-box.st-fold {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+.st.parent:not(.done) > .st-line .st-box.st-fold::after {
+  color: var(--muted);
+}
 .st-text {
   flex: 1;
   min-width: 0;

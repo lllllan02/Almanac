@@ -477,6 +477,75 @@ export function TaskPage({ path }: { path: string }) {
   );
 }
 
+function SubtaskNode({
+  node,
+  savingLine,
+  onToggle,
+}: {
+  node: Subtask;
+  savingLine: number;
+  onToggle: (line: number, done: boolean) => void;
+}) {
+  const parent = node.children.length > 0;
+  const done = parent ? node.complete : node.checkbox;
+  // 子任务全部完成的父项默认收起；完成状态变化时跟随展开/收起
+  const [collapsed, setCollapsed] = useState(node.complete);
+  useEffect(() => {
+    setCollapsed(node.complete);
+  }, [node.complete]);
+  return (
+    <li
+      key={node.line}
+      class={`st${done ? ' done' : ''}${parent ? ' parent' : ''}${collapsed ? ' collapsed' : ''}`}
+    >
+      <div class="st-line">
+        {parent ? (
+          <button
+            type="button"
+            class="st-box st-fold"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? `展开子任务：${node.text}` : `收起子任务：${node.text}`}
+            title={collapsed ? '展开子任务' : '收起子任务'}
+            onClick={() => setCollapsed((value) => !value)}
+          />
+        ) : (
+          <button
+            type="button"
+            class="st-box"
+            aria-pressed={done}
+            aria-label={done ? `取消完成：${node.text}` : `标记完成：${node.text}`}
+            title={
+              done ? `点击取消完成${node.doneAt ? `（${node.doneAt}）` : ''}` : '点击标记完成'
+            }
+            disabled={savingLine > 0}
+            onClick={() => onToggle(node.line, !done)}
+          />
+        )}
+        <span class="st-text" dangerouslySetInnerHTML={{ __html: inlineHtml(node.text) }} />
+        {node.doneAt ? (
+          <span class="st-date" title={`完成于 ${node.doneAt}`}>
+            {node.doneAt.slice(5, 10)}
+          </span>
+        ) : null}
+        {parent ? (
+          <span class="st-prog">
+            <Meter done={node.done} total={node.total} />
+            <span class="meter-num">
+              {node.done}/{node.total}
+            </span>
+          </span>
+        ) : null}
+      </div>
+      {node.notes.map((note) => (
+        <div class="st-note" key={note} dangerouslySetInnerHTML={{ __html: inlineHtml(note) }} />
+      ))}
+      {node.children.length && !collapsed ? (
+        <SubtaskTree nodes={node.children} savingLine={savingLine} onToggle={onToggle} />
+      ) : null}
+    </li>
+  );
+}
+
 function SubtaskTree({
   nodes,
   savingLine,
@@ -488,55 +557,9 @@ function SubtaskTree({
 }) {
   return (
     <ul class="subtasks">
-      {nodes.map((node) => {
-        const parent = node.children.length > 0;
-        const done = parent ? node.complete : node.checkbox;
-        return (
-          <li key={node.line} class={`st${done ? ' done' : ''}${parent ? ' parent' : ''}`}>
-            <div class="st-line">
-              {parent ? (
-                <span class="st-box" aria-hidden="true" />
-              ) : (
-                <button
-                  type="button"
-                  class="st-box"
-                  aria-pressed={done}
-                  aria-label={done ? `取消完成：${node.text}` : `标记完成：${node.text}`}
-                  title={
-                    done ? `点击取消完成${node.doneAt ? `（${node.doneAt}）` : ''}` : '点击标记完成'
-                  }
-                  disabled={savingLine > 0}
-                  onClick={() => onToggle(node.line, !done)}
-                />
-              )}
-              <span class="st-text" dangerouslySetInnerHTML={{ __html: inlineHtml(node.text) }} />
-              {node.doneAt ? (
-                <span class="st-date" title={`完成于 ${node.doneAt}`}>
-                  {node.doneAt.slice(5, 10)}
-                </span>
-              ) : null}
-              {parent ? (
-                <span class="st-prog">
-                  <Meter done={node.done} total={node.total} />
-                  <span class="meter-num">
-                    {node.done}/{node.total}
-                  </span>
-                </span>
-              ) : null}
-            </div>
-            {node.notes.map((note) => (
-              <div
-                class="st-note"
-                key={note}
-                dangerouslySetInnerHTML={{ __html: inlineHtml(note) }}
-              />
-            ))}
-            {node.children.length ? (
-              <SubtaskTree nodes={node.children} savingLine={savingLine} onToggle={onToggle} />
-            ) : null}
-          </li>
-        );
-      })}
+      {nodes.map((node) => (
+        <SubtaskNode key={node.line} node={node} savingLine={savingLine} onToggle={onToggle} />
+      ))}
     </ul>
   );
 }
