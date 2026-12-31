@@ -844,12 +844,15 @@ function SubtaskNode({
   onDelete,
   onSoftDelete,
   onRestore,
+  inheritedDeleted = false,
 }: {
   node: Subtask;
+  inheritedDeleted?: boolean;
   savingLine: number;
   onToggle: (line: number, done: boolean) => void;
 } & SubtaskActions) {
   const parent = node.children.length > 0;
+  const deleted = node.deleted || inheritedDeleted;
   const done = parent ? node.complete : node.checkbox;
   // 子任务全部完成的父项默认收起；完成状态变化时跟随展开/收起
   const [collapsed, setCollapsed] = useState(node.complete);
@@ -873,7 +876,7 @@ function SubtaskNode({
   return (
     <li
       key={node.line}
-      class={`st${done ? ' done' : ''}${parent ? ' parent' : ''}${collapsed ? ' collapsed' : ''}${node.deleted ? ' cancelled' : ''}`}
+      class={`st${done ? ' done' : ''}${parent ? ' parent' : ''}${collapsed ? ' collapsed' : ''}${deleted ? ' cancelled' : ''}`}
     >
       <div class="st-line">
         {parent ? (
@@ -885,7 +888,7 @@ function SubtaskNode({
             title={collapsed ? '展开子任务' : '收起子任务'}
             onClick={() => setCollapsed((value) => !value)}
           />
-        ) : node.deleted ? (
+        ) : deleted ? (
           <span
             class="st-box st-cancel"
             role="img"
@@ -947,74 +950,76 @@ function SubtaskNode({
                 </span>
               </span>
             ) : null}
-            <span class="st-actions">
-              {node.deleted ? (
+            {inheritedDeleted ? null : (
+              <span class="st-actions">
+                {node.deleted ? (
+                  <button
+                    type="button"
+                    class="st-act"
+                    title="恢复子任务"
+                    aria-label={`恢复子任务：${node.text}`}
+                    onClick={() => void submit(() => onRestore(node.line))}
+                  >
+                    恢复
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      class="st-act"
+                      title="编辑子任务"
+                      aria-label={`编辑子任务：${node.text}`}
+                      onClick={() => {
+                        setDraft(node.text);
+                        setMode('edit');
+                      }}
+                    >
+                      改
+                    </button>
+                    <button
+                      type="button"
+                      class="st-act"
+                      title="添加子任务"
+                      aria-label={`添加到子任务：${node.text}`}
+                      onClick={() => {
+                        setDraft('');
+                        setMode('add');
+                      }}
+                    >
+                      ＋
+                    </button>
+                    <button
+                      type="button"
+                      class="st-act"
+                      title="不再需要做（软删除，保留划线，可恢复）"
+                      aria-label={`软删除子任务：${node.text}`}
+                      onClick={() => void submit(() => onSoftDelete(node.line))}
+                    >
+                      软删
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
-                  class="st-act"
-                  title="恢复子任务"
-                  aria-label={`恢复子任务：${node.text}`}
-                  onClick={() => void submit(() => onRestore(node.line))}
+                  class="st-act danger"
+                  title="彻底删除子任务（不可恢复）"
+                  aria-label={`硬删除子任务：${node.text}`}
+                  onClick={() => {
+                    if (
+                      parent &&
+                      !window.confirm(
+                        `硬删除父任务「${node.text}」会同时删除它下面的所有子任务，确定吗？`,
+                      )
+                    ) {
+                      return;
+                    }
+                    setMode('delete');
+                  }}
                 >
-                  恢复
+                  硬删
                 </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    class="st-act"
-                    title="编辑子任务"
-                    aria-label={`编辑子任务：${node.text}`}
-                    onClick={() => {
-                      setDraft(node.text);
-                      setMode('edit');
-                    }}
-                  >
-                    改
-                  </button>
-                  <button
-                    type="button"
-                    class="st-act"
-                    title="添加子任务"
-                    aria-label={`添加到子任务：${node.text}`}
-                    onClick={() => {
-                      setDraft('');
-                      setMode('add');
-                    }}
-                  >
-                    ＋
-                  </button>
-                  <button
-                    type="button"
-                    class="st-act"
-                    title="不再需要做（软删除，保留划线，可恢复）"
-                    aria-label={`软删除子任务：${node.text}`}
-                    onClick={() => void submit(() => onSoftDelete(node.line))}
-                  >
-                    软删
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                class="st-act danger"
-                title="彻底删除子任务（不可恢复）"
-                aria-label={`硬删除子任务：${node.text}`}
-                onClick={() => {
-                  if (
-                    parent &&
-                    !window.confirm(
-                      `硬删除父任务「${node.text}」会同时删除它下面的所有子任务，确定吗？`,
-                    )
-                  ) {
-                    return;
-                  }
-                  setMode('delete');
-                }}
-              >
-                硬删
-              </button>
-            </span>
+              </span>
+            )}
           </>
         )}
       </div>
@@ -1072,6 +1077,7 @@ function SubtaskNode({
           onDelete={onDelete}
           onSoftDelete={onSoftDelete}
           onRestore={onRestore}
+          inheritedDeleted={deleted}
         />
       ) : null}
     </li>
@@ -1088,8 +1094,10 @@ function SubtaskTree({
   onDelete,
   onSoftDelete,
   onRestore,
+  inheritedDeleted = false,
 }: {
   nodes: Subtask[];
+  inheritedDeleted?: boolean;
   savingLine: number;
   onToggle: (line: number, done: boolean) => void;
 } & SubtaskActions) {
@@ -1107,6 +1115,7 @@ function SubtaskTree({
           onDelete={onDelete}
           onSoftDelete={onSoftDelete}
           onRestore={onRestore}
+          inheritedDeleted={inheritedDeleted}
         />
       ))}
     </ul>
