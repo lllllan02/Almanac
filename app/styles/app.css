@@ -2057,6 +2057,21 @@ html.ai-expanded .read-toggle-wrap.is-floating {
   border-radius: 50%;
   background: var(--dom-work);
 }
+.task-source {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 11px;
+  line-height: 1.7;
+  text-decoration: none;
+}
+.task-source:hover {
+  border-color: var(--accent);
+}
 .task-due {
   font: 400 11px / 1.6 var(--font-mono);
   color: var(--muted);
@@ -3611,7 +3626,7 @@ html.ai-expanded .to-top {
   font-size: 11.5px;
 }
 .ai-compose-dock .ai-picker-btn:hover:not(:disabled),
-.ai-compose-dock .ai-picker-btn[aria-expanded='true'] {
+.ai-compose-dock .ai-picker-btn[aria-expanded="true"] {
   background: color-mix(in srgb, var(--surface-2) 72%, var(--primary-soft));
   color: var(--ink);
 }
@@ -4055,7 +4070,9 @@ html.ai-expanded .ai-compose-dock {
   gap: 6px;
   padding: 0 9px;
   opacity: 0;
-  transition: opacity 0.18s var(--ease), padding 0.2s var(--ease);
+  transition:
+    opacity 0.18s var(--ease),
+    padding 0.2s var(--ease);
 }
 .ai-process.open .ai-process-body {
   padding: 0 9px 8px;
@@ -4471,7 +4488,7 @@ html.ai-expanded .ai-compose-dock {
   cursor: pointer;
 }
 .ai-picker-btn::after {
-  content: '';
+  content: "";
   flex: none;
   width: 5px;
   height: 5px;

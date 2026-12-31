@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Subtask, Task } from '../../core/model.ts';
 import { isDailyNotePath } from '../../core/paths.ts';
-import { saveSubtaskDone, type DocPayload } from '../api.ts';
+import { type DocPayload, saveSubtaskDone } from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
 import { EntryList } from '../components/EntryList.tsx';
 import { ReadToggle } from '../components/ReadToggle.tsx';
@@ -347,6 +347,16 @@ export function TaskPage({ path }: { path: string }) {
             </span>
           ) : null}
           {task.project ? <span class="task-project">{task.project}</span> : null}
+          {task.source && /^(?:#|https?:\/\/|mailto:)/i.test(task.source) ? (
+            <a
+              class="task-source"
+              href={task.source}
+              {...(/^https?:\/\//i.test(task.source) ? { target: '_blank', rel: 'noopener' } : {})}
+              title="查看来源"
+            >
+              {/[/?&]mail\b|uid=/.test(task.source) ? '原邮件' : '来源'} ↗
+            </a>
+          ) : null}
           {task.due ? (
             <span class={`task-due${overdue ? ' overdue' : ''}`}>
               截止 {task.due}

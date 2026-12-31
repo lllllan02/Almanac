@@ -103,6 +103,7 @@ export interface Task {
   created: string;
   updated: string;
   tags: string[];
+  source: string;
   background: string;
   nodes: TaskNode[];
   pending: Pending[];

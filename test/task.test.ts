@@ -40,3 +40,12 @@ test('任务：进度只数叶子', () => {
 test('任务：勾选的叶子带完成日期', () => {
   assert.equal(task.subtasks[0].doneAt, '2026-11-25');
 });
+
+test('任务：来源链接', () => {
+  const t = parseTask(
+    "---\ntitle: 邮件来的任务\ntype: task\nsource: '#/mail?uid=297'\n---\n",
+    'tasks/mail.md',
+    config,
+  );
+  assert.equal(t.source, '#/mail?uid=297');
+});

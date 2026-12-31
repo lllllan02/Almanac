@@ -174,6 +174,7 @@ export function parseTask(md: string, filePath: string, config: Config): Task {
     created: str(meta, 'created'),
     updated: str(meta, 'updated'),
     tags: list(meta, 'tags'),
+    source: str(meta, 'source'),
     background,
     nodes: parseNodes(body, config, bodyLine),
     pending: parsePending(body, bodyLine),
