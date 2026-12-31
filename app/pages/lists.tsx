@@ -104,27 +104,47 @@ export function TaskListPage() {
                       ) : null}
                     </span>
                     <span class="task-row-sub">
-                      {t.project ? `${t.project} · ` : ''}
-                      {t.progress.total
-                        ? `${t.progress.done}/${t.progress.total} 项`
-                        : '未拆分子任务'}
-                      {next ? ` · 下一项 ${next.text}` : ''}
+                      {[
+                        t.project,
+                        next
+                          ? `下一项 ${next.text}`
+                          : t.progress.total
+                            ? `${t.progress.done}/${t.progress.total} 项`
+                            : '未拆分子任务',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </span>
                   </span>
                   <span class="task-row-side">
-                    {statusPill(t.status)}
                     {t.progress.total ? (
-                      <span class="task-meter">
+                      <span
+                        class="task-meter"
+                        role="progressbar"
+                        aria-valuenow={percent}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label="完成度"
+                      >
                         <Meter done={t.progress.done} total={t.progress.total} />
-                        <b>{percent}%</b>
+                        <span class="task-meter-label">
+                          <b>{percent}%</b>
+                          <small>
+                            {t.progress.done}/{t.progress.total}
+                          </small>
+                        </span>
                       </span>
                     ) : null}
                     {t.due ? (
-                      <span class={`due-badge${t.due < today ? ' overdue' : ''}`}>
-                        {`${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8, 10))}`}
-                        {dueText(t.due) ? ` · ${dueText(t.due)}` : ''}
+                      <span
+                        class={`due-badge${t.due < today ? ' overdue' : t.due === today ? ' today' : ''}`}
+                      >
+                        <b>{`${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8, 10))}`}</b>
+                        {dueText(t.due) ? <span>{dueText(t.due)}</span> : null}
                       </span>
-                    ) : null}
+                    ) : (
+                      <span class="due-badge muted">无截止日</span>
+                    )}
                   </span>
                 </a>
               );
