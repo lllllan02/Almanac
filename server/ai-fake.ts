@@ -232,6 +232,16 @@ export class FakeAiProvider implements AiProvider {
     return this.sessions.has(sessionID);
   }
 
+  async resume(sessionID: string, seedMessages: AiMessage[] = [], model?: string): Promise<void> {
+    if (this.sessions.has(sessionID)) return;
+    this.sessions.set(sessionID, {
+      title: '假助手会话',
+      model: model || this.model,
+      permissions: 'ask',
+      messages: structuredClone(seedMessages),
+    });
+  }
+
   subscribe(listener: (event: AiEvent) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

@@ -1937,6 +1937,10 @@ html.ai-expanded .read-toggle-wrap.is-floating {
   font: 400 11px / 1 var(--font-mono);
   color: var(--faint);
 }
+.task-group-head .task-group-count {
+  font: 400 11px / 1 var(--font-mono);
+  color: var(--faint);
+}
 .task-cards {
   display: flex;
   flex-direction: column;
@@ -6625,14 +6629,41 @@ button {
   margin-bottom: 26px;
 }
 .task-group-head {
+  display: flex;
+  align-items: center;
+  width: 100%;
   margin: 0 0 8px;
   padding: 0 2px;
+  border: 0;
+  background: none;
   gap: 7px;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
 }
-.task-group-head span {
+.task-group-head:hover {
+  color: var(--ink-2);
+}
+.task-group-head .task-group-caret {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-top: 4px solid currentColor;
+  border-right: 3.5px solid transparent;
+  border-left: 3.5px solid transparent;
+  color: var(--muted);
+  transition: transform 0.16s var(--ease);
+}
+.task-group.collapsed .task-group-caret {
+  transform: rotate(-90deg);
+}
+.task-group.collapsed {
+  margin-bottom: 14px;
+}
+.task-group-head .task-group-count {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -6644,6 +6675,7 @@ button {
   color: var(--muted);
   font-size: 10.5px;
   letter-spacing: 0;
+  font-family: inherit;
 }
 .task-cards {
   display: flex;
@@ -6864,10 +6896,80 @@ button {
   display: flex;
   gap: 8px;
 }
-.task-actions {
+.task-menu,
+.st-menu {
+  position: relative;
+}
+.task-menu {
+  margin-left: auto;
+}
+.task-menu > summary,
+.st-menu > summary {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--faint);
+  font-size: 14px;
+  line-height: 1;
+  list-style: none;
+  cursor: pointer;
+  transition:
+    background 0.14s var(--ease),
+    color 0.14s var(--ease);
+}
+.task-menu > summary::-webkit-details-marker,
+.st-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.task-menu > summary:hover,
+.task-menu[open] > summary,
+.st-menu > summary:hover,
+.st-menu[open] > summary {
+  background: var(--surface-2, rgb(235 230 220 / 70%));
+  color: var(--ink-2);
+}
+.task-menu:focus-within > summary,
+.st-menu:focus-within > summary {
+  color: var(--ink-2);
+}
+.task-menu-pop,
+.st-menu-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
   display: flex;
-  gap: 8px;
-  margin-bottom: 4px;
+  flex-direction: column;
+  min-width: 112px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+.task-menu-pop button,
+.st-menu-pop button {
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.task-menu-pop button:hover,
+.st-menu-pop button:hover {
+  background: var(--surface-2, rgb(235 230 220 / 70%));
+  color: var(--accent-strong);
+}
+.task-menu-pop button.danger,
+.st-menu-pop button.danger {
+  color: var(--danger, #b4452f);
 }
 .task-delete-form {
   display: flex;
@@ -6917,8 +7019,14 @@ button {
   transition: opacity 0.14s var(--ease);
 }
 .st:hover > .st-line .st-actions,
-.st-actions:focus-within {
+.st-actions:focus-within,
+.st-actions:has(details[open]) {
   opacity: 1;
+}
+@media (hover: none) {
+  .st-actions {
+    opacity: 0.55;
+  }
 }
 .st-act {
   padding: 1px 6px;

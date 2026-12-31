@@ -101,13 +101,16 @@ async function serveAttachment(res: ServerResponse, root: string, name: string):
 }
 
 /** 解析 JSON 请求体，超过上限直接拒绝 */
-export async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+export async function readJson(
+  req: IncomingMessage,
+  maxBytes = 256 * 1024,
+): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += buf.length;
-    if (size > 256 * 1024) throw new AnnotationError('请求体太大');
+    if (size > maxBytes) throw new AnnotationError('请求体太大');
     chunks.push(buf);
   }
   try {
@@ -237,10 +240,12 @@ async function handleAi(
       const live = ai.hasSession ? ai.hasSession(sessionID) : true;
       let messages = live ? await ai.messages(sessionID) : [];
       if (!messages.length) messages = history?.messages(sessionID) ?? [];
-      return json(res, 200, { messages, live });
+      const resumable = !live && Boolean(ai.resume && history?.has(sessionID));
+      return json(res, 200, { messages, live, resumable });
     }
     if (action === 'prompt' && method === 'POST') {
-      const body = await readJson(req);
+      // 粘贴的截图以 data URL 随问题一起提交，单独放宽请求体上限
+      const body = await readJson(req, 12 * 1024 * 1024);
       const text = str(body.text).trim();
       if (!text) return json(res, 400, { error: '问题不能为空' });
       if (text.length > 20000) return json(res, 400, { error: '问题太长了' });
@@ -261,7 +266,10 @@ async function handleAi(
           rawQuote.image && typeof rawQuote.image === 'object'
             ? (rawQuote.image as Record<string, unknown>)
             : null;
-        const imageSrc = rawImage ? str(rawImage.src).slice(0, 2000) : '';
+        const rawSrc = rawImage ? str(rawImage.src) : '';
+        const imageSrc = rawSrc.startsWith('data:image/')
+          ? rawSrc.slice(0, 8 * 1024 * 1024)
+          : rawSrc.slice(0, 2000);
         let imagePath = rawImage ? str(rawImage.path).slice(0, 300) : '';
         if (!imagePath && imageSrc.startsWith('/attachments/')) {
           try {

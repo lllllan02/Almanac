@@ -36,6 +36,11 @@ import {
 } from '../utils.tsx';
 import { KnowledgeArticle } from './knowledge.tsx';
 
+function closeDetails(e: { currentTarget: EventTarget | null }) {
+  const details = (e.currentTarget as HTMLElement | null)?.closest('details');
+  if (details) details.open = false;
+}
+
 function useDoc(path: string): { payload: DocPayload | null; error: string } {
   const [payload, setPayload] = useState<DocPayload | null>(null);
   const [error, setError] = useState('');
@@ -276,6 +281,17 @@ export function TaskPage({ path }: { path: string }) {
     canFilter.value = false;
   }, []);
   const full = path.endsWith('.md') ? path : `${path}.md`;
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      for (const details of document.querySelectorAll<HTMLDetailsElement>(
+        '.task-menu[open], .st-menu[open]',
+      )) {
+        if (!details.contains(e.target as Node)) details.open = false;
+      }
+    };
+    document.addEventListener('click', onDocClick);
+    return () => document.removeEventListener('click', onDocClick);
+  }, []);
   const { payload, error } = useDoc(full);
   // revision 变化时重新拉取期间保留上一次的文档，避免整页闪回「加载中」把滚动位置顶回顶部
   const [lastPayload, setLastPayload] = useState<DocPayload | null>(null);
@@ -491,42 +507,50 @@ export function TaskPage({ path }: { path: string }) {
             子任务 {task.progress.done}/{task.progress.total} ·{' '}
             {pct(task.progress.done, task.progress.total)}%
           </span>
-        </div>
-        <div class="task-actions">
           {!task.deleted ? (
-            <>
-              <button
-                type="button"
-                class="task-btn"
-                onClick={editing ? () => setEditing(false) : startEdit}
-              >
-                {editing ? '取消编辑' : '编辑'}
-              </button>
-              <button
-                type="button"
-                class="task-btn"
-                title="任务不再需要做：保留记录并划线显示，可恢复"
-                onClick={() => {
-                  setDeleteMode((v) => (v === 'soft' ? '' : 'soft'));
-                  setEditing(false);
-                  setSaveError('');
-                }}
-              >
-                软删除
-              </button>
-              <button
-                type="button"
-                class="task-btn danger"
-                title="彻底删除任务文件，不可恢复"
-                onClick={() => {
-                  setDeleteMode((v) => (v === 'hard' ? '' : 'hard'));
-                  setEditing(false);
-                  setSaveError('');
-                }}
-              >
-                硬删除
-              </button>
-            </>
+            <details class="task-menu">
+              <summary aria-label="任务操作" title="任务操作">
+                ⋯
+              </summary>
+              <div class="task-menu-pop">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    closeDetails(e);
+                    setDeleteMode('');
+                    setSaveError('');
+                    startEdit();
+                  }}
+                >
+                  编辑任务
+                </button>
+                <button
+                  type="button"
+                  title="任务不再需要做：保留记录并划线显示，可恢复"
+                  onClick={(e) => {
+                    closeDetails(e);
+                    setDeleteMode('soft');
+                    setEditing(false);
+                    setSaveError('');
+                  }}
+                >
+                  软删除
+                </button>
+                <button
+                  type="button"
+                  class="danger"
+                  title="彻底删除任务文件，不可恢复"
+                  onClick={(e) => {
+                    closeDetails(e);
+                    setDeleteMode('hard');
+                    setEditing(false);
+                    setSaveError('');
+                  }}
+                >
+                  硬删除
+                </button>
+              </div>
+            </details>
           ) : null}
         </div>
         {notice ? <p class="task-notice">{notice}</p> : null}
@@ -963,61 +987,69 @@ function SubtaskNode({
                     恢复
                   </button>
                 ) : (
-                  <>
-                    <button
-                      type="button"
-                      class="st-act"
-                      title="编辑子任务"
-                      aria-label={`编辑子任务：${node.text}`}
-                      onClick={() => {
-                        setDraft(node.text);
-                        setMode('edit');
-                      }}
-                    >
-                      改
-                    </button>
-                    <button
-                      type="button"
-                      class="st-act"
-                      title="添加子任务"
-                      aria-label={`添加到子任务：${node.text}`}
-                      onClick={() => {
-                        setDraft('');
-                        setMode('add');
-                      }}
-                    >
-                      ＋
-                    </button>
-                    <button
-                      type="button"
-                      class="st-act"
-                      title="不再需要做（软删除，保留划线，可恢复）"
-                      aria-label={`软删除子任务：${node.text}`}
-                      onClick={() => void submit(() => onSoftDelete(node.line))}
-                    >
-                      软删
-                    </button>
-                  </>
+                  <details class="st-menu">
+                    <summary aria-label={`操作子任务：${node.text}`} title="操作">
+                      ⋯
+                    </summary>
+                    <div class="st-menu-pop">
+                      <button
+                        type="button"
+                        title="编辑子任务"
+                        aria-label={`编辑子任务：${node.text}`}
+                        onClick={(e) => {
+                          closeDetails(e);
+                          setDraft(node.text);
+                          setMode('edit');
+                        }}
+                      >
+                        编辑
+                      </button>
+                      <button
+                        type="button"
+                        title="添加子任务"
+                        aria-label={`添加到子任务：${node.text}`}
+                        onClick={(e) => {
+                          closeDetails(e);
+                          setDraft('');
+                          setMode('add');
+                        }}
+                      >
+                        添加子任务
+                      </button>
+                      <button
+                        type="button"
+                        title="不再需要做（软删除，保留划线，可恢复）"
+                        aria-label={`软删除子任务：${node.text}`}
+                        onClick={(e) => {
+                          closeDetails(e);
+                          void submit(() => onSoftDelete(node.line));
+                        }}
+                      >
+                        软删除
+                      </button>
+                      <button
+                        type="button"
+                        class="danger"
+                        title="彻底删除子任务（不可恢复）"
+                        aria-label={`硬删除子任务：${node.text}`}
+                        onClick={(e) => {
+                          closeDetails(e);
+                          if (
+                            parent &&
+                            !window.confirm(
+                              `硬删除父任务「${node.text}」会同时删除它下面的所有子任务，确定吗？`,
+                            )
+                          ) {
+                            return;
+                          }
+                          setMode('delete');
+                        }}
+                      >
+                        硬删除
+                      </button>
+                    </div>
+                  </details>
                 )}
-                <button
-                  type="button"
-                  class="st-act danger"
-                  title="彻底删除子任务（不可恢复）"
-                  aria-label={`硬删除子任务：${node.text}`}
-                  onClick={() => {
-                    if (
-                      parent &&
-                      !window.confirm(
-                        `硬删除父任务「${node.text}」会同时删除它下面的所有子任务，确定吗？`,
-                      )
-                    ) {
-                      return;
-                    }
-                    setMode('delete');
-                  }}
-                >
-                  硬删
-                </button>
               </span>
             )}
           </>

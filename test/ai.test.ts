@@ -135,9 +135,27 @@ test('ai：会话历史落盘，刷新或重启服务后仍能查看', async () 
     assert.equal(list.sessions[0].id, sid);
     const messages = await (await fetch(`${second.url}/api/ai/session/${sid}/messages`)).json();
     assert.equal(messages.live, false);
+    assert.equal(messages.resumable, true);
     assert.equal(messages.messages.length >= 2, true);
     assert.equal(messages.messages[0].quotes[0].title, '示例笔记');
     assert.match(messages.messages[1].text, /假助手的回答/);
+    // 重启后继续提问：自动把历史会话接回来，旧消息还在，新回答追加在后面
+    const done = readAiEvents(
+      `${second.url}/api/ai/events`,
+      (e) => e.type === 'execution' && e.sessionID === sid && e.state === 'succeeded',
+      5000,
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    const res = await post(`${second.url}/api/ai/session/${sid}/prompt`, {
+      text: '重启后的第二问',
+    });
+    assert.equal(res.status, 200);
+    await done;
+    const after = await (await fetch(`${second.url}/api/ai/session/${sid}/messages`)).json();
+    assert.equal(after.live, true);
+    assert.ok(after.messages.length >= 4);
+    assert.equal(after.messages[0].quotes[0].title, '示例笔记');
+    assert.match(after.messages[after.messages.length - 1].text, /重启后的第二问/);
   } finally {
     await second.close();
     await rm(root, { recursive: true, force: true });

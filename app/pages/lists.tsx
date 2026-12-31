@@ -59,6 +59,8 @@ export function TaskListPage() {
   const [background, setBackground] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const defaultCollapsed = (status: string) => status === '已完成';
   const deletedCount = allTasks.filter((t) => t.deleted).length;
   const tasks = allTasks;
   const statuses = index.value?.config.status.task ?? ['未开始', '进行中', '已完成', '搁置'];
@@ -203,12 +205,21 @@ export function TaskListPage() {
     <div>
       {toolbar}
       {createForm}
-      {groups.map(([status, list]) => (
-        <section class="task-group" key={status}>
-          <div class="task-group-head">
+      {groups.map(([status, list]) => {
+        const open = expanded[status] ?? !defaultCollapsed(status);
+        return (
+        <section class={`task-group${open ? '' : ' collapsed'}`} key={status}>
+          <button
+            type="button"
+            class="task-group-head"
+            aria-expanded={open}
+            onClick={() => setExpanded((prev) => ({ ...prev, [status]: !open }))}
+          >
+            <span class="task-group-caret" aria-hidden="true" />
             {status}
-            <span>{list.length}</span>
-          </div>
+            <span class="task-group-count">{list.length}</span>
+          </button>
+          {open ? (
           <div class="task-cards">
             {list.map((t) => {
               const today = todayKey();
@@ -290,8 +301,10 @@ export function TaskListPage() {
               );
             })}
           </div>
+          ) : null}
         </section>
-      ))}
+        );
+      })}
     </div>
   );
 }

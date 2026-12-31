@@ -724,6 +724,7 @@ export function Assistant() {
   const [showHistory, setShowHistory] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [liveSession, setLiveSession] = useState(true);
+  const [resumable, setResumable] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -815,7 +816,7 @@ export function Assistant() {
     if (!saved) return;
     fetch(`/api/ai/session/${encodeURIComponent(saved)}/messages`)
       .then(
-        (res) => res.json() as Promise<{ messages?: AiMessage[]; live?: boolean; error?: string }>,
+        (res) => res.json() as Promise<{ messages?: AiMessage[]; live?: boolean; resumable?: boolean; error?: string }>,
       )
       .then((out) => {
         if (!alive || sessionRef.current) return;
@@ -829,6 +830,7 @@ export function Assistant() {
         setSessionID(saved);
         setMessages(msgs);
         setLiveSession(out.live !== false);
+        setResumable(Boolean(out.resumable));
         forceScrollRef.current = true;
       })
       .catch(() => {
@@ -1051,6 +1053,7 @@ export function Assistant() {
     sessionRef.current = out.id;
     setSessionID(out.id);
     setLiveSession(true);
+    setResumable(false);
     storeSession(out.id);
     return out.id;
   };
@@ -1110,6 +1113,7 @@ export function Assistant() {
       }
       setRunning(true);
       setLiveSession(true);
+      setResumable(false);
       inputRef.current?.focus();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -1120,6 +1124,24 @@ export function Assistant() {
       );
     } finally {
       setSending(false);
+    }
+  };
+
+  const addImages = (files: File[]) => {
+    const images = files.filter((file) => file.type.startsWith('image/'));
+    for (const file of images.slice(0, 10)) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const src = typeof reader.result === 'string' ? reader.result : '';
+        if (!src) return;
+        addAiQuote({
+          text: '',
+          title: file.name || '截图',
+          source: 'chat',
+          image: { src, alt: file.name || '截图' },
+        });
+      };
+      reader.readAsDataURL(file);
     }
   };
 
@@ -1164,13 +1186,14 @@ export function Assistant() {
     if (running || sending) return;
     try {
       const out = await fetch(`/api/ai/session/${encodeURIComponent(id)}/messages`).then(
-        (res) => res.json() as Promise<{ messages?: AiMessage[]; live?: boolean; error?: string }>,
+        (res) => res.json() as Promise<{ messages?: AiMessage[]; live?: boolean; resumable?: boolean; error?: string }>,
       );
       sessionRef.current = id;
       runningSessionRef.current = id;
       setSessionID(id);
       setMessages(Array.isArray(out.messages) ? out.messages : []);
       setLiveSession(out.live !== false);
+      setResumable(Boolean(out.resumable));
       setPermissions([]);
       setRunning(false);
       setError('');
@@ -1482,7 +1505,9 @@ export function Assistant() {
 
         {!liveSession ? (
           <div class="ai-archived" role="status">
-            这是历史记录，服务重启后旧会话不能继续；直接输入问题会开启新对话。
+            {resumable
+              ? '这是历史记录，发送问题会自动恢复并继续这次对话。'
+              : '这是历史记录，服务重启后旧会话不能继续；直接输入问题会开启新对话。'}
           </div>
         ) : null}
         {error ? <div class="ai-error">{error}</div> : null}
@@ -1584,7 +1609,7 @@ export function Assistant() {
                   placeholder={
                     status?.available
                       ? liveSession
-                        ? '问点什么…（Enter 发送，Shift+Enter 换行）'
+                        ? '问点什么…（Enter 发送，Shift+Enter 换行，可粘贴截图）'
                         : '问点什么…（发送继续这次对话）'
                       : '助手未连接'
                   }
@@ -1595,6 +1620,23 @@ export function Assistant() {
                       e.preventDefault();
                       void send(input);
                     }
+                  }}
+                  onPaste={(e) => {
+                    const files = Array.from(e.clipboardData?.files ?? []).filter((f) =>
+                      f.type.startsWith('image/'),
+                    );
+                    if (!files.length) return;
+                    e.preventDefault();
+                    addImages(files);
+                  }}
+                  onDragOver={(e) => {
+                    if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+                  }}
+                  onDrop={(e) => {
+                    const files = Array.from(e.dataTransfer?.files ?? []);
+                    if (!files.some((f) => f.type.startsWith('image/'))) return;
+                    e.preventDefault();
+                    addImages(files);
                   }}
                 />
                 <div class="ai-compose-bar">
