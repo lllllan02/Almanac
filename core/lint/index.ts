@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Nodes } from 'mdast';
+import { visit } from 'unist-util-visit';
 import { fillExists } from '../links.ts';
 import { parseMarkdown } from '../markdown/mdast.ts';
 import type { Config, Day, ParsedDoc, Problem, Task } from '../model.ts';
@@ -137,6 +139,20 @@ export async function lintDocs(input: LintInput): Promise<Problem[]> {
       lintDay(doc, config, now, add);
     }
 
+    // ---- Markdown 加粗是否渲染 ----
+    let baseLine = 1;
+    const body = 'body' in doc ? doc.body : '';
+    if (body.includes('**')) {
+      try {
+        const raw = await readFile(path.join(root, doc.path), 'utf8');
+        const m = raw.match(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/);
+        if (m) baseLine = m[0].split('\n').length + 1;
+      } catch {
+        baseLine = 1;
+      }
+      lintStrong(doc, body, baseLine, add);
+    }
+
     // ---- 链接 ----
     for (const link of doc.links) {
       if (link.absolute) {
@@ -190,6 +206,41 @@ type Add = (
   level: Problem['level'],
   message: string,
 ) => void;
+
+/** 源码里的 `**` 没能被解析成 strong 时告警：常见于中文标点紧贴闭合定界符。 */
+function lintStrong(doc: ParsedDoc, body: string, baseLine: number, add: Add): void {
+  const tree = parseMarkdown(body);
+  const strong: [number, number][] = [];
+  const masked: [number, number][] = [];
+  visit(tree, (node: Nodes) => {
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if (start === undefined || end === undefined) return;
+    if (node.type === 'strong') strong.push([start, end]);
+    if (node.type === 'code' || node.type === 'inlineCode' || node.type === 'html') {
+      masked.push([start, end]);
+    }
+  });
+  const inRange = (ranges: [number, number][], i: number) =>
+    ranges.some(([s, e]) => s <= i && i < e);
+  const reported = new Set<number>();
+  for (let i = body.indexOf('**'); i >= 0; i = body.indexOf('**', i + 2)) {
+    if (inRange(masked, i) || inRange(strong, i)) continue;
+    let slashes = 0;
+    for (let j = i - 1; j >= 0 && body[j] === '\\'; j--) slashes++;
+    if (slashes % 2 === 1) continue;
+    const line = baseLine + body.slice(0, i).split('\n').length - 1;
+    if (reported.has(line)) continue;
+    reported.add(line);
+    add(
+      doc.path,
+      line,
+      'md-strong',
+      LEVEL.warn,
+      '加粗 ** 没有渲染：闭合 ** 紧邻全角标点或中文，把标点移到加粗外（如 **正向隧道**（`-L`））',
+    );
+  }
+}
 
 function lintDay(day: Day, config: Config, now: Date, add: Add): void {
   const domainKeys = Object.keys(config.domains);

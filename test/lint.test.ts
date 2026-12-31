@@ -140,3 +140,29 @@ test('lint：软删除子任务缺日期', async () => {
   });
   assert.ok(got.some((p) => p.rule === 'task-cancel-date' && p.level === 'error'));
 });
+
+test('lint：加粗紧邻全角标点导致未渲染时告警 md-strong', async () => {
+  const text = [
+    '---',
+    'title: 加粗',
+    'type: note',
+    'created: 2026-12-01 00:00:00',
+    'updated: 2026-12-01 00:00:00',
+    '---',
+    '',
+    '**正向隧道（`-L`）**是本机发起连接，**反向隧道**（`-R`）正常。',
+    '',
+    '行内代码 `**不检查**` 不算。',
+    '',
+  ].join('\n');
+  const doc = parseDoc(text, 'learning/notes/strong.md', config);
+  const got = await lintDocs({
+    root: ROOT,
+    config,
+    docs: [doc],
+    now: new Date('2026-12-03T12:00:00'),
+  });
+  const hits = got.filter((p) => p.rule === 'md-strong');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].level, 'warn');
+});
