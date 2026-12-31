@@ -3,7 +3,7 @@ import type { Subtask } from './model.ts';
 import { leafNodes, parseSubtasks } from './parse/task.ts';
 
 const ITEM_RE = /^(\s*[-*]\s+)\[([ xX])\]\s+(.*)$/;
-const ANY_ITEM_RE = /^(\s*)([-*]\s+)(?:\[([ xX])\]\s+)?(.*)$/;
+const ANY_ITEM_RE = /^(\s*)([-*]\s+)(?:\[([ xX-])\]\s+)?(.*)$/;
 const DONE_AT_RE = /^(.*?)\s*@(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?$/s;
 const FRONT_MATTER = /^---(\r?\n)([\s\S]*?)(\r?\n)---([ \t]*(?:\r?\n|$))/;
 
@@ -99,8 +99,10 @@ function finalizeTask(md: string, prevStatusInput: string | undefined, now: stri
   const f = fresh(md);
   const prevStatus = prevStatusInput ?? String(f.fm.meta.status ?? '').trim();
   const syncParent = (node: Subtask): boolean => {
+    if (node.deleted) return false;
     if (!node.children.length) return node.checkbox;
-    const all = node.children.map(syncParent).every(Boolean);
+    const active = node.children.filter((child) => !child.deleted);
+    const all = active.length ? active.map(syncParent).every(Boolean) : false;
     if (node.checkbox !== all) {
       const i = lineIndexOf(f, node.line);
       f.lines[i] = setCheckbox(lineText(f, i), all);
@@ -324,8 +326,15 @@ export function editSubtask(md: string, line: number, textInput: string, now: st
   const raw = lineText(f, index);
   const m = raw.match(ANY_ITEM_RE);
   if (!m) throw new TaskWriteError('这一行不是子任务');
-  const checkbox = m[3] !== undefined ? `[${m[3] === 'x' || m[3] === 'X' ? 'x' : ' '}] ` : '';
-  const suffix = m[3] !== undefined && node.doneAt ? ` @${node.doneAt}` : '';
+  const mark = node.deleted ? '-' : m[3] === 'x' || m[3] === 'X' ? 'x' : ' ';
+  const checkbox = m[3] !== undefined ? `[${mark}] ` : '';
+  const suffix = node.deleted
+    ? node.deletedAt
+      ? ` @${node.deletedAt}`
+      : ''
+    : m[3] !== undefined && node.doneAt
+      ? ` @${node.doneAt}`
+      : '';
   f.lines[index] = `${m[1]}${m[2]}${checkbox}${text}${suffix}`;
   return finalizeTask(f.lines.join('\n'), String(f.fm.meta.status ?? '').trim(), now).text;
 }
@@ -339,6 +348,33 @@ export function deleteSubtask(md: string, line: number, now: string): string {
   const index = lineIndexOf(f, line);
   const end = subtreeEnd(f.lines, index, section.end);
   f.lines.splice(index, end - index);
+  return finalizeTask(f.lines.join('\n'), String(f.fm.meta.status ?? '').trim(), now).text;
+}
+
+/** 软删除子任务：把复选框改成 [-]，保留文字并写 @日期，不再计入进度 */
+export function softDeleteSubtask(md: string, line: number, now: string): string {
+  const f = fresh(md);
+  const node = findNode(f.subtasks, line);
+  if (!node) throw new TaskWriteError('子任务不存在');
+  if (node.deleted) throw new TaskWriteError('子任务已经是软删除状态');
+  const index = lineIndexOf(f, line);
+  const m = lineText(f, index).match(ANY_ITEM_RE);
+  if (!m || m[3] === undefined) throw new TaskWriteError('这一行不是子任务复选框');
+  const date = now.slice(0, 10);
+  f.lines[index] = `${m[1]}${m[2]}[-] ${node.text} @${date}`;
+  return finalizeTask(f.lines.join('\n'), String(f.fm.meta.status ?? '').trim(), now).text;
+}
+
+/** 恢复软删除的子任务：[-] 改回 [ ]，去掉删除日期 */
+export function restoreSubtask(md: string, line: number, now: string): string {
+  const f = fresh(md);
+  const node = findNode(f.subtasks, line);
+  if (!node) throw new TaskWriteError('子任务不存在');
+  if (!node.deleted) throw new TaskWriteError('子任务没有被软删除');
+  const index = lineIndexOf(f, line);
+  const m = lineText(f, index).match(ANY_ITEM_RE);
+  if (!m || m[3] === undefined) throw new TaskWriteError('这一行不是子任务复选框');
+  f.lines[index] = `${m[1]}${m[2]}[ ] ${node.text}`;
   return finalizeTask(f.lines.join('\n'), String(f.fm.meta.status ?? '').trim(), now).text;
 }
 

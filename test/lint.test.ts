@@ -114,3 +114,29 @@ test('lint：绝对路径和未登记附件', () => {
 test('lint：project 不在词表', () => {
   assert.ok(!problems.some((p) => p.rule === 'task-project'));
 });
+
+test('lint：软删除子任务缺日期', async () => {
+  const text = [
+    '---',
+    'title: 软删除子任务',
+    'id: T-099',
+    'type: task',
+    'status: 未开始',
+    'created: 2026-12-01 00:00:00',
+    'updated: 2026-12-01 00:00:00',
+    '---',
+    '',
+    '## 子任务',
+    '',
+    '- [-] 不需要做但没写日期',
+    '',
+  ].join('\n');
+  const doc = parseDoc(text, 'tasks/cancel-date.md', config);
+  const got = await lintDocs({
+    root: ROOT,
+    config,
+    docs: [doc],
+    now: new Date('2026-12-03T12:00:00'),
+  });
+  assert.ok(got.some((p) => p.rule === 'task-cancel-date' && p.level === 'error'));
+});

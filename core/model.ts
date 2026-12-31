@@ -84,6 +84,8 @@ export interface Subtask {
   text: string;
   checkbox: boolean;
   doneAt: string;
+  deleted: boolean;
+  deletedAt: string;
   children: Subtask[];
   notes: string[];
   line: number;

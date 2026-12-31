@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { AiContext, AiDecision, AiEvent, AiPermissionMode, AiQuote } from '../core/ai.ts';
@@ -17,7 +17,9 @@ import {
   deleteSubtask,
   editSubtask,
   isValidSlug,
+  restoreSubtask,
   restoreTask,
+  softDeleteSubtask,
   softDeleteTask,
   type TaskPatch,
   TaskWriteError,
@@ -552,6 +554,20 @@ async function saveTask(
     if (op === 'restore') {
       return await writeTask(res, store, events, rel, base, (text) => restoreTask(text, now));
     }
+    if (op === 'hardDelete') {
+      const abs = await store.repo.safePath(rel);
+      if (!abs) return json(res, 404, { error: '任务不存在' });
+      await withFileLock(abs, async () => {
+        const text = await readFile(abs, 'utf8');
+        if (typeof base === 'string' && base && base !== contentHash(text)) {
+          throw new TaskConflictError('文件已被其他修改更新，请刷新页面后重试');
+        }
+        await unlink(abs);
+        store.removeFile(rel);
+        events.broadcast({ file: rel });
+      });
+      return json(res, 200, { ok: true });
+    }
     return json(res, 400, { error: '不认识的任务操作' });
   } catch (err) {
     return postTaskError(res, err);
@@ -621,6 +637,24 @@ async function saveTaskSubtask(
       }
       return await writeTask(res, store, events, rel, body.base, (text) =>
         deleteSubtask(text, line, now),
+      );
+    }
+    if (action === 'softDelete') {
+      const line = Number(body.line);
+      if (!Number.isInteger(line) || line < 1) {
+        return json(res, 400, { error: '子任务行号不对' });
+      }
+      return await writeTask(res, store, events, rel, body.base, (text) =>
+        softDeleteSubtask(text, line, now),
+      );
+    }
+    if (action === 'restore') {
+      const line = Number(body.line);
+      if (!Number.isInteger(line) || line < 1) {
+        return json(res, 400, { error: '子任务行号不对' });
+      }
+      return await writeTask(res, store, events, rel, body.base, (text) =>
+        restoreSubtask(text, line, now),
       );
     }
     return json(res, 400, { error: '不认识的子任务操作' });

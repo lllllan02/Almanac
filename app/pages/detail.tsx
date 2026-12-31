@@ -7,8 +7,11 @@ import {
   deleteSubtask,
   deleteTask,
   editSubtask,
+  hardDeleteTask,
+  restoreSubtask,
   restoreTask,
   saveSubtaskDone,
+  softDeleteSubtask,
   updateTask,
 } from '../api.ts';
 import { Annotations } from '../components/Annotations.tsx';
@@ -291,8 +294,9 @@ export function TaskPage({ path }: { path: string }) {
   const [formDue, setFormDue] = useState('');
   const [formBackground, setFormBackground] = useState('');
   const [busy, setBusy] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteMode, setDeleteMode] = useState<'' | 'soft' | 'hard'>('');
   const [deleteReason, setDeleteReason] = useState('');
+  const [notice, setNotice] = useState('');
   const [addingRoot, setAddingRoot] = useState(false);
   const [newRootText, setNewRootText] = useState('');
   usePageHead(
@@ -377,12 +381,18 @@ export function TaskPage({ path }: { path: string }) {
       });
       setEditing(false);
     });
-  const doDelete = () =>
+  const doSoftDelete = () =>
     runAction(async () => {
       if (!deleteReason.trim()) throw new Error('请填写删除原因');
       await deleteTask({ path: task.path, base, reason: deleteReason });
-      setDeleteOpen(false);
+      setDeleteMode('');
       setDeleteReason('');
+      setNotice('已标记为不再需要做：记录保留并划线显示，可随时恢复。');
+    });
+  const doHardDelete = () =>
+    runAction(async () => {
+      await hardDeleteTask({ path: task.path, base });
+      setDeleteMode('');
       navigate('#/tasks');
     });
   const statusOptions = index.value?.config.status.task ?? ['未开始', '进行中', '已完成', '搁置'];
@@ -411,17 +421,30 @@ export function TaskPage({ path }: { path: string }) {
       {task.deleted ? (
         <div class="task-deleted-banner">
           <span>
-            已删除{task.deletedAt ? ` · ${task.deletedAt}` : ''}
+            不再需要做（已划掉，记录保留）{task.deletedAt ? ` · ${task.deletedAt}` : ''}
             {task.deletedReason ? ` · 原因：${task.deletedReason}` : ''}
           </span>
-          <button
-            type="button"
-            class="task-btn"
-            disabled={busy}
-            onClick={() => void runAction(() => restoreTask({ path: task.path, base }))}
-          >
-            恢复任务
-          </button>
+          <span class="task-deleted-actions">
+            <button
+              type="button"
+              class="task-btn"
+              disabled={busy}
+              onClick={() => void runAction(() => restoreTask({ path: task.path, base }))}
+            >
+              恢复任务
+            </button>
+            <button
+              type="button"
+              class="task-btn danger"
+              disabled={busy}
+              onClick={() => {
+                setDeleteMode('hard');
+                setSaveError('');
+              }}
+            >
+              硬删除
+            </button>
+          </span>
         </div>
       ) : null}
       <div class="task-progress">
@@ -481,35 +504,65 @@ export function TaskPage({ path }: { path: string }) {
               </button>
               <button
                 type="button"
-                class="task-btn danger"
+                class="task-btn"
+                title="任务不再需要做：保留记录并划线显示，可恢复"
                 onClick={() => {
-                  setDeleteOpen((v) => !v);
+                  setDeleteMode((v) => (v === 'soft' ? '' : 'soft'));
                   setEditing(false);
                   setSaveError('');
                 }}
               >
-                删除
+                软删除
+              </button>
+              <button
+                type="button"
+                class="task-btn danger"
+                title="彻底删除任务文件，不可恢复"
+                onClick={() => {
+                  setDeleteMode((v) => (v === 'hard' ? '' : 'hard'));
+                  setEditing(false);
+                  setSaveError('');
+                }}
+              >
+                硬删除
               </button>
             </>
           ) : null}
         </div>
-        {deleteOpen && !task.deleted ? (
+        {notice ? <p class="task-notice">{notice}</p> : null}
+        {deleteMode === 'soft' && !task.deleted ? (
           <div class="task-delete-form">
             <input
               class="task-input"
               value={deleteReason}
               onInput={(e) => setDeleteReason((e.target as HTMLInputElement).value)}
-              placeholder="删除原因（必填，会写进任务文件）"
+              placeholder="软删除原因（必填，会写进任务文件）"
             />
+            <button
+              type="button"
+              class="task-btn primary"
+              disabled={busy}
+              onClick={() => void doSoftDelete()}
+            >
+              确认软删除
+            </button>
+            <button type="button" class="task-btn" onClick={() => setDeleteMode('')}>
+              取消
+            </button>
+          </div>
+        ) : null}
+        {deleteMode === 'hard' ? (
+          <div class="task-delete-form">
+            <span>彻底删除任务文件「{task.title}」，无法恢复，确定吗？</span>
             <button
               type="button"
               class="task-btn danger"
               disabled={busy}
-              onClick={() => void doDelete()}
+              onClick={() => void doHardDelete()}
             >
-              确认删除
+              确认硬删除
             </button>
-            <button type="button" class="task-btn" onClick={() => setDeleteOpen(false)}>
+            <button type="button" class="task-btn" onClick={() => setDeleteMode('')}>
               取消
             </button>
           </div>
@@ -633,6 +686,18 @@ export function TaskPage({ path }: { path: string }) {
                 onDelete={(line) =>
                   subtaskOp(async () => {
                     await deleteSubtask({ path: task.path, base, line });
+                  })
+                }
+                onSoftDelete={(line) =>
+                  subtaskOp(async () => {
+                    await softDeleteSubtask({ path: task.path, base, line });
+                    setNotice('已标记为不再需要做：记录保留并划线显示，可点「恢复」撤回。');
+                  })
+                }
+                onRestore={(line) =>
+                  subtaskOp(async () => {
+                    await restoreSubtask({ path: task.path, base, line });
+                    setNotice('已恢复子任务。');
                   })
                 }
               />
@@ -765,6 +830,8 @@ interface SubtaskActions {
   onAdd: (parentLine: number, text: string) => Promise<void>;
   onEdit: (line: number, text: string) => Promise<void>;
   onDelete: (line: number) => Promise<void>;
+  onSoftDelete: (line: number) => Promise<void>;
+  onRestore: (line: number) => Promise<void>;
 }
 
 function SubtaskNode({
@@ -775,6 +842,8 @@ function SubtaskNode({
   onAdd,
   onEdit,
   onDelete,
+  onSoftDelete,
+  onRestore,
 }: {
   node: Subtask;
   savingLine: number;
@@ -804,7 +873,7 @@ function SubtaskNode({
   return (
     <li
       key={node.line}
-      class={`st${done ? ' done' : ''}${parent ? ' parent' : ''}${collapsed ? ' collapsed' : ''}`}
+      class={`st${done ? ' done' : ''}${parent ? ' parent' : ''}${collapsed ? ' collapsed' : ''}${node.deleted ? ' cancelled' : ''}`}
     >
       <div class="st-line">
         {parent ? (
@@ -816,6 +885,15 @@ function SubtaskNode({
             title={collapsed ? '展开子任务' : '收起子任务'}
             onClick={() => setCollapsed((value) => !value)}
           />
+        ) : node.deleted ? (
+          <span
+            class="st-box st-cancel"
+            role="img"
+            aria-label={`不再需要做：${node.text}`}
+            title="不再需要做"
+          >
+            –
+          </span>
         ) : (
           <button
             type="button"
@@ -850,9 +928,15 @@ function SubtaskNode({
         ) : (
           <>
             <span class="st-text" dangerouslySetInnerHTML={{ __html: inlineHtml(node.text) }} />
+            {node.deleted ? <span class="st-cancelled-badge">不再需要</span> : null}
             {node.doneAt ? (
               <span class="st-date" title={`完成于 ${node.doneAt}`}>
                 {node.doneAt.slice(5, 10)}
+              </span>
+            ) : null}
+            {node.deleted && node.deletedAt ? (
+              <span class="st-date" title={`标记不再需要做于 ${node.deletedAt}`}>
+                {node.deletedAt.slice(5, 10)}
               </span>
             ) : null}
             {parent ? (
@@ -864,40 +948,63 @@ function SubtaskNode({
               </span>
             ) : null}
             <span class="st-actions">
-              <button
-                type="button"
-                class="st-act"
-                title="编辑子任务"
-                aria-label={`编辑子任务：${node.text}`}
-                onClick={() => {
-                  setDraft(node.text);
-                  setMode('edit');
-                }}
-              >
-                改
-              </button>
-              <button
-                type="button"
-                class="st-act"
-                title="添加子任务"
-                aria-label={`添加到子任务：${node.text}`}
-                onClick={() => {
-                  setDraft('');
-                  setMode('add');
-                }}
-              >
-                ＋
-              </button>
+              {node.deleted ? (
+                <button
+                  type="button"
+                  class="st-act"
+                  title="恢复子任务"
+                  aria-label={`恢复子任务：${node.text}`}
+                  onClick={() => void submit(() => onRestore(node.line))}
+                >
+                  恢复
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    class="st-act"
+                    title="编辑子任务"
+                    aria-label={`编辑子任务：${node.text}`}
+                    onClick={() => {
+                      setDraft(node.text);
+                      setMode('edit');
+                    }}
+                  >
+                    改
+                  </button>
+                  <button
+                    type="button"
+                    class="st-act"
+                    title="添加子任务"
+                    aria-label={`添加到子任务：${node.text}`}
+                    onClick={() => {
+                      setDraft('');
+                      setMode('add');
+                    }}
+                  >
+                    ＋
+                  </button>
+                  <button
+                    type="button"
+                    class="st-act"
+                    title="不再需要做（软删除，保留划线，可恢复）"
+                    aria-label={`软删除子任务：${node.text}`}
+                    onClick={() => void submit(() => onSoftDelete(node.line))}
+                  >
+                    软删
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 class="st-act danger"
-                title="删除子任务"
-                aria-label={`删除子任务：${node.text}`}
+                title="彻底删除子任务（不可恢复）"
+                aria-label={`硬删除子任务：${node.text}`}
                 onClick={() => {
                   if (
                     parent &&
                     !window.confirm(
-                      `删除父任务「${node.text}」会同时删除它下面的所有子任务，确定吗？`,
+                      `硬删除父任务「${node.text}」会同时删除它下面的所有子任务，确定吗？`,
                     )
                   ) {
                     return;
@@ -905,7 +1012,7 @@ function SubtaskNode({
                   setMode('delete');
                 }}
               >
-                删
+                硬删
               </button>
             </span>
           </>
@@ -936,7 +1043,7 @@ function SubtaskNode({
       {mode === 'delete' ? (
         <div class="st-inline-form st-delete-confirm">
           <span>
-            确定删除「{node.text}」{parent ? '及其所有子任务' : ''}？
+            彻底删除「{node.text}」{parent ? '及其所有子任务' : ''}，无法恢复，确定吗？
           </span>
           <button
             type="button"
@@ -944,7 +1051,7 @@ function SubtaskNode({
             disabled={pending}
             onClick={() => void submit(() => onDelete(node.line))}
           >
-            确认删除
+            确认硬删除
           </button>
           <button type="button" class="task-btn" onClick={() => setMode('view')}>
             取消
@@ -963,6 +1070,8 @@ function SubtaskNode({
           onAdd={onAdd}
           onEdit={onEdit}
           onDelete={onDelete}
+          onSoftDelete={onSoftDelete}
+          onRestore={onRestore}
         />
       ) : null}
     </li>
@@ -977,6 +1086,8 @@ function SubtaskTree({
   onAdd,
   onEdit,
   onDelete,
+  onSoftDelete,
+  onRestore,
 }: {
   nodes: Subtask[];
   savingLine: number;
@@ -994,6 +1105,8 @@ function SubtaskTree({
           onAdd={onAdd}
           onEdit={onEdit}
           onDelete={onDelete}
+          onSoftDelete={onSoftDelete}
+          onRestore={onRestore}
         />
       ))}
     </ul>

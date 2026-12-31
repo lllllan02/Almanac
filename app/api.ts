@@ -230,6 +230,11 @@ export function restoreTask(input: { path: string; base?: string }): Promise<{ h
   return postTask('/api/task', { op: 'restore', ...input });
 }
 
+/** 硬删除任务：删除整个任务文件，不可恢复 */
+export function hardDeleteTask(input: { path: string; base?: string }): Promise<void> {
+  return postTask('/api/task', { op: 'hardDelete', ...input });
+}
+
 /** 任务子任务勾选：写回任务文件并记录完成日期 */
 export function saveSubtaskDone(input: {
   path: string;
@@ -260,6 +265,22 @@ export function editSubtask(input: {
 
 export function deleteSubtask(input: { path: string; base?: string; line: number }): Promise<void> {
   return postTask('/api/task/subtask', { action: 'delete', ...input });
+}
+
+export function softDeleteSubtask(input: {
+  path: string;
+  base?: string;
+  line: number;
+}): Promise<void> {
+  return postTask('/api/task/subtask', { action: 'softDelete', ...input });
+}
+
+export function restoreSubtask(input: {
+  path: string;
+  base?: string;
+  line: number;
+}): Promise<void> {
+  return postTask('/api/task/subtask', { action: 'restore', ...input });
 }
 
 /** 阅读标识：用户显式标记本地文档已读 / 未读 */

@@ -465,3 +465,59 @@ test('api：网页新建、改字段、子任务增删改、软删除与并发�
     assert.equal(restored.data.deleted, false);
   });
 });
+
+test('api：子任务软删除/恢复与任务硬删除', async () => {
+  await withViewer(async (viewer, root) => {
+    const post = (url: string, body: unknown) =>
+      fetch(`${viewer.url}${url}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const rel = 'tasks/audit.md';
+    const file = path.join(root, rel);
+    let cur = await (await doc(viewer, rel)).json();
+    const leaf = cur.data.subtasks[2].children[1];
+    let res = await post('/api/task/subtask', {
+      action: 'softDelete',
+      path: rel,
+      base: cur.hash,
+      line: leaf.line,
+    });
+    assert.equal(res.status, 200);
+    const text = await readFile(file, 'utf8');
+    assert.match(text, /- \[-\] 导出接口 @\d{4}-\d{2}-\d{2}/);
+    cur = await (await doc(viewer, rel)).json();
+    assert.equal(cur.data.subtasks[2].children[1].deleted, true);
+    assert.equal(cur.data.progress.total, 3);
+    assert.equal(cur.data.status, '已完成');
+
+    res = await post('/api/task/subtask', {
+      action: 'restore',
+      path: rel,
+      base: cur.hash,
+      line: cur.data.subtasks[2].children[1].line,
+    });
+    assert.equal(res.status, 200);
+    cur = await (await doc(viewer, rel)).json();
+    assert.equal(cur.data.subtasks[2].children[1].deleted, false);
+    assert.equal(cur.data.progress.total, 4);
+    assert.equal(cur.data.status, '进行中');
+
+    const stale = await post('/api/task', {
+      op: 'hardDelete',
+      path: rel,
+      base: 'stale',
+    });
+    assert.equal(stale.status, 409);
+    res = await post('/api/task', { op: 'hardDelete', path: rel, base: cur.hash });
+    assert.equal(res.status, 200);
+    await assert.rejects(readFile(file, 'utf8'));
+    const index = await (await fetch(`${viewer.url}/api/index`)).json();
+    assert.equal(
+      index.tasks.some((t: { path: string }) => t.path === rel),
+      false,
+    );
+    assert.equal((await (await doc(viewer, rel)).json()).exists, false);
+  });
+});

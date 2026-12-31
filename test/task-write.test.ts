@@ -7,7 +7,9 @@ import {
   createTaskMarkdown,
   deleteSubtask,
   editSubtask,
+  restoreSubtask,
   restoreTask,
+  softDeleteSubtask,
   softDeleteTask,
   TaskWriteError,
   toggleSubtaskDone,
@@ -163,4 +165,45 @@ test('task-write：新任务模板、软删除与恢复', () => {
   task = parseTask(restored, 'tasks/new.md', config);
   assert.equal(task.deleted, false);
   assert.doesNotMatch(restored, /^deleted/m);
+});
+
+test('task-write：子任务软删除保留划线、不计进度且可恢复', () => {
+  const now = '2026-12-31 10:00:00';
+  const cancelled = softDeleteSubtask(MD, lineOf('子项一'), now);
+  assert.match(cancelled, /- \[-\] 子项一 @2026-12-31/);
+  assert.match(cancelled, /- \[ \] 子项二 @2026-12-02/);
+  let task = parseTask(cancelled, 'tasks/demo.md', config);
+  assert.equal(task.progress.total, 1);
+  assert.equal(task.progress.done, 0);
+  assert.equal(task.subtasks[0].children[0].deleted, true);
+  assert.equal(task.subtasks[0].children[0].deletedAt, '2026-12-31');
+  assert.equal(task.subtasks[0].children[0].doneAt, '');
+
+  // 剩余有效子项完成后父项和任务照常完成，软删除项不影响进度
+  const completed = toggleSubtaskDone(
+    cancelled,
+    lineOfMd(cancelled, '子项二'),
+    true,
+    '2026-12-31',
+    now,
+  );
+  assert.equal(completed.status, '已完成');
+  assert.match(completed.text, /- \[x\] 父项/);
+  assert.match(completed.text, /- \[-\] 子项一/);
+
+  const restored = restoreSubtask(cancelled, lineOfMd(cancelled, '子项一'), now);
+  assert.match(restored, /- \[ \] 子项一\n/);
+  task = parseTask(restored, 'tasks/demo.md', config);
+  assert.equal(task.progress.total, 2);
+  assert.equal(task.subtasks[0].children[0].deleted, false);
+
+  // 软删除父项：整个子树不计进度，恢复父项保留子项原状态
+  const parentCancelled = softDeleteSubtask(MD, lineOf('父项'), now);
+  task = parseTask(parentCancelled, 'tasks/demo.md', config);
+  assert.equal(task.progress.total, 0);
+  assert.equal(task.subtasks[0].deleted, true);
+  const parentRestored = restoreSubtask(parentCancelled, lineOfMd(parentCancelled, '父项'), now);
+  task = parseTask(parentRestored, 'tasks/demo.md', config);
+  assert.equal(task.progress.total, 2);
+  assert.equal(task.subtasks[0].deleted, false);
 });

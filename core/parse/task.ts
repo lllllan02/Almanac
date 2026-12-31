@@ -3,7 +3,7 @@ import { linksOf } from '../links.ts';
 import { sectionOf } from '../markdown/sections.ts';
 import type { Config, Pending, Subtask, Task, TaskNode } from '../model.ts';
 
-const ITEM_RE = /^(\s*)[-*]\s+(?:\[([ xX])\]\s+)?(.*)$/;
+const ITEM_RE = /^(\s*)[-*]\s+(?:\[([ xX-])\]\s+)?(.*)$/;
 const NODE_RE = /^\s*[-*]\s+(\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}))?\s+(.+)$/;
 const DONE_AT_RE = /^(.*?)\s*@(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?$/s;
 const PENDING_RE = /^\s*[-*]\s+([A-Z]{1,3}-?\d+)[\s:：]+(.+)$/;
@@ -76,11 +76,15 @@ export function parseSubtasks(body: string, baseLine: number): Subtask[] {
     const width = m[1].replace(/\t/g, '    ').length;
     let text = m[3].trim();
     let doneAt = '';
+    let deletedAt = '';
+    const deleted = m[2] === '-';
     if (m[2] !== undefined) {
       const dm = text.match(DONE_AT_RE);
       if (dm) {
         text = dm[1].trim();
-        doneAt = dm[2] + (dm[3] ? ` ${dm[3]}` : '');
+        const at = dm[2] + (dm[3] ? ` ${dm[3]}` : '');
+        if (deleted) deletedAt = at;
+        else doneAt = at;
       }
     }
     while (stack.length && stack[stack.length - 1].width >= width) stack.pop();
@@ -94,6 +98,8 @@ export function parseSubtasks(body: string, baseLine: number): Subtask[] {
       text,
       checkbox: m[2].toLowerCase() === 'x',
       doneAt,
+      deleted,
+      deletedAt,
       children: [],
       notes: [],
       line: section.line + 1 + i,
@@ -107,8 +113,8 @@ export function parseSubtasks(body: string, baseLine: number): Subtask[] {
 
   const tally = (node: Subtask) => {
     if (!node.children.length) {
-      node.total = 1;
-      node.done = node.checkbox ? 1 : 0;
+      node.total = node.deleted ? 0 : 1;
+      node.done = node.deleted ? 0 : node.checkbox ? 1 : 0;
     } else {
       node.total = 0;
       node.done = 0;
@@ -116,6 +122,11 @@ export function parseSubtasks(body: string, baseLine: number): Subtask[] {
         tally(child);
         node.total += child.total;
         node.done += child.done;
+      }
+      // 软删除的父项连同子树不再计入进度
+      if (node.deleted) {
+        node.total = 0;
+        node.done = 0;
       }
     }
     node.complete = node.total > 0 && node.done === node.total;
@@ -138,6 +149,7 @@ export function taskStatus(
 export function openLeaves(nodes: Subtask[], parent = ''): { text: string; parent: string }[] {
   const out: { text: string; parent: string }[] = [];
   for (const n of nodes) {
+    if (n.deleted) continue;
     if (n.children.length) out.push(...openLeaves(n.children, n.text));
     else if (!n.checkbox) out.push({ text: n.text, parent });
   }
@@ -146,7 +158,10 @@ export function openLeaves(nodes: Subtask[], parent = ''): { text: string; paren
 
 /** 只取最底层的子任务，父子任务的进度和时间轴都按叶子算 */
 export function leafNodes(nodes: Subtask[]): Subtask[] {
-  return nodes.flatMap((n) => (n.children.length ? leafNodes(n.children) : [n]));
+  return nodes.flatMap((n) => {
+    if (n.deleted) return [];
+    return n.children.length ? leafNodes(n.children) : [n];
+  });
 }
 
 export function parseTask(md: string, filePath: string, config: Config): Task {

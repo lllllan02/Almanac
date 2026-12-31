@@ -42,7 +42,7 @@ Almanac 只读内容仓库，自己不保存状态；索引在内存里，文件
 5. 阅读页批注走 `POST /api/annotations`：只接受 `learning/` 下的 `.md`，`core/annotations.ts` 按「原句 + 前后文」定位后改文件，写完立即 `rebuildFile` 并广播 `change`。
 6. 阅读标识走 `POST /api/read`：接受任意本地 `.md`，`core/read.ts` 只改 frontmatter 的 `read` 字段（`true` / 移除），写入后 `rebuildFile` 并广播；文档页按钮用于标记 / 取消，文档列表可按已读 / 未读筛选。
 6. 助手走 `/api/ai/*`：`status` 查可用性、模型和当前权限模式；`POST /api/ai/session` 建会话（可带 `model` 和 `permissions`），`PATCH` 切模型 / 权限，`DELETE` 关闭；`GET /api/ai/events` 是一条 SSE，按 `sessionID` 分发归一化事件；`POST .../prompt` 提问（自动拼当前文档路径、标题、选区），`.../interrupt` 停止，`.../permission` 回答权限请求。后端走 ACP（`AcpProvider`），OpenCode / Codex / Claude Code 的差异只在启动命令和 `configOptions` 里的模型列表，换 agent 不用改前端和路由。
-7. 任务子任务勾选走 `POST /api/task/subtask`：只接受 `tasks/` 下的 `.md` 和最底层复选框，`core/task-write.ts` 写回 `[x]` + `@YYYY-MM-DD`（取消时移除）、同步父项复选框、任务 `status` 和 `updated`，写入后 `rebuildFile` 并广播。
+7. 任务子任务勾选走 `POST /api/task/subtask`：只接受 `tasks/` 下的 `.md` 和最底层复选框，`core/task-write.ts` 写回 `[x]` + `@YYYY-MM-DD`（取消时移除）、同步父项复选框、任务 `status` 和 `updated`，写入后 `rebuildFile` 并广播。任务页编辑走 `POST /api/task`（create/update/delete 软删除/restore/hardDelete 删文件）和 `/api/task/subtask`（add/edit/delete 硬删除/softDelete `[-]` + 日期/restore），均带 base 乐观校验、文件锁和原子写；软删除保留条目并划线展示，硬删除真正移除。
 
 
 ## 助手

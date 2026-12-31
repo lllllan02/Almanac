@@ -292,6 +292,15 @@ function lintTask(task: Task, config: Config, add: Add): void {
           `勾选的子任务缺完成日期 @YYYY-MM-DD：${n.text}`,
         );
       }
+      if (n.deleted && !n.deletedAt) {
+        add(
+          task.path,
+          n.line,
+          'task-cancel-date',
+          LEVEL.error,
+          `软删除的子任务缺日期 @YYYY-MM-DD：${n.text}`,
+        );
+      }
       walk(n.children);
     }
   };

@@ -51,7 +51,6 @@ export function TaskListPage() {
     canFilter.value = false;
   }, []);
   const allTasks = index.value?.tasks ?? [];
-  const [showDeleted, setShowDeleted] = useState(false);
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState('');
   const [slug, setSlug] = useState('');
@@ -61,7 +60,7 @@ export function TaskListPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const deletedCount = allTasks.filter((t) => t.deleted).length;
-  const tasks = allTasks.filter((t) => (showDeleted ? true : !t.deleted));
+  const tasks = allTasks;
   const statuses = index.value?.config.status.task ?? ['未开始', '进行中', '已完成', '搁置'];
   const projects = index.value?.config.projects ?? [];
   const groups = statuses
@@ -95,7 +94,7 @@ export function TaskListPage() {
         <h1>任务</h1>
         <p class="sub">
           {allTasks.length
-            ? `${active} 个进行中 · 共 ${allTasks.length - deletedCount} 个`
+            ? `${active} 个进行中 · 共 ${allTasks.length} 个${deletedCount ? `（${deletedCount} 个不再需要）` : ''}`
             : '还没有任务'}
         </p>
       </>
@@ -114,11 +113,6 @@ export function TaskListPage() {
       >
         {creating ? '取消' : '＋ 新建任务'}
       </button>
-      {deletedCount ? (
-        <button type="button" class="task-deleted-toggle" onClick={() => setShowDeleted((v) => !v)}>
-          {showDeleted ? `隐藏已删除（${deletedCount}）` : `显示已删除（${deletedCount}）`}
-        </button>
-      ) : null}
     </div>
   );
   const createForm = creating ? (
@@ -245,7 +239,7 @@ export function TaskListPage() {
                       ) : null}
                       {t.deleted ? (
                         <span class="task-deleted-pill" title={t.deletedReason}>
-                          已删除{t.deletedReason ? ` · ${t.deletedReason}` : ''}
+                          不再需要做{t.deletedReason ? ` · ${t.deletedReason}` : ''}
                         </span>
                       ) : null}
                     </span>
